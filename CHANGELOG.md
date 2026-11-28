@@ -1,6 +1,8 @@
 # Release Notes
 
-## [Unreleased](https://github.com/Refactor-Circus/Guardian/compare/v0.1.0...main)
+## [Unreleased](https://github.com/Refactor-Circus/Guardian/compare/v2.0.0...main)
+
+## [v2.0.0](https://github.com/Refactor-Circus/Guardian/compare/v0.1.0...v2.0.0) - 2026-11-28
 
 Guardian v2.0.0 is the suite's security package: a JSON API and MCP tools, with no PHP UI; it ships its Atrium front-end module.
 
@@ -38,7 +40,6 @@ Guardian v2.0.0 is the suite's security package: a JSON API and MCP tools, with 
 5. **Check the adoption report.** The migration writes it to your log; `php artisan guardian:adopt-roster-roles` prints it again (it reports "already adopted" after the first run, and "nothing to adopt" without Roster's tables). Check that your users hold the roles you expect.
 6. **Drop Roster's role tables by hand** once you are satisfied: Guardian never alters or drops the four `roster_*` role tables.
 7. **Wire the middleware** you want (`guardian.login-throttle`, `guardian.two-factor`, `guardian.session`, `guardian.password-fresh`, `guardian.ip`) and, for API tokens, set `tokens.driver`. See the README's Host wiring.
-
 
 ## [v0.1.0](https://github.com/Refactor-Circus/Guardian/commits/v0.1.0) - 2026-10-30
 

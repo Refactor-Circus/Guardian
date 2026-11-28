@@ -23,7 +23,6 @@ final class GrantSuperAdminCommand extends Command
     public function handle(Users $users, GuardianRoles $roles): int
     {
         $email = $this->argument('email');
-        $email = is_string($email) ? $email : '';
         $user = $users->findByEmail($email);
 
         if (! $user instanceof Authenticatable) {

@@ -48,9 +48,11 @@ return new class extends Migration
                 $table->string('slug');
                 // `global`, `any`, or a scope model's morph type.
                 $table->string('scope');
-                // A custom role's own scope; null for a shared role.
-                $table->string('owner_type')->nullable();
-                $table->string('owner_id')->nullable();
+                // A custom role's own scope; null for a shared role. Sized so
+                // the lookup index fits MySQL's 3072-byte key limit in utf8mb4:
+                // a morph type and a model key need no more.
+                $table->string('owner_type', 191)->nullable();
+                $table->string('owner_id', 64)->nullable();
                 $table->string('description', 1000)->nullable();
                 $table->boolean('super')->default(false);
                 $table->boolean('system')->default(false);

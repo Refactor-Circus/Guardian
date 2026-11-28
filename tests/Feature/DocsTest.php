@@ -47,12 +47,12 @@ function guardianDoc(string $file): string
 }
 
 /**
- * The `[Unreleased]` section of the changelog.
+ * The `[v2.0.0]` section of the changelog.
  */
 function unreleasedChangelog(): string
 {
     $changelog = guardianDoc('CHANGELOG.md');
-    $start = (int) strpos($changelog, '## [Unreleased]');
+    $start = (int) strpos($changelog, '## [v2.0.0]');
     $end = strpos($changelog, "\n## [", $start + 1);
 
     return substr($changelog, $start, $end === false ? null : $end - $start);
@@ -121,11 +121,11 @@ it('mentions neither the Atrium plugin hook nor the removed UI config', function
         ->not->toContain('guardian.ui');
 })->with(['README.md', 'CHANGELOG.md', 'resources/boost/skills/guardian/SKILL.md', 'CLAUDE.md', 'AGENTS.md']);
 
-it('has the Breaking, Added and Upgrading to v2.0.0 sections under [Unreleased]', function (): void {
+it('has the Breaking, Added and Upgrading to v2.0.0 sections under [v2.0.0]', function (): void {
     $unreleased = unreleasedChangelog();
 
     foreach (['### Breaking', '### Added', '### Upgrading to v2.0.0'] as $heading) {
-        expect(preg_match('/^'.preg_quote($heading, '/').'$/m', $unreleased))->toBe(1, "[Unreleased] has no \"{$heading}\"");
+        expect(preg_match('/^'.preg_quote($heading, '/').'$/m', $unreleased))->toBe(1, "[v2.0.0] has no \"{$heading}\"");
     }
 });
 

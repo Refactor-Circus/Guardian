@@ -5,7 +5,6 @@ declare(strict_types=1);
 use Illuminate\Support\Facades\Artisan;
 use Laravel\Passport\ClientRepository;
 use Laravel\Passport\Passport;
-use Laravel\Passport\PassportServiceProvider;
 use Laravel\Sanctum\SanctumServiceProvider;
 use RefactorCircus\Guardian\Tests\Fixtures\FakeTokenDriver;
 use RefactorCircus\Guardian\Tests\Fixtures\Users\PassportUser;
@@ -42,24 +41,11 @@ function sanctumUser(): SanctumUser
 }
 
 /**
- * Passport installed and selected: its tables, signing keys, the `api`
- * guard and a personal access client.
+ * Passport selected (TestCase installs it: its keys and the `api` guard):
+ * its tables and a personal access client.
  */
 function usePassport(): void
 {
-    static $keys = null;
-
-    if ($keys === null) {
-        $key = openssl_pkey_new(['private_key_bits' => 2048, 'private_key_type' => OPENSSL_KEYTYPE_RSA]);
-        openssl_pkey_export($key, $private);
-        $keys = ['private' => $private, 'public' => openssl_pkey_get_details($key)['key']];
-    }
-
-    config()->set('passport.private_key', $keys['private']);
-    config()->set('passport.public_key', $keys['public']);
-    config()->set('auth.guards.api', ['driver' => 'passport', 'provider' => 'users']);
-
-    app()->register(PassportServiceProvider::class);
     // Abilities are Passport scopes, which the host defines.
     Passport::tokensCan(['read' => 'Read', 'write' => 'Write']);
     Artisan::call('migrate', ['--path' => dirname(__DIR__, 3).'/vendor/laravel/passport/database/migrations', '--realpath' => true]);

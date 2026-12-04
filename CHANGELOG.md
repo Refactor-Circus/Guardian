@@ -1,6 +1,31 @@
 # Release Notes
 
-## [Unreleased](https://github.com/Refactor-Circus/Guardian/compare/v2.0.0...main)
+## [Unreleased](https://github.com/Refactor-Circus/Guardian/compare/v2.1.0...main)
+
+## [v2.1.0](https://github.com/Refactor-Circus/Guardian/compare/v2.0.0...v2.1.0) - Unreleased
+
+Guardian v2.1.0 works with Atrium 2.1. Atrium 2.1 rebuilds its front end on Nuxt 4, which moves the shared module API to `2.0`, and signs its API calls in through Laravel Passport. Guardian's Atrium module is rebuilt against the 2.1 SDK, and Guardian's JSON API and MCP endpoint now default to Passport's `auth:api`, so the Atrium page's Passport cookie signs Guardian's calls in too.
+
+### Breaking
+
+- **The Atrium module needs Atrium 2.1.** `dist/atrium/` is built against the Atrium 2.1 SDK and records `shared_api` `2.0` in `build.json`. Atrium 2.0 refuses it (the rest of Guardian is unaffected); Atrium 2.1 refuses the v2.0.0 build.
+- **The API and MCP routes need Passport's `auth:api`.** `guardian.routes.middleware` changes from `['api', 'throttle:guardian']` to `['api', 'auth:api', 'throttle:guardian']`, and `guardian.mcp.web.middleware` from `['api']` to `['api', 'auth:api']`. The `password-policy` and `passwords/check` routes still serve guests: they skip the group's authentication middleware, whichever guard it names. The SSO sign-in routes (`guardian.sso.middleware`, `['web']`) and the SCIM server (`guardian.scim.middleware`, with its own SCIM token auth) are unchanged.
+- **Requires `laravel/passport` `^13.12`** (it was a dev dependency and a suggestion, for the `passport` token driver).
+- Requires `refactor-circus/keystone` `^2.1`; develops against `refactor-circus/roster` `^2.1` and `refactor-circus/keen` `^2.1`. `dev-main` is aliased to `2.1.x-dev`.
+
+### Changed
+
+- The Atrium module's SDK pin moves to Atrium 2.1 (`github:refactor-circus/atrium#71c347dd9be4c39da38fa43f0fdec7f84e96ea76&path:ui/sdk`); the module's code is unchanged.
+- `openapi.json` and `@refactor-circus/guardian-client` list a `401` (`AuthenticationException`) response on every operation.
+- The `routes` and `mcp` config banners explain the Passport install and how to keep another guard.
+
+### Upgrading to v2.1.0
+
+1. **Atrium.** Upgrade Atrium to 2.1 (`composer require refactor-circus/atrium:^2.1`) together with Guardian: Guardian's module and Atrium 2.0 no longer load each other's.
+2. **Dependencies.** `composer require refactor-circus/guardian:^2.1 refactor-circus/keystone:^2.1` (and `refactor-circus/roster:^2.1` for SSO and SCIM). This brings `laravel/passport`.
+3. **Install Passport** as its docs say: run `php artisan passport:install` (the keys and the OAuth tables), give the `api` guard the `passport` driver in `config/auth.php` (`'api' => ['driver' => 'passport', 'provider' => 'users']`), and add `HasApiTokens` (and the `OAuthenticatable` contract) to your user model. Atrium 2.1's page runs Passport's `CreateFreshApiToken`, so its calls to Guardian sign in with the `laravel_token` cookie; scripts send a Passport access token in the `Authorization` header.
+4. **Published config.** A published `config/guardian.php` keeps its v2.0 middleware. Set `routes.middleware` to `['api', 'auth:api', 'throttle:guardian']` and `mcp.web.middleware` to `['api', 'auth:api']`, or keep another guard on purpose (for example `['api', 'auth:sanctum', 'throttle:guardian']`, or `['web', 'auth', 'throttle:guardian']` for a session-authenticated front end that uses the two-factor challenge, which needs a session).
+5. **Tests.** Tests that call Guardian's API sign in to the `api` guard: `Passport::actingAs($user)` or `$this->actingAs($user, 'api')`.
 
 ## [v2.0.0](https://github.com/Refactor-Circus/Guardian/compare/v0.1.0...v2.0.0) - 2026-11-28
 

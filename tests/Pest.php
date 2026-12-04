@@ -118,6 +118,20 @@ function user(array $attributes = []): User
 }
 
 /**
+ * Sign a user in to the API's `api` guard (`auth:api`), as every route but
+ * the password policy and check needs. With `guardian.authorization.enabled`
+ * off, as the suite runs, any signed-in user may call them.
+ */
+function signedIn(?User $user = null): User
+{
+    $user ??= user();
+
+    test()->actingAs($user);
+
+    return $user;
+}
+
+/**
  * Give a user a role by slug, globally, in an organization, or on a team,
  * through Guardian's role store (bound as Keystone's Roles).
  */

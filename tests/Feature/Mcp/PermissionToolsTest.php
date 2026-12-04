@@ -24,6 +24,7 @@ it('offers every permission tool, with output schemas where they answer with dat
 });
 
 it('manages permissions over MCP with the HTTP API\'s payloads', function (): void {
+    signedIn();
     mcpTool(CreatePermissionTool::class, ['name' => 'invoices.edit'])->assertOk()->assertSee('invoices.edit');
 
     mcpTool(UpdatePermissionTool::class, ['permission' => 'invoices.edit', 'description' => 'Edit invoices'])

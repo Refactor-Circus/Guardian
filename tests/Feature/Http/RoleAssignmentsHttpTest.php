@@ -10,6 +10,7 @@ use RefactorCircus\Guardian\Tests\Fixtures\Scopes\FolderScope;
 // Criterion 17: assignments and a user's abilities, by route name.
 
 it('assigns, lists and revokes roles over HTTP', function (): void {
+    signedIn();
     $ada = user();
     $folder = folder();
     $scope = ['scope_type' => FolderScope::class, 'scope_id' => $folder->id];

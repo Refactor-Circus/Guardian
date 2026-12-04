@@ -66,7 +66,7 @@ class WorkbenchServiceProvider extends ServiceProvider
             ->useConfig(array_replace_recursive((array) config('scramble'), [
                 'api_path' => $prefix,
                 'info' => [
-                    'version' => '2.0.0',
+                    'version' => '2.1.0',
                     'description' => 'The Guardian JSON API: roles and permissions, the security log, two-factor, sessions and devices, passwords, API tokens, login protection, SSO connections and SCIM tokens. Paths are relative to the `guardian.routes.prefix` of the host application.',
                 ],
                 'ui' => ['title' => 'Guardian API'],

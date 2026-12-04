@@ -22,6 +22,7 @@ it('offers the security log tools, each with an output schema', function (string
 })->with([ListSecurityEventsTool::class, ShowSecurityEventTool::class, ListMySecurityEventsTool::class]);
 
 it('reads the log over MCP with the HTTP API\'s payloads', function (): void {
+    signedIn();
     $ada = user();
     $event = recordSecurityEvent(SecurityEventType::DeviceNew, $ada);
     recordSecurityEvent(SecurityEventType::Logout, user());

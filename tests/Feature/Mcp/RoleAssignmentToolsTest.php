@@ -27,6 +27,7 @@ it('offers every assignment tool, with output schemas where they answer with dat
 });
 
 it('assigns, lists and revokes roles over MCP with the HTTP API\'s payloads', function (): void {
+    signedIn();
     $ada = user();
     $folder = folder();
     $scope = ['scope_type' => FolderScope::class, 'scope_id' => $folder->id];

@@ -116,7 +116,7 @@ it('was built from the sources as they are now', function (): void {
     $root = realpath(dirname($file).'/'.$info['root']);
 
     expect($info['key'])->toBe('guardian')
-        ->and($info['shared_api'])->toBe('1.0')
+        ->and($info['shared_api'])->toBe('2.0')
         ->and($root)->toBe(dirname(__DIR__, 2).DIRECTORY_SEPARATOR.'atrium')
         ->and(atriumSourcesHash((string) $root, $info['inputs']))->toBe($info['hash'], 'dist/atrium is older than its sources: run `pnpm -C atrium build` and commit the result.');
 });

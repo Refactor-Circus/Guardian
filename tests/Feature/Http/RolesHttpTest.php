@@ -11,6 +11,7 @@ use RefactorCircus\Guardian\Tests\Fixtures\Scopes\FolderScope;
 // RoleActionsTest; these check the wiring, the answers and the checks.
 
 it('manages roles over HTTP, naming them by slug', function (): void {
+    signedIn();
     $this->postJson(route('guardian.roles.store'), ['name' => 'Ops', 'permissions' => ['guardian.sso.view']])
         ->assertCreated()
         ->assertJsonPath('data.slug', 'ops')
@@ -31,6 +32,7 @@ it('manages roles over HTTP, naming them by slug', function (): void {
 });
 
 it('reaches a scope\'s own roles through scope_type and scope_id', function (): void {
+    signedIn();
     $folder = folder();
     $scope = ['scope_type' => FolderScope::class, 'scope_id' => $folder->id];
 

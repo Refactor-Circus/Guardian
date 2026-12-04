@@ -8,6 +8,7 @@ use RefactorCircus\Guardian\Domains\Sso\Mcp\Tools\ShowSsoConnectionTool;
 use RefactorCircus\Guardian\Domains\Sso\Models\SsoIdentityModel;
 
 it('manages connections over HTTP and MCP without exposing secrets', function (): void {
+    signedIn();
     $acme = organization(attributes: ['name' => 'Acme']);
 
     $this->postJson(route('guardian.organizations.sso-connections.store', 'acme'), [
@@ -33,6 +34,7 @@ it('manages connections over HTTP and MCP without exposing secrets', function ()
 });
 
 it('lists and unlinks identities', function (): void {
+    signedIn();
     require_once dirname(__DIR__).'/Sso/helpers.php';
     $connection = acmeWithSso();
     $ada = user();

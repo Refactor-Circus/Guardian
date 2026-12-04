@@ -32,7 +32,7 @@ it('names the SSO API routes guardian.* under the guardian prefix and its thrott
     expect($registered)->not->toBeNull()
         ->and($registered?->methods())->toContain($route[0])
         ->and($registered?->uri())->toBe($route[1])
-        ->and($registered?->gatherMiddleware())->toContain('api', 'throttle:guardian');
+        ->and($registered?->gatherMiddleware())->toContain('api', 'auth:api', 'throttle:guardian');
 })->with(fn (): array => array_map(fn (string $name, array $route): array => [$name, $route], array_keys(SSO_API_ROUTES), SSO_API_ROUTES));
 
 it('names the SSO sign-in routes guardian.sso.* under the kept roster/sso prefix', function (string $name, string $uri): void {

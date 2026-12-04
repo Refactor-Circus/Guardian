@@ -70,6 +70,7 @@ it('keeps each tool\'s name, description and schemas from Roster', function (str
 })->with(SSO_TOOLS);
 
 it('answers over MCP with the same payload as the HTTP API', function (): void {
+    signedIn();
     organization(attributes: ['name' => 'Acme']);
 
     $this->postJson(route('guardian.organizations.sso-connections.store', 'acme'), [

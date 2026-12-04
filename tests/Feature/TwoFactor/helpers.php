@@ -133,9 +133,12 @@ function withSessions(): void
 }
 
 /**
- * Sign in through the host's (test) login route, as a browser does.
+ * Sign in through the host's (test) login route, as a browser does, and to
+ * the API's `api` guard, as the Passport cookie the host's page sets does.
  */
 function signIn(User $user): void
 {
     test()->post('test-login', ['user' => $user->getKey()])->assertOk();
+
+    Auth::guard('api')->setUser($user);
 }

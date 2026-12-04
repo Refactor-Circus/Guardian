@@ -8,6 +8,7 @@ use Illuminate\Container\Container;
 use Illuminate\Support\Facades\Facade;
 use Illuminate\Support\ServiceProvider;
 use Laravel\Mcp\Server\McpServiceProvider;
+use Laravel\Passport\PassportServiceProvider;
 use Orchestra\Testbench\TestCase as Orchestra;
 use RefactorCircus\Guardian\GuardianServiceProvider;
 use RefactorCircus\Guardian\Support\Integration;
@@ -42,7 +43,7 @@ abstract class StandaloneTestCase extends Orchestra
      */
     protected function getPackageProviders($app): array
     {
-        return [McpServiceProvider::class, GuardianServiceProvider::class];
+        return [PassportServiceProvider::class, McpServiceProvider::class, GuardianServiceProvider::class];
     }
 
     protected function defineEnvironment($app): void

@@ -10,6 +10,7 @@ use RefactorCircus\Guardian\Domains\SecurityEvent\Enums\SecurityEventType;
 // Criterion 25: the security log over HTTP, by route name.
 
 it('lists and shows events over HTTP', function (): void {
+    signedIn();
     $ada = user();
     $event = recordSecurityEvent(SecurityEventType::LoginFailed, $ada, 'ada@example.com', ['guard' => 'web']);
     recordSecurityEvent(SecurityEventType::Logout);

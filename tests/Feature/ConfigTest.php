@@ -125,11 +125,11 @@ it('pins Roster\'s SSO and SCIM defaults as Roster shipped them at the pinned SH
         ->and($roster['scim'])->toBe(CONFIG_ROSTER_SCIM, 'roster.scim differs from '.CONFIG_ROSTER_SHA);
 });
 
-it('keeps the API routes off by default, behind Guardian\'s limiter', function (): void {
+it('keeps the API routes off by default, behind Passport\'s auth:api and Guardian\'s limiter', function (): void {
     expect(shippedGuardianConfig()['routes'])->toBe([
         'enabled' => false,
         'prefix' => 'guardian',
-        'middleware' => ['api', 'throttle:guardian'],
+        'middleware' => ['api', 'auth:api', 'throttle:guardian'],
     ]);
 });
 
@@ -157,7 +157,7 @@ it('serves MCP and Cortex with Keen\'s defaults, under Guardian\'s names', funct
         'web' => [
             'enabled' => false,
             'route' => 'mcp/guardian',
-            'middleware' => ['api'],
+            'middleware' => ['api', 'auth:api'],
         ],
         'local' => [
             'enabled' => false,

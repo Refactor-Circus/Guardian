@@ -31,6 +31,7 @@ it('declares an output schema on every role tool that answers with data', functi
 })->with(array_values(array_diff(ROLE_TOOLS, [DeleteRoleTool::class])));
 
 it('manages roles over MCP with the HTTP API\'s payloads', function (): void {
+    signedIn();
     $folder = folder();
     $scope = ['scope_type' => FolderScope::class, 'scope_id' => $folder->id];
 

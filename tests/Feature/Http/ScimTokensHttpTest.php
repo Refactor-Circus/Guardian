@@ -8,6 +8,7 @@ use RefactorCircus\Guardian\Domains\Scim\Mcp\Tools\RevokeScimTokenTool;
 use RefactorCircus\Guardian\Domains\Scim\Models\ScimTokenModel;
 
 it('issues a token once, lists without it, and revokes', function (): void {
+    signedIn();
     organization(attributes: ['name' => 'Acme']);
 
     $response = $this->postJson(route('guardian.organizations.scim-tokens.store', 'acme'), ['name' => 'Okta', 'expires_in_days' => 30])

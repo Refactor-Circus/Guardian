@@ -131,17 +131,27 @@ return [
     | `@refactor-circus/guardian-client` is its typed client. Disabled by
     | default.
     |
+    | middleware: Passport's `auth:api` by default: run
+    |             `php artisan passport:install`, give the `api` guard the
+    |             `passport` driver in config/auth.php and add `HasApiTokens`
+    |             to your user model. A page that runs Passport's
+    |             `CreateFreshApiToken` signs its calls in with the
+    |             `laravel_token` cookie; scripts send a Passport access
+    |             token. To keep another guard, replace it
+    |             here (e.g. `['api', 'auth:sanctum', 'throttle:guardian']`,
+    |             or `['web', 'auth', 'throttle:guardian']` for a session).
+    |
     | SECURITY: each route checks the caller's permissions (see
-    | Authorization below), but it needs an authenticated user to check: add
-    | authentication middleware (e.g. `auth:sanctum`) before enabling it.
-    | Only `password-policy` and `passwords/check` serve guests.
+    | Authorization below) and needs an authenticated user to check: keep an
+    | authentication middleware in the list. Only `password-policy` and
+    | `passwords/check` serve guests: they skip the authentication middleware.
     |
     */
 
     'routes' => [
         'enabled' => false,
         'prefix' => 'guardian',
-        'middleware' => ['api', 'throttle:guardian'],
+        'middleware' => ['api', 'auth:api', 'throttle:guardian'],
     ],
 
     /*
@@ -665,9 +675,11 @@ return [
     | rules, SSO connections and SCIM tokens. Enrolment, challenges and
     | token issuing stay HTTP-only. Both transports are disabled by default.
     |
-    | web:   An HTTP MCP endpoint at `route`, wrapped in `middleware`.
-    |        SECURITY: tools check the caller's permissions, so add
-    |        authentication middleware (e.g. `auth:sanctum`) before enabling.
+    | web:   An HTTP MCP endpoint at `route`, wrapped in `middleware`:
+    |        Passport's `auth:api` by default (see HTTP API Routes above);
+    |        replace it to keep another guard (e.g. `auth:sanctum`).
+    |        SECURITY: tools check the caller's permissions, so keep an
+    |        authentication middleware in the list.
     | local: A stdio server started with `php artisan mcp:start <handle>`.
     |
     */
@@ -676,7 +688,7 @@ return [
         'web' => [
             'enabled' => false,
             'route' => 'mcp/guardian',
-            'middleware' => ['api'],
+            'middleware' => ['api', 'auth:api'],
         ],
         'local' => [
             'enabled' => false,

@@ -235,7 +235,7 @@ With `routes.enabled` on (behind `auth:api` as shipped; keep an authentication m
 
 ## OpenAPI and TypeScript client
 
-`openapi.json`, committed at the package root, is the OpenAPI 3.1 document of the JSON API (version 2.0.0, one operation per `guardian.*` API route, `operationId` = route name; the SCIM protocol server and SSO sign-in pages are not in it). Its paths are relative to your `routes.prefix`.
+`openapi.json`, committed at the package root, is the OpenAPI 3.1 document of the JSON API (version 2.1.0, one operation per `guardian.*` API route, `operationId` = route name; the SCIM protocol server and SSO sign-in pages are not in it). Its paths are relative to your `routes.prefix`.
 
 `client/` is `@refactor-circus/guardian-client`, a typed [openapi-fetch](https://openapi-ts.dev/openapi-fetch/) client generated from it:
 

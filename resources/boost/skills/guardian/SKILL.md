@@ -50,7 +50,7 @@ Use this skill when a Laravel application uses `refactor-circus/guardian` v2, th
 
 ## OpenAPI and client
 
-- `openapi.json` (OpenAPI 3.1, version 2.0.0, `operationId` = route name) documents every `guardian.*` API route.
+- `openapi.json` (OpenAPI 3.1, version 2.1.0, `operationId` = route name) documents every `guardian.*` API route.
 - `@refactor-circus/guardian-client`: `createGuardianClient({ baseUrl: 'https://app.test/guardian' })`, a typed openapi-fetch client. Contributors regenerate both with `composer client:generate`.
 
 ### MCP

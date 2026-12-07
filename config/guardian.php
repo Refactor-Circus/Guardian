@@ -121,68 +121,6 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | HTTP API Routes
-    |--------------------------------------------------------------------------
-    |
-    | The JSON API: roles and permissions, the security log, two-factor,
-    | sessions and devices, the password policy, API tokens, lockouts and IP
-    | rules, SSO connections and SCIM tokens, all named `guardian.*` under
-    | `prefix`. `openapi.json` describes it, and
-    | `@refactor-circus/guardian-client` is its typed client. Disabled by
-    | default.
-    |
-    | middleware: Passport's `auth:api` by default: run
-    |             `php artisan passport:install`, give the `api` guard the
-    |             `passport` driver in config/auth.php and add `HasApiTokens`
-    |             to your user model. A page that runs Passport's
-    |             `CreateFreshApiToken` signs its calls in with the
-    |             `laravel_token` cookie; scripts send a Passport access
-    |             token. To keep another guard, replace it
-    |             here (e.g. `['api', 'auth:sanctum', 'throttle:guardian']`,
-    |             or `['web', 'auth', 'throttle:guardian']` for a session).
-    |
-    | SECURITY: each route checks the caller's permissions (see
-    | Authorization below) and needs an authenticated user to check: keep an
-    | authentication middleware in the list. Only `password-policy` and
-    | `passwords/check` serve guests: they skip the authentication middleware.
-    |
-    */
-
-    'routes' => [
-        'enabled' => false,
-        'prefix' => 'guardian',
-        'middleware' => ['api', 'auth:api', 'throttle:guardian'],
-    ],
-
-    /*
-    |--------------------------------------------------------------------------
-    | Authorization
-    |--------------------------------------------------------------------------
-    |
-    | Every API route and MCP tool checks the caller's abilities (such as
-    | `guardian.sso.manage`) in the scope it is about, through Keystone's
-    | permissions contract: whichever role store is bound answers, or the
-    | host's Gate when none is.
-    |
-    | enabled: Set to false to leave the route middleware as the only check,
-    |          as suits an operator API or a trusted server-to-server
-    |          integration. SECURITY: anyone the middleware lets in may then
-    |          do anything.
-    | bind:    Guardian is the role store: it answers Keystone's
-    |          `Permissions` and `Roles` for every installed package from
-    |          its role tables, and Laravel's Gate for super-admins and the
-    |          abilities it knows. Set to false to keep Keystone's defaults
-    |          (the Gate decides, and no roles are stored).
-    |
-    */
-
-    'authorization' => [
-        'enabled' => true,
-        'bind' => true,
-    ],
-
-    /*
-    |--------------------------------------------------------------------------
     | Super Admins
     |--------------------------------------------------------------------------
     |
@@ -230,24 +168,6 @@ return [
 
     'rate_limit' => [
         'per_minute' => 120,
-    ],
-
-    /*
-    |--------------------------------------------------------------------------
-    | Auditing
-    |--------------------------------------------------------------------------
-    |
-    | Guardian keeps no audit log of its own. With refactor-circus/keen
-    | installed, Keen records every change Guardian makes, as package
-    | `guardian`. Without Keen none of that exists.
-    |
-    | enabled: Set to false to keep Guardian out of the audit log even while
-    |          Keen is installed.
-    |
-    */
-
-    'audit' => [
-        'enabled' => true,
     ],
 
     /*
@@ -597,6 +517,159 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Tables
+    |--------------------------------------------------------------------------
+    |
+    | The table each of Guardian's records is stored in. Set these before
+    | running the migrations: the migrations, models, validation rules and
+    | queries all read them. Keys left out keep their default.
+    |
+    */
+
+    'tables' => [
+        'sso_connections' => 'guardian_sso_connections',
+        'sso_identities' => 'guardian_sso_identities',
+        'scim_tokens' => 'guardian_scim_tokens',
+        'scim_users' => 'guardian_scim_users',
+        'scim_groups' => 'guardian_scim_groups',
+        'permissions' => 'guardian_permissions',
+        'roles' => 'guardian_roles',
+        'permission_role' => 'guardian_permission_role',
+        'role_assignments' => 'guardian_role_assignments',
+        'security_events' => 'guardian_security_events',
+        'two_factor_methods' => 'guardian_two_factor_methods',
+        'recovery_codes' => 'guardian_recovery_codes',
+        'passkeys' => 'guardian_passkeys',
+        'one_time_codes' => 'guardian_one_time_codes',
+        'two_factor_policies' => 'guardian_two_factor_policies',
+        'devices' => 'guardian_devices',
+        'sessions' => 'guardian_sessions',
+        'password_histories' => 'guardian_password_histories',
+        'ip_rules' => 'guardian_ip_rules',
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | HTTP API Routes
+    |--------------------------------------------------------------------------
+    |
+    | The JSON API: roles and permissions, the security log, two-factor,
+    | sessions and devices, the password policy, API tokens, lockouts and IP
+    | rules, SSO connections and SCIM tokens, all named `guardian.*` under
+    | `prefix`. `openapi.json` describes it, and
+    | `@refactor-circus/guardian-client` is its typed client.
+    |
+    | enabled:    On by default (GUARDIAN_ROUTES_ENABLED). Set to false to
+    |             serve no API routes.
+    | prefix:     The URL prefix of every route.
+    | middleware: Passport's `auth:api` by default: run
+    |             `php artisan passport:install`, give the `api` guard the
+    |             `passport` driver in config/auth.php and add `HasApiTokens`
+    |             to your user model. A page that runs Passport's
+    |             `CreateFreshApiToken` signs its calls in with the
+    |             `laravel_token` cookie; scripts send a Passport access
+    |             token. To keep another guard, replace it
+    |             here (e.g. `['api', 'auth:sanctum', 'throttle:guardian']`,
+    |             or `['web', 'auth', 'throttle:guardian']` for a session).
+    |
+    | SECURITY: the routes run behind `auth:api` (Passport) by default and
+    | each checks the caller's permissions (see Authorization below): keep an
+    | authentication middleware in the list. Only `password-policy` and
+    | `passwords/check` serve guests: they skip the authentication
+    | middleware. The SSO sign-in routes and the SCIM server are configured
+    | under Single Sign-On and SCIM Provisioning above, not here.
+    |
+    */
+
+    'routes' => [
+        'enabled' => filter_var(env('GUARDIAN_ROUTES_ENABLED', true), FILTER_VALIDATE_BOOLEAN),
+        'prefix' => 'guardian',
+        'middleware' => ['api', 'auth:api', 'throttle:guardian'],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | MCP Server
+    |--------------------------------------------------------------------------
+    |
+    | Exposes Guardian's actions as MCP tools: roles and permissions, the
+    | security log, two-factor status and policies, sessions and devices,
+    | the password policy, API tokens (list and revoke), lockouts and IP
+    | rules, SSO connections and SCIM tokens. Enrolment, challenges and
+    | token issuing stay HTTP-only.
+    |
+    | web:   An HTTP MCP endpoint at `route`, wrapped in `middleware`. On by
+    |        default (GUARDIAN_MCP_WEB_ENABLED). Passport's `auth:api` by
+    |        default (see HTTP API Routes above); replace it to keep another
+    |        guard (e.g. `auth:sanctum`).
+    | local: A stdio server started with `php artisan mcp:start guardian`.
+    |        On only while APP_ENV is `local` (GUARDIAN_MCP_LOCAL_ENABLED
+    |        overrides).
+    |
+    | SECURITY: web MCP runs behind `auth:api` (Passport) by default and its
+    | tools check the caller's permissions: keep an authentication
+    | middleware in the list. The local server runs as whoever starts it, so
+    | leave it off outside local development.
+    |
+    */
+
+    'mcp' => [
+        'web' => [
+            'enabled' => filter_var(env('GUARDIAN_MCP_WEB_ENABLED', true), FILTER_VALIDATE_BOOLEAN),
+            'route' => 'mcp/guardian',
+            'middleware' => ['api', 'auth:api'],
+        ],
+        'local' => [
+            'enabled' => filter_var(env('GUARDIAN_MCP_LOCAL_ENABLED', env('APP_ENV') === 'local'), FILTER_VALIDATE_BOOLEAN),
+            'handle' => 'guardian',
+        ],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Authorization
+    |--------------------------------------------------------------------------
+    |
+    | Every API route and MCP tool checks the caller's abilities (such as
+    | `guardian.sso.manage`) in the scope it is about, through Keystone's
+    | permissions contract: whichever role store is bound answers (Guardian's
+    | own, see Role Store below), or the host's Gate when none is.
+    |
+    | enabled: On by default (GUARDIAN_AUTHORIZATION_ENABLED). Set to false
+    |          to leave the route middleware as the only check, as suits an
+    |          operator API or a trusted server-to-server integration.
+    |
+    | SECURITY: with authorization off, every signed-in caller may do
+    | everything Guardian's API and MCP tools offer. Authentication from
+    | the route middleware still applies.
+    |
+    */
+
+    'authorization' => [
+        'enabled' => filter_var(env('GUARDIAN_AUTHORIZATION_ENABLED', true), FILTER_VALIDATE_BOOLEAN),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Role Store
+    |--------------------------------------------------------------------------
+    |
+    | bind: Guardian is the role store: it answers Keystone's `Permissions`
+    |       and `Roles` for every installed package from its role tables,
+    |       and Laravel's Gate for super-admins and the abilities it knows.
+    |       On by default (GUARDIAN_ROLE_STORE_BIND). Set to false to keep
+    |       Keystone's defaults (the Gate decides, and no roles are stored).
+    |       Before v2.1 this was `authorization.bind`; a published config
+    |       that still sets that to false keeps the store unbound.
+    |
+    */
+
+    'role_store' => [
+        'bind' => filter_var(env('GUARDIAN_ROLE_STORE_BIND', true), FILTER_VALIDATE_BOOLEAN),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Policies
     |--------------------------------------------------------------------------
     |
@@ -633,67 +706,20 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | Tables
+    | Auditing
     |--------------------------------------------------------------------------
     |
-    | The table each of Guardian's records is stored in. Set these before
-    | running the migrations: the migrations, models, validation rules and
-    | queries all read them. Keys left out keep their default.
+    | Guardian keeps no audit log of its own. With refactor-circus/keen
+    | installed, Keen records every change Guardian makes, as package
+    | `guardian`. Without Keen none of that exists.
+    |
+    | enabled: On by default (GUARDIAN_AUDIT_ENABLED). Set to false to keep
+    |          Guardian out of the audit log even while Keen is installed.
     |
     */
 
-    'tables' => [
-        'sso_connections' => 'guardian_sso_connections',
-        'sso_identities' => 'guardian_sso_identities',
-        'scim_tokens' => 'guardian_scim_tokens',
-        'scim_users' => 'guardian_scim_users',
-        'scim_groups' => 'guardian_scim_groups',
-        'permissions' => 'guardian_permissions',
-        'roles' => 'guardian_roles',
-        'permission_role' => 'guardian_permission_role',
-        'role_assignments' => 'guardian_role_assignments',
-        'security_events' => 'guardian_security_events',
-        'two_factor_methods' => 'guardian_two_factor_methods',
-        'recovery_codes' => 'guardian_recovery_codes',
-        'passkeys' => 'guardian_passkeys',
-        'one_time_codes' => 'guardian_one_time_codes',
-        'two_factor_policies' => 'guardian_two_factor_policies',
-        'devices' => 'guardian_devices',
-        'sessions' => 'guardian_sessions',
-        'password_histories' => 'guardian_password_histories',
-        'ip_rules' => 'guardian_ip_rules',
-    ],
-
-    /*
-    |--------------------------------------------------------------------------
-    | MCP Server
-    |--------------------------------------------------------------------------
-    |
-    | Exposes Guardian's actions as MCP tools: roles and permissions, the
-    | security log, two-factor status and policies, sessions and devices,
-    | the password policy, API tokens (list and revoke), lockouts and IP
-    | rules, SSO connections and SCIM tokens. Enrolment, challenges and
-    | token issuing stay HTTP-only. Both transports are disabled by default.
-    |
-    | web:   An HTTP MCP endpoint at `route`, wrapped in `middleware`:
-    |        Passport's `auth:api` by default (see HTTP API Routes above);
-    |        replace it to keep another guard (e.g. `auth:sanctum`).
-    |        SECURITY: tools check the caller's permissions, so keep an
-    |        authentication middleware in the list.
-    | local: A stdio server started with `php artisan mcp:start <handle>`.
-    |
-    */
-
-    'mcp' => [
-        'web' => [
-            'enabled' => false,
-            'route' => 'mcp/guardian',
-            'middleware' => ['api', 'auth:api'],
-        ],
-        'local' => [
-            'enabled' => false,
-            'handle' => 'guardian',
-        ],
+    'audit' => [
+        'enabled' => filter_var(env('GUARDIAN_AUDIT_ENABLED', true), FILTER_VALIDATE_BOOLEAN),
     ],
 
     /*
@@ -703,13 +729,16 @@ return [
     |
     | With refactor-circus/cortex installed, Cortex agents get Guardian's MCP
     | tools (roles, two-factor policies, sessions, tokens, the security log,
-    | IP rules, SSO and SCIM), acting as the signed-in user. `tools` limits
-    | which tools are offered (null offers all).
+    | IP rules, SSO and SCIM), acting as the signed-in user.
+    |
+    | enabled: On by default (GUARDIAN_CORTEX_ENABLED). Set to false to offer
+    |          Cortex none of Guardian's tools.
+    | tools:   Limits which tools are offered (null offers all).
     |
     */
 
     'cortex' => [
-        'enabled' => true,
+        'enabled' => filter_var(env('GUARDIAN_CORTEX_ENABLED', true), FILTER_VALIDATE_BOOLEAN),
         'server' => 'guardian',
         'tools' => null,
     ],

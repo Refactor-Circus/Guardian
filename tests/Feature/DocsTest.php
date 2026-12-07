@@ -74,7 +74,7 @@ it('names every middleware alias Guardian registers, in the README and the Boost
 
 it('covers the bindings, drivers, commands, the OpenAPI document and the client', function (): void {
     expect(guardianDoc('README.md'))->toContain(
-        'guardian.authorization.bind',
+        'guardian.role_store.bind',
         'TokenDriver',
         'OneTimeCodeChannel',
         'TwoFactorRequirement',

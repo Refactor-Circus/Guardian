@@ -35,20 +35,19 @@ use RefactorCircus\Guardian\Domains\TwoFactor\Models\TwoFactorMethodModel;
 use RefactorCircus\Guardian\Domains\TwoFactor\Models\TwoFactorPolicyModel;
 use RefactorCircus\Guardian\Domains\TwoFactor\Policies\TwoFactorMethodPolicy;
 use RefactorCircus\Guardian\Domains\TwoFactor\Policies\TwoFactorPolicyPolicy;
+use RefactorCircus\Keystone\Testing\ConfigShape;
 use Workbench\App\Models\User;
 
 /*
  * config/guardian.php (criterion 6). Roster's `roster.sso` / `roster.scim`
  * defaults are pinned to the Roster commit the move is taken from, because
- * Roster drops them once it hands SSO and SCIM over; the shared keys are
- * Keen's literal defaults at Keen's pinned commit, renamed for Guardian.
+ * Roster drops them once it hands SSO and SCIM over; the shared sections
+ * (routes, mcp, authorization, policies, audit, cortex) follow the suite
+ * pattern Keystone's ConfigShape checks.
  */
 
 /** Roster `auth-extension-seams`, the source of the moved SSO and SCIM code. */
 const CONFIG_ROSTER_SHA = '6b1833dae7ed21ba352612a13693d662bc7354cc';
-
-/** Keen, whose `routes`, `mcp`, `cortex`, `policies` and `tables` shapes Guardian copies. */
-const CONFIG_KEEN_SHA = '94a01fafb53818e6ea294fb55657221742eea0b4';
 
 /** `roster.sso` at CONFIG_ROSTER_SHA. */
 const CONFIG_ROSTER_SSO = [
@@ -125,9 +124,9 @@ it('pins Roster\'s SSO and SCIM defaults as Roster shipped them at the pinned SH
         ->and($roster['scim'])->toBe(CONFIG_ROSTER_SCIM, 'roster.scim differs from '.CONFIG_ROSTER_SHA);
 });
 
-it('keeps the API routes off by default, behind Passport\'s auth:api and Guardian\'s limiter', function (): void {
+it('serves the API routes by default, behind Passport\'s auth:api and Guardian\'s limiter', function (): void {
     expect(shippedGuardianConfig()['routes'])->toBe([
-        'enabled' => false,
+        'enabled' => true,
         'prefix' => 'guardian',
         'middleware' => ['api', 'auth:api', 'throttle:guardian'],
     ]);
@@ -136,7 +135,8 @@ it('keeps the API routes off by default, behind Passport\'s auth:api and Guardia
 it('has the authorization, rate limit, audit and rollback defaults', function (): void {
     $config = shippedGuardianConfig();
 
-    expect($config['authorization'])->toBe(['enabled' => true, 'bind' => true])
+    expect($config['authorization'])->toBe(['enabled' => true])
+        ->and($config['role_store'])->toBe(['bind' => true])
         ->and($config['super_admins'])->toBe([])
         ->and($config['permission_cache'])->toBe(['ttl' => 0, 'store' => null])
         ->and($config['rate_limit'])->toBe(['per_minute' => 120])
@@ -150,12 +150,12 @@ it('reads the rollback override from GUARDIAN_FORCE_ROLLBACK', function (): void
         ->toContain("'force_rollback' => (bool) env('GUARDIAN_FORCE_ROLLBACK', false)");
 });
 
-it('serves MCP and Cortex with Keen\'s defaults, under Guardian\'s names', function (): void {
+it('serves web MCP and Cortex by default, and local MCP only while APP_ENV is local, under Guardian\'s names', function (): void {
     $config = shippedGuardianConfig();
 
     expect($config['mcp'])->toBe([
         'web' => [
-            'enabled' => false,
+            'enabled' => true,
             'route' => 'mcp/guardian',
             'middleware' => ['api', 'auth:api'],
         ],
@@ -163,12 +163,12 @@ it('serves MCP and Cortex with Keen\'s defaults, under Guardian\'s names', funct
             'enabled' => false,
             'handle' => 'guardian',
         ],
-    ], 'Keen at '.CONFIG_KEEN_SHA)
+    ], 'the suite config pattern')
         ->and($config['cortex'])->toBe([
             'enabled' => true,
             'server' => 'guardian',
             'tools' => null,
-        ], 'Keen at '.CONFIG_KEEN_SHA);
+        ], 'the suite config pattern');
 });
 
 it('maps every model to its policy and every table to its default name', function (): void {
@@ -295,7 +295,7 @@ it('has exactly the documented sections, each under a banner', function (): void
     $source = (string) file_get_contents(dirname(__DIR__, 2).'/config/guardian.php');
 
     expect(array_keys(shippedGuardianConfig()))->toBe([
-        'sso', 'scim', 'routes', 'authorization', 'super_admins', 'permission_cache', 'rate_limit', 'audit', 'users', 'labels', 'roles', 'adopt', 'security_log', 'two_factor', 'sessions', 'devices', 'passwords', 'tokens', 'login', 'ip_rules', 'policies', 'tables', 'mcp', 'cortex', 'migrations',
+        'sso', 'scim', 'super_admins', 'permission_cache', 'rate_limit', 'users', 'labels', 'roles', 'adopt', 'security_log', 'two_factor', 'sessions', 'devices', 'passwords', 'tokens', 'login', 'ip_rules', 'tables', 'routes', 'mcp', 'authorization', 'role_store', 'policies', 'audit', 'cortex', 'migrations',
     ])->and(substr_count($source, '|--------------------------------------------------------------------------'))
         ->toBe(2 * count(shippedGuardianConfig()));
 });
@@ -305,7 +305,7 @@ it('puts a banner over each section criterion 56 names', function (string $secti
     $rule = '    \|-{74}\n';
 
     expect(preg_match('/'.$rule.'    \| [^\n]+\n'.$rule.'(?:    \|[^\n]*\n)+    \*\/\n\n    \''.preg_quote($section, '/').'\' =>/', $source))->toBe(1, "config/guardian.php has no banner over '{$section}'");
-})->with(['authorization', 'users', 'labels', 'roles', 'super_admins', 'permission_cache', 'adopt', 'two_factor', 'sessions', 'devices', 'passwords', 'tokens', 'login', 'ip_rules', 'security_log']);
+})->with(['authorization', 'role_store', 'users', 'labels', 'roles', 'super_admins', 'permission_cache', 'adopt', 'two_factor', 'sessions', 'devices', 'passwords', 'tokens', 'login', 'ip_rules', 'security_log']);
 
 it('describes the whole API, MCP server and Cortex reach in their banners, not only SSO and SCIM', function (string $section): void {
     $source = (string) file_get_contents(dirname(__DIR__, 2).'/config/guardian.php');
@@ -354,4 +354,16 @@ describe('the guardian rate limiter', function (): void {
             $this->get('guardian-throttle-probe')->assertOk();
         }
     });
+});
+
+it('follows the suite config pattern', function (): void {
+    ConfigShape::assertFollowsSuitePattern('guardian', dirname(__DIR__, 2).'/config/guardian.php');
+});
+
+it('mounts the API routes by default, and keeps the guest routes open', function (): void {
+    expect(config('guardian.routes.enabled'))->toBeTrue()
+        ->and(Route::has('guardian.roles.index'))->toBeTrue();
+
+    $this->getJson(route('guardian.password-policy.show'))->assertOk();
+    $this->getJson(route('guardian.roles.index'))->assertUnauthorized();
 });

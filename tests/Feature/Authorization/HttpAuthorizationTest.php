@@ -62,3 +62,39 @@ it('lets a super-admin through', function (string $method, string $name, Closure
 
     expect($status)->not->toBeIn([401, 403]);
 })->with(apiRoutes());
+
+describe('with guardian.authorization.enabled off', function (): void {
+    beforeEach(fn () => config(['guardian.authorization.enabled' => false]));
+
+    it('lets any signed-in user past the permission checks', function (string $method, string $name, Closure $parameters, array $body): void {
+        $world = authorizationWorld();
+
+        $status = $this->actingAs(user())->json($method, route($name, $parameters($world)), $body)->status();
+
+        expect($status)->not->toBeIn([401, 403]);
+    })->with(permissionRoutes());
+
+    it('still rejects guests with 401: the route middleware authenticates', function (string $method, string $name, Closure $parameters, array $body): void {
+        $world = authorizationWorld();
+
+        $this->json($method, route($name, $parameters($world)), $body)->assertUnauthorized();
+    })->with(signedInRoutes());
+});
+
+it('reads a plain authorization bool from a config published before v2.1', function (): void {
+    $world = authorizationWorld();
+
+    config(['guardian.authorization' => false]);
+    $this->actingAs(user())->getJson(route('guardian.roles.index'))->assertOk();
+
+    config(['guardian.authorization' => true]);
+    $this->actingAs(user())->getJson(route('guardian.roles.index'))->assertForbidden();
+});
+
+it('checks permissions when the authorization switch is left out', function (): void {
+    authorizationWorld();
+
+    config(['guardian.authorization' => []]);
+
+    $this->actingAs(user())->getJson(route('guardian.roles.index'))->assertForbidden();
+});

@@ -39,7 +39,7 @@ it('names the SSO sign-in routes guardian.sso.* under the kept roster/sso prefix
     expect(Route::getRoutes()->getByName($name)?->uri())->toBe($uri);
 })->with(fn (): array => array_map(fn (string $name, string $uri): array => [$name, $uri], array_keys(SSO_WEB_ROUTES), SSO_WEB_ROUTES));
 
-it('registers none of the SSO API routes while guardian.routes.enabled is off, as shipped', function (): void {
+it('registers none of the SSO API routes while guardian.routes.enabled is off', function (): void {
     TestCase::$apiRoutes = false;
 
     try {

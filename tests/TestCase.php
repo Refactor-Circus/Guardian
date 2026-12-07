@@ -34,23 +34,30 @@ abstract class TestCase extends Orchestra
 {
     /**
      * Whether the next application boots with Guardian's JSON API mounted.
-     * Surface tests need it; a test that proves the default (off) sets this
-     * to false and refreshes the application.
+     * On as shipped; a test that proves the API can be switched off sets
+     * this to false and refreshes the application.
      */
     public static bool $apiRoutes = true;
 
     /**
      * Whether the next application boots with Guardian's MCP web and local
-     * servers switched on (`guardian.mcp.*`); both are off as shipped.
+     * servers both switched on (`guardian.mcp.*`). Otherwise they follow the
+     * shipped config: web on, local only while APP_ENV is `local`.
      */
     public static bool $mcpServers = false;
 
     /**
      * Whether the next application boots with Guardian bound as Keystone's
-     * role store (`guardian.authorization.bind`, on as shipped). Roles are
+     * role store (`guardian.role_store.bind`, on as shipped). Roles are
      * then Guardian's own: `grant()` in tests/Pest.php assigns them.
      */
     public static bool $bindAuthorization = true;
+
+    /**
+     * Whether the next application boots with a config published before
+     * v2.1, which kept the role store switch at `authorization.bind`, off.
+     */
+    public static bool $legacyBindOff = false;
 
     /**
      * The RSA key pair Passport signs and checks access tokens with, made
@@ -85,7 +92,11 @@ abstract class TestCase extends Orchestra
     {
         parent::resolveApplicationConfiguration($app);
 
-        $app['config']->set('guardian.authorization.bind', self::$bindAuthorization);
+        $app['config']->set('guardian.role_store.bind', self::$bindAuthorization);
+
+        if (self::$legacyBindOff) {
+            $app['config']->set('guardian.authorization', ['enabled' => true, 'bind' => false]);
+        }
         // The host's user model, as an app's auth config names it: Guardian
         // watches it for password changes while providers boot.
         $app['config']->set('auth.providers.users.model', User::class);
@@ -99,7 +110,11 @@ abstract class TestCase extends Orchestra
         $app['config']->set('cache.default', 'array');
         $app['config']->set('hashing.bcrypt.rounds', 4);
         $app['config']->set('roster.users.model', User::class);
-        $app['config']->set('guardian.routes.enabled', self::$apiRoutes);
+
+        // Routes follow the shipped default (on) unless a test turns them off.
+        if (! self::$apiRoutes) {
+            $app['config']->set('guardian.routes.enabled', false);
+        }
 
         // Passport's install: the API's `auth:api` guard on the `passport`
         // driver, and the keys `passport:keys` would write.

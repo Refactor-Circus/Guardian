@@ -22,7 +22,7 @@ Use this skill when a Laravel application uses `refactor-circus/guardian` v2, th
 
 ## Host wiring
 
-- Turn the API on with `guardian.routes.enabled` (off as shipped); `guardian.routes.middleware` is `['api', 'auth:api', 'throttle:guardian']` and `guardian.mcp.web.middleware` `['api', 'auth:api']`. Keep another guard by overriding them (e.g. `auth:sanctum`); a session SPA using the two-factor challenge needs sessions, e.g. `'middleware' => ['web', 'auth', 'throttle:guardian']`. `password-policy` and `passwords/check` skip the authentication middleware. Tests sign in to the `api` guard (`Passport::actingAs()` or `actingAs($user, 'api')`).
+- The API is on as shipped (`guardian.routes.enabled`), web MCP too (`guardian.mcp.web.enabled`); local MCP (`mcp:start guardian`) only while `APP_ENV=local`. `guardian.routes.middleware` is `['api', 'auth:api', 'throttle:guardian']` and `guardian.mcp.web.middleware` `['api', 'auth:api']`. Keep another guard by overriding them (e.g. `auth:sanctum`); a session SPA using the two-factor challenge needs sessions, e.g. `'middleware' => ['web', 'auth', 'throttle:guardian']`. `password-policy` and `passwords/check` skip the authentication middleware. Tests sign in to the `api` guard (`Passport::actingAs()` or `actingAs($user, 'api')`).
 - `guardian.login-throttle` on the login route (429 lockouts by identifier and address).
 - `guardian.two-factor` on authenticated routes (403 `two_factor_enrollment_required` / `two_factor_challenge_required`).
 - `guardian.session` on authenticated routes with a session (tracks sessions; 401 `session_revoked`).
@@ -32,7 +32,8 @@ Use this skill when a Laravel application uses `refactor-circus/guardian` v2, th
 
 ## Permissions
 
-- Guardian is Keystone's role store: with `guardian.authorization.bind` on (default) it answers `app(Permissions::class)->allows($user, $ability, $scope)` and `Roles` for every package, from its role tables, over scope chains, plus a `Gate::before` for super-admins. Set it false to keep Keystone's defaults.
+- `guardian.authorization.enabled` (on) makes every API route and MCP tool check abilities; off, any signed-in caller passes (guests still get 401). A legacy plain bool `authorization` is read too.
+- Guardian is Keystone's role store: with `guardian.role_store.bind` on (default; legacy `guardian.authorization.bind` false still unbinds) it answers `app(Permissions::class)->allows($user, $ability, $scope)` and `Roles` for every package, from its role tables, over scope chains, plus a `Gate::before` for super-admins. Set it false to keep Keystone's defaults.
 - Abilities: `guardian.roles.view`, `guardian.roles.manage`, `guardian.roles.assign`, `guardian.sso.view`, `guardian.sso.manage`, `guardian.scim.manage`, `guardian.two-factor.manage`, `guardian.sessions.manage`, `guardian.tokens.manage`, `guardian.security.view`, `guardian.security.manage`. `admin` gets the roles view/assign, SSO and SCIM ones.
 - Existing built-in roles do not gain new abilities automatically: run `php artisan guardian:sync-permissions`, then grant them by hand.
 - `guardian.super_admins` lists verified emails that may do anything. Escalation is guarded: assigning a role needs all its permissions in that scope.

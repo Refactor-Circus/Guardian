@@ -14,6 +14,7 @@ use RefactorCircus\Guardian\Domains\TwoFactor\Models\TwoFactorMethodModel;
 use RefactorCircus\Guardian\Domains\TwoFactor\Passkeys\PasskeysAvailable;
 use RefactorCircus\Guardian\Domains\TwoFactor\Services\PolicyTwoFactorRequirement;
 use RefactorCircus\Guardian\Support\Authorization;
+use RefactorCircus\Guardian\Support\Concerns\LoadsSessionRoutes;
 use RefactorCircus\Keystone\Audit\AuditHooks;
 use RefactorCircus\Keystone\Support\ServiceProvider;
 
@@ -24,6 +25,8 @@ use RefactorCircus\Keystone\Support\ServiceProvider;
  */
 class TwoFactorServiceProvider extends ServiceProvider
 {
+    use LoadsSessionRoutes;
+
     public function register(): void
     {
         // A host binds its own to decide who must use two-factor.
@@ -48,6 +51,8 @@ class TwoFactorServiceProvider extends ServiceProvider
         // A sign-in by a user with a factor leaves the session pending.
         Event::listen(Login::class, MarkSessionPending::class);
 
+        // The own two-factor and the challenge need the session.
+        $this->loadSessionRoutesFrom(__DIR__.'/session.php');
         $this->loadApiRoutesFrom(__DIR__.'/routes.php');
     }
 }

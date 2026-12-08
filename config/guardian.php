@@ -561,23 +561,38 @@ return [
     |
     | enabled:    On by default (GUARDIAN_ROUTES_ENABLED). Set to false to
     |             serve no API routes.
-    | prefix:     The URL prefix of every route.
-    | middleware: Passport's `auth:api` by default: run
-    |             `php artisan passport:install`, give the `api` guard the
-    |             `passport` driver in config/auth.php and add `HasApiTokens`
-    |             to your user model. A page that runs Passport's
-    |             `CreateFreshApiToken` signs its calls in with the
-    |             `laravel_token` cookie; scripts send a Passport access
-    |             token. To keep another guard, replace it
-    |             here (e.g. `['api', 'auth:sanctum', 'throttle:guardian']`,
-    |             or `['web', 'auth', 'throttle:guardian']` for a session).
+    | prefix:     The URL prefix of every route, in both groups below.
+    | middleware: Every route but the session routes. Passport's `auth:api`
+    |             by default: run `php artisan passport:install`, give the
+    |             `api` guard the `passport` driver in config/auth.php and
+    |             add `HasApiTokens` to your user model. A page that runs
+    |             Passport's `CreateFreshApiToken` signs its calls in with
+    |             the `laravel_token` cookie; scripts and MCP clients send a
+    |             Passport access token. To keep another guard, replace it
+    |             here (e.g. `['api', 'auth:sanctum', 'throttle:guardian']`).
+    |             Keep this on a token guard: the session routes have their
+    |             own key, so it needs no `web` or `auth`.
+    | session_middleware:
+    |             The browser-only routes that read or write the session:
+    |             the signed-in user's own two-factor (the `two-factor`
+    |             routes, with the sign-in challenge and its marker), the
+    |             list of their sessions (which tells "this session"
+    |             apart) and signing out their other sessions. `web` gives
+    |             them the session, and they sign in with the session
+    |             guard (`auth`), not `auth:api`: inside `web`,
+    |             `EncryptCookies` decrypts Passport's `laravel_token`
+    |             cookie before Passport's guard, which decrypts it again
+    |             (`Passport::$decryptsCookies`) and refuses it. Token and
+    |             MCP callers cannot use these routes: `web` checks CSRF,
+    |             so they get a 419.
     |
-    | SECURITY: the routes run behind `auth:api` (Passport) by default and
-    | each checks the caller's permissions (see Authorization below): keep an
-    | authentication middleware in the list. Only `password-policy` and
-    | `passwords/check` serve guests: they skip the authentication
-    | middleware. The SSO sign-in routes and the SCIM server are configured
-    | under Single Sign-On and SCIM Provisioning above, not here.
+    | SECURITY: every route checks the caller's permissions (see
+    | Authorization below): keep an authentication middleware in both lists
+    | (`auth:api` in `middleware`, `auth` or another session guard in
+    | `session_middleware`). Only `password-policy` and `passwords/check`
+    | serve guests: they skip the authentication middleware. The SSO sign-in
+    | routes and the SCIM server are configured under Single Sign-On and
+    | SCIM Provisioning above, not here.
     |
     */
 
@@ -585,6 +600,7 @@ return [
         'enabled' => filter_var(env('GUARDIAN_ROUTES_ENABLED', true), FILTER_VALIDATE_BOOLEAN),
         'prefix' => 'guardian',
         'middleware' => ['api', 'auth:api', 'throttle:guardian'],
+        'session_middleware' => ['web', 'auth', 'throttle:guardian'],
     ],
 
     /*

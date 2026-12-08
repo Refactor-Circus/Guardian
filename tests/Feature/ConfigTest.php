@@ -124,11 +124,12 @@ it('pins Roster\'s SSO and SCIM defaults as Roster shipped them at the pinned SH
         ->and($roster['scim'])->toBe(CONFIG_ROSTER_SCIM, 'roster.scim differs from '.CONFIG_ROSTER_SHA);
 });
 
-it('serves the API routes by default, behind Passport\'s auth:api and Guardian\'s limiter', function (): void {
+it('serves the API routes by default, behind Passport\'s auth:api and Guardian\'s limiter, and the session routes behind the session guard', function (): void {
     expect(shippedGuardianConfig()['routes'])->toBe([
         'enabled' => true,
         'prefix' => 'guardian',
         'middleware' => ['api', 'auth:api', 'throttle:guardian'],
+        'session_middleware' => ['web', 'auth', 'throttle:guardian'],
     ]);
 });
 

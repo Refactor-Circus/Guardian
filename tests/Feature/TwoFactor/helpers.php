@@ -23,6 +23,7 @@ use RefactorCircus\Guardian\Domains\TwoFactor\Models\PasskeyModel;
 use RefactorCircus\Guardian\Domains\TwoFactor\Models\TwoFactorMethodModel;
 use RefactorCircus\Guardian\Domains\TwoFactor\Passkeys\PasskeyCeremony;
 use RefactorCircus\Guardian\Domains\TwoFactor\Services\Totp;
+use RefactorCircus\Guardian\Domains\TwoFactor\Services\TwoFactorSession;
 use RefactorCircus\Guardian\Tests\Fixtures\FakeOneTimeCodeChannel;
 use RefactorCircus\Guardian\Tests\Fixtures\webauthn\SoftAuthenticator;
 use Workbench\App\Models\User;
@@ -141,4 +142,15 @@ function signIn(User $user): void
     test()->post('test-login', ['user' => $user->getKey()])->assertOk();
 
     Auth::guard('api')->setUser($user);
+}
+
+/**
+ * Sign a user who holds a factor in with a session that has passed the
+ * challenge, as their browser's is once they answered it: the own
+ * two-factor routes run behind `guardian.routes.session_middleware`, and a
+ * session that still owes the challenge may not change a factor.
+ */
+function actingAsConfirmed(User $user): void
+{
+    test()->actingAs($user)->withSession([TwoFactorSession::CONFIRMED => (string) $user->getKey()]);
 }

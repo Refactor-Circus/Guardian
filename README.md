@@ -64,19 +64,22 @@ Optional packages, each needed only for its feature:
 
 ## Host wiring
 
-The API is on as shipped (`routes.enabled`, `GUARDIAN_ROUTES_ENABLED`); put Guardian's middleware on your own routes. The API sits behind Passport's `auth:api` as shipped; the two-factor challenge needs a session, so a session-authenticated front end that uses it keeps the `web` stack instead:
+The API is on as shipped (`routes.enabled`, `GUARDIAN_ROUTES_ENABLED`); put Guardian's middleware on your own routes. The API runs in two groups, under the same `routes.prefix`:
 
 ```php
 // config/guardian.php
 'routes' => [
     'enabled' => true,
     'prefix' => 'guardian',
-    // As shipped: Passport (Atrium 2.1's cookie, or an access token).
+    // Every route but the session routes: Passport (Atrium 2.1's cookie,
+    // or an access token from a script or MCP client).
     'middleware' => ['api', 'auth:api', 'throttle:guardian'],
-    // Or, for a session-authenticated SPA using the two-factor challenge:
-    // 'middleware' => ['web', 'auth', 'throttle:guardian'],
+    // The browser-only routes that need the session, on the session guard.
+    'session_middleware' => ['web', 'auth', 'throttle:guardian'],
 ],
 ```
+
+The session routes are the signed-in user's own two-factor (the `guardian.two-factor.*` routes, with the sign-in challenge, whose marker lives in the session), their session list (`guardian.sessions.index`, which flags "this session") and signing out their other sessions (`guardian.sessions.others.destroy`). They sign in with the session guard rather than `auth:api` because, inside `web`, `EncryptCookies` decrypts Passport's `laravel_token` cookie before Passport's guard, which decrypts it again (`Passport::$decryptsCookies`) and refuses it. Token and MCP callers cannot use them: `web` checks CSRF, so they get a 419 (a 401 without a session). Keep an authentication middleware in both lists. Leave `routes.middleware` on a token guard: there is no need to put `web` or `auth` there for the two-factor challenge any more.
 
 | Alias | Class | Put it on |
 |---|---|---|
@@ -239,7 +242,7 @@ Each organization has a SCIM 2.0 server at `/scim/v2/{organization}` (`Users`, `
 | `audit.enabled` | on | `GUARDIAN_AUDIT_ENABLED` |
 | `cortex.enabled` | on | `GUARDIAN_CORTEX_ENABLED` |
 
-Routes and web MCP run behind Passport's `auth:api` as shipped and must keep an authentication middleware. Local MCP (`php artisan mcp:start guardian`) is on only while `APP_ENV` is `local`.
+Routes and web MCP run behind Passport's `auth:api` as shipped (the session routes behind the session guard, `routes.session_middleware`) and must keep an authentication middleware. Local MCP (`php artisan mcp:start guardian`) is on only while `APP_ENV` is `local`.
 
 ### Authorization
 
@@ -247,7 +250,7 @@ Routes and web MCP run behind Passport's `auth:api` as shipped and must keep an 
 
 ## HTTP API
 
-With `routes.enabled` on (as shipped, behind `auth:api`; keep an authentication middleware in `routes.middleware`), every route is named `guardian.*` and lives under `routes.prefix` (`/guardian`). Each checks the caller's ability in the scope it is about, through Keystone's contract, so the API and MCP make the same check; a guest gets 401 and a caller without the ability 403. Self-service routes (your own two-factor, sessions, devices, tokens and security events) need only a signed-in user. `password-policy` and `passwords/check` serve guests: they skip the group's authentication middleware. `openapi.json` lists every operation, under its route name.
+With `routes.enabled` on (as shipped, behind `auth:api`, and the session routes behind `routes.session_middleware`; keep an authentication middleware in both), every route is named `guardian.*` and lives under `routes.prefix` (`/guardian`). Each checks the caller's ability in the scope it is about, through Keystone's contract, so the API and MCP make the same check; a guest gets 401 and a caller without the ability 403. Self-service routes (your own two-factor, sessions, devices, tokens and security events) need only a signed-in user. `password-policy` and `passwords/check` serve guests: they skip the group's authentication middleware. `openapi.json` lists every operation, under its route name.
 
 ## OpenAPI and TypeScript client
 

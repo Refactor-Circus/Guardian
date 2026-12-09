@@ -21,13 +21,13 @@ From the suite brief (binding):
 
 - B1. Every suite constraint moves to `^3.0`, including Roster in require-dev, which is not built at v3 yet: the build waits for Roster's v3 worktree.
 - B2. Keen goes in `require`, because Guardian uses Keen's API: it registers audit hooks (`redact()`, `context()`, `label()`, `labelFor()`) and asks `AuditTrail::available()`. Keystone's UPGRADE step 6 and Keen's "steps for packages" step 1.
-- B3. No history rule is added: Guardian had no `authorizeHistory()` in 2.x, so Keen's default applies (whole history needs `keen.entries.view`, `viewAuditLog` or a rule; one record's history follows its `view` policy).
+- B3 (superseded by D-003). No history rule is added: Guardian had no `authorizeHistory()` in 2.x, so Keen's default applies (whole history needs `keen.entries.view`, `viewAuditLog` or a rule; one record's history follows its `view` policy).
 - B4. Keep the `audit` and `cortex` config sections as they are (Keystone UPGRADE step 7): Keen and Cortex read them.
 
 Taken while shaping (open for review):
 
-- S1. Guardian must boot when Keen is installed but its provider is not registered (Guardian's own default `TestCase` and `StandaloneTestCase` list no Keen provider; Testbench discovers no packages). Keystone 2 bound `AuditHooks` and `AuditTrail` (`NullAuditTrail`) for everyone; Keen 3 binds them only in its `AuditServiceProvider`. So Guardian registers `singletonIf(AuditHooks::class)` (Keen does the same, either order wins with the same concrete) and asks `AuditTrail` only while it is bound. The alternative, registering Keen's provider in every test, would add Keen's history route and tool to every route/tool-catalog test.
-- S2. The `standalone` CI job and `tests/Modes/Standalone` become "no Roster": Keen can no longer be removed. The mode still registers no Keen provider, so it covers S1.
+- S1 (superseded by D-002). Guardian must boot when Keen is installed but its provider is not registered (Guardian's own default `TestCase` and `StandaloneTestCase` list no Keen provider; Testbench discovers no packages). Keystone 2 bound `AuditHooks` and `AuditTrail` (`NullAuditTrail`) for everyone; Keen 3 binds them only in its `AuditServiceProvider`. So Guardian registers `singletonIf(AuditHooks::class)` (Keen does the same, either order wins with the same concrete) and asks `AuditTrail` only while it is bound. The alternative, registering Keen's provider in every test, would add Keen's history route and tool to every route/tool-catalog test.
+- S2. The `standalone` CI job and `tests/Modes/Standalone` become "no Roster": Keen can no longer be removed. Per D-002 the mode registers Keen's provider.
 - S3. The OpenAPI `info.version` and `@refactor-circus/guardian-client` version move to `3.0.0`, as they moved to `2.1.0` for v2.1. The API itself is unchanged; Keen's `guardian/history` route is Keen's and stays out of Guardian's document (the workbench registers no Keen provider).
 - S4. Keen in `require` departs from the installed `architecture/dependencies` ("an optional integration is never in require"); the rewrite in Standards PR #4 allows it. Recorded in `docs/agent/standards-feedback.md`.
 

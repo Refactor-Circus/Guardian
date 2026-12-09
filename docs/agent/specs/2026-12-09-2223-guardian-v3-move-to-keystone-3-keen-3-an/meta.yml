@@ -1,0 +1,12 @@
+id: 2026-12-09-2223-guardian-v3-move-to-keystone-3-keen-3-an
+title: 'Guardian v3: move to Keystone 3, Keen 3 and Cortex 3'
+status: written
+created: '2026-12-09 22:23'
+release: v3.0.0
+ticket: { provider: file, key: T-001, url: docs/agent/tickets/T-001.md }
+waits_for: [Keystone/2026-12-09-1718-keystone-v3-keep-only-generic-helpers, Keen/2026-12-09-1728-keen-v3-own-audit-and-serve-every-packag]  # and Roster v3, not specced yet
+standards:
+  refactor-circus/standards:
+    version: dev-main
+    reference: f6b96cbce802
+review_passes: 1

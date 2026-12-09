@@ -212,11 +212,11 @@ it('exports byte-identical documents twice in a row, from a clean in-memory data
         ->and($first)->toBe((string) file_get_contents(guardianPackagePath('openapi.json')), GUARDIAN_OPENAPI_REGENERATE);
 });
 
-it('is an OpenAPI 3.1 document of the Guardian API 2.0.0, served under the route prefix', function (): void {
+it('is an OpenAPI 3.1 document of the Guardian API 2.1.0, served under the route prefix', function (): void {
     $document = guardianOpenApi();
 
     expect((string) $document['openapi'])->toStartWith('3.1')
-        ->and($document['info'])->toMatchArray(['title' => 'Guardian API', 'version' => '2.0.0'])
+        ->and($document['info'])->toMatchArray(['title' => 'Guardian API', 'version' => '2.1.0'])
         ->and($document['servers'])->toBe([['url' => '/guardian']]);
 });
 
@@ -423,11 +423,11 @@ it('generates the schema from every documented path', function (): void {
     }
 });
 
-it('publishes @refactor-circus/guardian-client 2.0.0 as an esm package built into dist', function (): void {
+it('publishes @refactor-circus/guardian-client 2.1.0 as an esm package built into dist', function (): void {
     $manifest = guardianJsonFile('client/package.json');
 
     expect($manifest['name'])->toBe('@refactor-circus/guardian-client')
-        ->and($manifest['version'])->toBe('2.0.0')
+        ->and($manifest['version'])->toBe('2.1.0')
         ->and($manifest['type'])->toBe('module')
         ->and($manifest['types'])->toBe('./dist/index.d.ts')
         ->and($manifest['exports'])->toBe([

@@ -1196,6 +1196,18 @@ export interface components {
         };
     };
     responses: {
+        /** @description Unauthenticated */
+        AuthenticationException: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": {
+                    /** @description Error overview. */
+                    message: string;
+                };
+            };
+        };
         /** @description Authorization error */
         AuthorizationException: {
             headers: {
@@ -1280,6 +1292,7 @@ export interface operations {
                     };
                 };
             };
+            401: components["responses"]["AuthenticationException"];
             403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
             /** @description Too many requests */
@@ -1314,6 +1327,7 @@ export interface operations {
                 };
                 content?: never;
             };
+            401: components["responses"]["AuthenticationException"];
             403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
             /** @description Too many requests */
@@ -1378,6 +1392,7 @@ export interface operations {
                     };
                 };
             };
+            401: components["responses"]["AuthenticationException"];
             403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
             /** @description Too many requests */
@@ -1418,6 +1433,7 @@ export interface operations {
                     };
                 };
             };
+            401: components["responses"]["AuthenticationException"];
             403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
             /** @description Too many requests */
@@ -1452,6 +1468,7 @@ export interface operations {
                 };
                 content?: never;
             };
+            401: components["responses"]["AuthenticationException"];
             403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
             /** @description Too many requests */
@@ -1486,6 +1503,7 @@ export interface operations {
                 };
                 content?: never;
             };
+            401: components["responses"]["AuthenticationException"];
             403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
             /** @description Too many requests */
@@ -1545,6 +1563,7 @@ export interface operations {
                     };
                 };
             };
+            401: components["responses"]["AuthenticationException"];
             403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
             /** @description Too many requests */
@@ -1611,6 +1630,7 @@ export interface operations {
                     };
                 };
             };
+            401: components["responses"]["AuthenticationException"];
             403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
             /** @description Too many requests */
@@ -1653,6 +1673,7 @@ export interface operations {
                     };
                 };
             };
+            401: components["responses"]["AuthenticationException"];
             403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
             /** @description Too many requests */
@@ -1720,6 +1741,7 @@ export interface operations {
                     };
                 };
             };
+            401: components["responses"]["AuthenticationException"];
             403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
             /** @description Too many requests */
@@ -1762,6 +1784,7 @@ export interface operations {
                     };
                 };
             };
+            401: components["responses"]["AuthenticationException"];
             403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
             /** @description Too many requests */
@@ -1798,6 +1821,7 @@ export interface operations {
                     };
                 };
             };
+            401: components["responses"]["AuthenticationException"];
             422: components["responses"]["ValidationException"];
             /** @description Too many requests */
             429: {
@@ -1837,6 +1861,7 @@ export interface operations {
                     };
                 };
             };
+            401: components["responses"]["AuthenticationException"];
             422: components["responses"]["ValidationException"];
             /** @description Too many requests */
             429: {
@@ -1901,6 +1926,7 @@ export interface operations {
                     };
                 };
             };
+            401: components["responses"]["AuthenticationException"];
             403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
             /** @description Too many requests */
@@ -1941,6 +1967,7 @@ export interface operations {
                     };
                 };
             };
+            401: components["responses"]["AuthenticationException"];
             403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
             /** @description Too many requests */
@@ -1975,6 +2002,7 @@ export interface operations {
                 };
                 content?: never;
             };
+            401: components["responses"]["AuthenticationException"];
             403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
             /** @description Too many requests */
@@ -2017,6 +2045,7 @@ export interface operations {
                     };
                 };
             };
+            401: components["responses"]["AuthenticationException"];
             403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
             /** @description Too many requests */
@@ -2085,6 +2114,7 @@ export interface operations {
                     };
                 };
             };
+            401: components["responses"]["AuthenticationException"];
             403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
             /** @description Too many requests */
@@ -2125,6 +2155,7 @@ export interface operations {
                     };
                 };
             };
+            401: components["responses"]["AuthenticationException"];
             403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
             /** @description Too many requests */
@@ -2159,6 +2190,7 @@ export interface operations {
                 };
                 content?: never;
             };
+            401: components["responses"]["AuthenticationException"];
             403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
             /** @description Too many requests */
@@ -2226,6 +2258,7 @@ export interface operations {
                     };
                 };
             };
+            401: components["responses"]["AuthenticationException"];
             403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
             /** @description Too many requests */
@@ -2266,6 +2299,7 @@ export interface operations {
                     };
                 };
             };
+            401: components["responses"]["AuthenticationException"];
             403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
             /** @description Too many requests */
@@ -2307,6 +2341,7 @@ export interface operations {
                     };
                 };
             };
+            401: components["responses"]["AuthenticationException"];
             403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
             /** @description Too many requests */
@@ -2344,6 +2379,7 @@ export interface operations {
                 };
                 content?: never;
             };
+            401: components["responses"]["AuthenticationException"];
             403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
             /** @description Too many requests */
@@ -2386,6 +2422,7 @@ export interface operations {
                     };
                 };
             };
+            401: components["responses"]["AuthenticationException"];
             403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
             /** @description Too many requests */
@@ -2424,6 +2461,7 @@ export interface operations {
                     };
                 };
             };
+            401: components["responses"]["AuthenticationException"];
             403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
             /** @description Too many requests */
@@ -2483,6 +2521,7 @@ export interface operations {
                     };
                 };
             };
+            401: components["responses"]["AuthenticationException"];
             403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
             /** @description Too many requests */
@@ -2521,6 +2560,7 @@ export interface operations {
                     };
                 };
             };
+            401: components["responses"]["AuthenticationException"];
             403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
             /** @description Too many requests */
@@ -2585,6 +2625,7 @@ export interface operations {
                     };
                 };
             };
+            401: components["responses"]["AuthenticationException"];
             403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
             /** @description Too many requests */
@@ -2623,6 +2664,7 @@ export interface operations {
                     };
                 };
             };
+            401: components["responses"]["AuthenticationException"];
             403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
             /** @description Too many requests */
@@ -2657,6 +2699,7 @@ export interface operations {
                 };
                 content?: never;
             };
+            401: components["responses"]["AuthenticationException"];
             403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
             /** @description Too many requests */
@@ -2695,6 +2738,7 @@ export interface operations {
                     };
                 };
             };
+            401: components["responses"]["AuthenticationException"];
             403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
             /** @description Too many requests */
@@ -2729,6 +2773,7 @@ export interface operations {
                 };
                 content?: never;
             };
+            401: components["responses"]["AuthenticationException"];
             403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
             /** @description Too many requests */
@@ -2767,6 +2812,7 @@ export interface operations {
                     };
                 };
             };
+            401: components["responses"]["AuthenticationException"];
             403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
             /** @description Too many requests */
@@ -2801,6 +2847,7 @@ export interface operations {
                 };
                 content?: never;
             };
+            401: components["responses"]["AuthenticationException"];
             403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
             /** @description Too many requests */
@@ -2837,6 +2884,7 @@ export interface operations {
                     };
                 };
             };
+            401: components["responses"]["AuthenticationException"];
             403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
             /** @description Too many requests */
@@ -2877,6 +2925,7 @@ export interface operations {
                     };
                 };
             };
+            401: components["responses"]["AuthenticationException"];
             403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
             /** @description Too many requests */
@@ -2911,6 +2960,7 @@ export interface operations {
                 };
                 content?: never;
             };
+            401: components["responses"]["AuthenticationException"];
             403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
             /** @description Too many requests */
@@ -2947,6 +2997,7 @@ export interface operations {
                     };
                 };
             };
+            401: components["responses"]["AuthenticationException"];
             403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
             /** @description Too many requests */
@@ -3011,6 +3062,7 @@ export interface operations {
                     };
                 };
             };
+            401: components["responses"]["AuthenticationException"];
             403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
             /** @description Too many requests */
@@ -3051,6 +3103,7 @@ export interface operations {
                     };
                 };
             };
+            401: components["responses"]["AuthenticationException"];
             403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
             /** @description Too many requests */
@@ -3085,6 +3138,7 @@ export interface operations {
                 };
                 content?: never;
             };
+            401: components["responses"]["AuthenticationException"];
             403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
             /** @description Too many requests */
@@ -3127,6 +3181,7 @@ export interface operations {
                     };
                 };
             };
+            401: components["responses"]["AuthenticationException"];
             403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
             /** @description Too many requests */
@@ -3163,6 +3218,7 @@ export interface operations {
                 };
                 content?: never;
             };
+            401: components["responses"]["AuthenticationException"];
             403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
             /** @description Too many requests */
@@ -3200,6 +3256,7 @@ export interface operations {
                     };
                 };
             };
+            401: components["responses"]["AuthenticationException"];
             403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
             /** @description Too many requests */
@@ -3236,6 +3293,7 @@ export interface operations {
                 };
                 content?: never;
             };
+            401: components["responses"]["AuthenticationException"];
             403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
             /** @description Too many requests */
@@ -3273,6 +3331,7 @@ export interface operations {
                 };
                 content?: never;
             };
+            401: components["responses"]["AuthenticationException"];
             403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
             /** @description Too many requests */
@@ -3313,6 +3372,7 @@ export interface operations {
                     };
                 };
             };
+            401: components["responses"]["AuthenticationException"];
             403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
             /** @description Too many requests */
@@ -3353,6 +3413,7 @@ export interface operations {
                     };
                 };
             };
+            401: components["responses"]["AuthenticationException"];
             403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
             /** @description Too many requests */
@@ -3389,6 +3450,7 @@ export interface operations {
                     };
                 };
             };
+            401: components["responses"]["AuthenticationException"];
             403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
             /** @description Too many requests */
@@ -3429,6 +3491,7 @@ export interface operations {
                     };
                 };
             };
+            401: components["responses"]["AuthenticationException"];
             403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
             /** @description Too many requests */
@@ -3466,6 +3529,7 @@ export interface operations {
                     };
                 };
             };
+            401: components["responses"]["AuthenticationException"];
             403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
             /** @description Too many requests */
@@ -3503,6 +3567,7 @@ export interface operations {
                 };
                 content?: never;
             };
+            401: components["responses"]["AuthenticationException"];
             403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
             /** @description Too many requests */
@@ -3539,6 +3604,7 @@ export interface operations {
                     };
                 };
             };
+            401: components["responses"]["AuthenticationException"];
             403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
             /** @description Too many requests */
@@ -3579,6 +3645,7 @@ export interface operations {
                     };
                 };
             };
+            401: components["responses"]["AuthenticationException"];
             403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
             /** @description Too many requests */
@@ -3619,6 +3686,7 @@ export interface operations {
                     };
                 };
             };
+            401: components["responses"]["AuthenticationException"];
             403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
             /** @description Too many requests */
@@ -3660,6 +3728,7 @@ export interface operations {
                     };
                 };
             };
+            401: components["responses"]["AuthenticationException"];
             403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
             /** @description Too many requests */
@@ -3726,6 +3795,7 @@ export interface operations {
                     };
                 };
             };
+            401: components["responses"]["AuthenticationException"];
             403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
             /** @description Too many requests */
@@ -3763,6 +3833,7 @@ export interface operations {
                     };
                 };
             };
+            401: components["responses"]["AuthenticationException"];
             403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
             /** @description Too many requests */
@@ -3831,6 +3902,7 @@ export interface operations {
                     };
                 };
             };
+            401: components["responses"]["AuthenticationException"];
             403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
             /** @description Too many requests */
@@ -3869,6 +3941,7 @@ export interface operations {
                     };
                 };
             };
+            401: components["responses"]["AuthenticationException"];
             403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
             /** @description Too many requests */
@@ -3906,6 +3979,7 @@ export interface operations {
                     };
                 };
             };
+            401: components["responses"]["AuthenticationException"];
             403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
             /** @description Too many requests */
@@ -3940,6 +4014,7 @@ export interface operations {
                 };
                 content?: never;
             };
+            401: components["responses"]["AuthenticationException"];
             403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
             /** @description Too many requests */

@@ -72,7 +72,7 @@ describe('composer.json', function (): void {
     it('develops against Roster, Keen, Ringside, Standards, the SSO vendors and Keen\'s dev tools', function (): void {
         $requireDev = guardianComposer()['require-dev'];
 
-        foreach (['roster' => '^2.0', 'keen' => '^2.0', 'ringside' => 'dev-main', 'standards' => 'dev-main'] as $package => $constraint) {
+        foreach (['roster' => '^2.1', 'keen' => '^2.1', 'ringside' => 'dev-main', 'standards' => 'dev-main'] as $package => $constraint) {
             expect($requireDev['refactor-circus/'.$package] ?? null)->toBe($constraint, 'refactor-circus/'.$package);
         }
 

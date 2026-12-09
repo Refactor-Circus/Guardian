@@ -1,6 +1,36 @@
 # Release Notes
 
-## [Unreleased](https://github.com/Refactor-Circus/Guardian/compare/v2.0.0...main)
+## [Unreleased](https://github.com/Refactor-Circus/Guardian/compare/v2.1.0...main)
+
+## [v2.1.0](https://github.com/Refactor-Circus/Guardian/compare/v2.0.0...v2.1.0) - 2026-12-09
+
+Guardian v2.1.0 works with Atrium 2.1. Atrium 2.1 rebuilds its front end on Nuxt 4, which moves the shared module API to `2.0`, and signs its API calls in through Laravel Passport. Guardian's Atrium module is rebuilt against the 2.1 SDK, and Guardian's JSON API and MCP endpoint now default to Passport's `auth:api`, so the Atrium page's Passport cookie signs Guardian's calls in too.
+
+### Breaking
+
+- **The API and web MCP are on by default.** `guardian.routes.enabled` and `guardian.mcp.web.enabled` now default to `true` (`GUARDIAN_ROUTES_ENABLED`, `GUARDIAN_MCP_WEB_ENABLED`), both behind `auth:api`. Local MCP (`guardian.mcp.local.enabled`, `GUARDIAN_MCP_LOCAL_ENABLED`) defaults to on only while `APP_ENV` is `local`. The guest routes (`password-policy`, `passwords/check`), the SSO sign-in routes and the SCIM server are unchanged.
+- **`guardian.authorization.bind` is now `guardian.role_store.bind`** (`GUARDIAN_ROLE_STORE_BIND`). A published config that still sets `authorization.bind` to false keeps Guardian unbound as the role store. `guardian.authorization` now holds only `enabled` (`GUARDIAN_AUTHORIZATION_ENABLED`), with the meaning every suite package shares: on, abilities are checked; off, any signed-in caller passes Guardian's ability checks. A plain bool `authorization` is read too.
+- **The shared config sections move together**, in the suite's order after Guardian's own: `routes`, `mcp`, `authorization`, `role_store`, `policies`, `audit`, `cortex`, then `migrations`. Every switch among them reads an env variable (`GUARDIAN_AUDIT_ENABLED`, `GUARDIAN_CORTEX_ENABLED` too). Switches are read as booleans through Keystone (`Package::authorizes()`, `Package::flag()`), so `"false"` from an env file reads as false.
+- **The Atrium module needs Atrium 2.1.** `dist/atrium/` is built against the Atrium 2.1 SDK and records `shared_api` `2.0` in `build.json`. Atrium 2.0 refuses it (the rest of Guardian is unaffected); Atrium 2.1 refuses the v2.0.0 build.
+- **The API and MCP routes need Passport's `auth:api`.** `guardian.routes.middleware` changes from `['api', 'throttle:guardian']` to `['api', 'auth:api', 'throttle:guardian']`, and `guardian.mcp.web.middleware` from `['api']` to `['api', 'auth:api']`. The `password-policy` and `passwords/check` routes still serve guests: they skip the group's authentication middleware, whichever guard it names. The SSO sign-in routes (`guardian.sso.middleware`, `['web']`) and the SCIM server (`guardian.scim.middleware`, with its own SCIM token auth) are unchanged.
+- **The session routes have their own middleware, `guardian.routes.session_middleware`** (default `['web', 'auth', 'throttle:guardian']`). The browser-only routes that read or write the session run behind it: the signed-in user's own two-factor (`guardian.two-factor.*`: status, enrolment, passkeys, recovery codes, removing a method, and the challenge with `challenge/send` and `challenge/passkey-options`), `guardian.sessions.index` (which flags "this session") and `guardian.sessions.others.destroy`. Same prefix, names and URLs as before. They sign in with the session guard, not `auth:api`: inside `web`, `EncryptCookies` decrypts Passport's `laravel_token` cookie before Passport's guard, which decrypts it again (`Passport::$decryptsCookies`) and refuses it. Token and MCP callers cannot use them (`web` checks CSRF: 419). Every other route stays behind `guardian.routes.middleware`.
+- **Requires `laravel/passport` `^13.12`** (it was a dev dependency and a suggestion, for the `passport` token driver).
+- Requires `refactor-circus/keystone` `^2.1`; develops against `refactor-circus/roster` `^2.1` and `refactor-circus/keen` `^2.1`. `dev-main` is aliased to `2.1.x-dev`.
+
+### Changed
+
+- The Atrium module's SDK pin moves to Atrium 2.1 (`github:refactor-circus/atrium#71c347dd9be4c39da38fa43f0fdec7f84e96ea76&path:ui/sdk`); the module's code is unchanged.
+- `openapi.json` and `@refactor-circus/guardian-client` list a `401` (`AuthenticationException`) response on every operation.
+- The `routes` and `mcp` config banners explain the Passport install and how to keep another guard.
+
+### Upgrading to v2.1.0
+
+1. **Atrium.** Upgrade Atrium to 2.1 (`composer require refactor-circus/atrium:^2.1`) together with Guardian: Guardian's module and Atrium 2.0 no longer load each other's.
+2. **Dependencies.** `composer require refactor-circus/guardian:^2.1 refactor-circus/keystone:^2.1` (and `refactor-circus/roster:^2.1` for SSO and SCIM). This brings `laravel/passport`.
+3. **Install Passport** as its docs say: run `php artisan passport:install` (the keys and the OAuth tables), give the `api` guard the `passport` driver in `config/auth.php` (`'api' => ['driver' => 'passport', 'provider' => 'users']`), and add `HasApiTokens` (and the `OAuthenticatable` contract) to your user model. Atrium 2.1's page runs Passport's `CreateFreshApiToken`, so its calls to Guardian sign in with the `laravel_token` cookie; scripts send a Passport access token in the `Authorization` header.
+4. **Published config.** A published `config/guardian.php` keeps its v2.0 middleware. Set `routes.middleware` to `['api', 'auth:api', 'throttle:guardian']` and `mcp.web.middleware` to `['api', 'auth:api']`, or keep another token guard on purpose (for example `['api', 'auth:sanctum', 'throttle:guardian']`), and add `routes.session_middleware` (`['web', 'auth', 'throttle:guardian']`; it defaults to that when absent). An app that had set `routes.middleware` to `['web', 'auth', ...]` so the two-factor challenge had a session should return it to the default: the session routes now carry the session themselves, through `session_middleware`.
+5. **Tests.** Tests that call Guardian's API sign in to the `api` guard: `Passport::actingAs($user)` or `$this->actingAs($user, 'api')`. Tests that assumed the API or web MCP off set `guardian.routes.enabled` / `guardian.mcp.web.enabled` to false.
+6. **Shared config sections.** Republish the config (`php artisan vendor:publish --tag=guardian-config --force`) or edit it: set `routes.enabled` and `mcp.web.enabled` (they default on when absent; set them false to keep the API or web MCP off), move `authorization.bind` to `role_store.bind`, and leave `authorization` as `['enabled' => true]`.
 
 ## [v2.0.0](https://github.com/Refactor-Circus/Guardian/compare/v0.1.0...v2.0.0) - 2026-11-28
 

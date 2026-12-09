@@ -121,7 +121,7 @@ class GuardianServiceProvider extends PackageServiceProvider
 
     /**
      * Guardian's role store, per request (criterion 9, D-008). With
-     * `guardian.authorization.bind` on (the default) it answers Keystone's
+     * `guardian.role_store.bind` on (the default) it answers Keystone's
      * `Permissions` and `Roles` for every package; decorators other packages
      * add with `extend()` (Roster's impersonation guard) still wrap it.
      */
@@ -187,9 +187,16 @@ class GuardianServiceProvider extends PackageServiceProvider
         $router->aliasMiddleware('guardian.ip', EnforceIpRules::class);
     }
 
+    /**
+     * Whether Guardian is the bound role store: `role_store.bind`, on unless
+     * set false. A config published before v2.1 kept the switch at
+     * `authorization.bind`; false there still keeps the store unbound.
+     */
     private function binds(): bool
     {
-        return $this->app->make(Repository::class)->get('guardian.authorization.bind', true) !== false;
+        $package = $this->package();
+
+        return $package->flag('role_store.bind', true) && $package->flag('authorization.bind', true);
     }
 
     /**

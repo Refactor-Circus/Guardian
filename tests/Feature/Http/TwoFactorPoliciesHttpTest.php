@@ -15,6 +15,7 @@ use RefactorCircus\Guardian\Tests\Fixtures\Scopes\FolderScope;
 // Criterion 34: the policies over HTTP and MCP, with guardian.two-factor.manage.
 
 it('creates, lists, updates and deletes policies over HTTP', function (): void {
+    signedIn();
     $folder = folder();
     roleGranting('editor', []);
 
@@ -41,6 +42,7 @@ it('creates, lists, updates and deletes policies over HTTP', function (): void {
 });
 
 it('validates policies', function (): void {
+    signedIn();
     FolderScope::migrate();
     $this->postJson(route('guardian.two-factor-policies.store'), ['role' => 'nobody'])->assertUnprocessable()->assertJsonValidationErrors('role');
     $this->postJson(route('guardian.two-factor-policies.store'), ['methods' => ['pigeon']])->assertUnprocessable()->assertJsonValidationErrors('methods.0');
@@ -71,6 +73,7 @@ it('needs guardian.two-factor.manage', function (): void {
 });
 
 it('offers the policy tools with output schemas, answering like the HTTP API', function (): void {
+    signedIn();
     expect(GuardianServer::TOOLS)->toContain(ListTwoFactorPoliciesTool::class, CreateTwoFactorPolicyTool::class, UpdateTwoFactorPolicyTool::class, DeleteTwoFactorPolicyTool::class);
 
     $created = mcpTool(CreateTwoFactorPolicyTool::class, ['methods' => ['totp'], 'grace_days' => 2])->assertOk();

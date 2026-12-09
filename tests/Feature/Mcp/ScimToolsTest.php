@@ -89,6 +89,7 @@ it('declares an output schema on every SCIM tool, as each answers with structure
 })->with(SCIM_TOOLS);
 
 it('answers over MCP with the same payload as the HTTP API', function (): void {
+    signedIn();
     organization(attributes: ['name' => 'Acme']);
 
     $this->postJson(route('guardian.organizations.scim-tokens.store', 'acme'), ['name' => 'Okta'])->assertCreated();

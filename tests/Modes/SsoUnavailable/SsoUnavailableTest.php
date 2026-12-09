@@ -8,6 +8,7 @@ use RefactorCircus\Guardian\Domains\Sso\Models\SsoConnectionModel;
 use RefactorCircus\Guardian\Domains\Sso\Services\Sso;
 
 it('registers no sign-in routes but still manages connections', function (): void {
+    signedIn();
     expect(Route::has('guardian.sso.start'))->toBeFalse()
         ->and(Route::has('guardian.sso-connections.show'))->toBeTrue();
 

@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\Event;
 use RefactorCircus\Guardian\Domains\Session\Listeners\TrackSignIn;
 use RefactorCircus\Guardian\Domains\Session\Models\SessionModel;
 use RefactorCircus\Guardian\Support\Authorization;
+use RefactorCircus\Guardian\Support\Concerns\LoadsSessionRoutes;
 use RefactorCircus\Keystone\Support\ServiceProvider;
 
 /**
@@ -18,6 +19,8 @@ use RefactorCircus\Keystone\Support\ServiceProvider;
  */
 class SessionServiceProvider extends ServiceProvider
 {
+    use LoadsSessionRoutes;
+
     public function boot(): void
     {
         Event::subscribe(TrackSignIn::class);
@@ -26,6 +29,9 @@ class SessionServiceProvider extends ServiceProvider
         // `guardian.sessions.*` checks the API and MCP tools make.
         $this->app->make(Authorization::class)->resource('guardian.sessions', SessionModel::class);
 
+        // The routes that need the session first: `sessions/others` must
+        // match before `sessions/{session}`.
+        $this->loadSessionRoutesFrom(__DIR__.'/session.php');
         $this->loadApiRoutesFrom(__DIR__.'/routes.php');
     }
 }

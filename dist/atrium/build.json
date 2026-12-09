@@ -1,6 +1,6 @@
 {
   "key": "guardian",
-  "shared_api": "1.0",
+  "shared_api": "2.0",
   "root": "../../atrium",
   "inputs": [
     "src",
@@ -9,5 +9,5 @@
     "vite.config.ts",
     "pnpm-lock.yaml"
   ],
-  "hash": "ed9471ffdbdd60ba49d044554db37509c39e293016cef42af0c947a6823284e2"
+  "hash": "5962e740e3417220c28fa8ec96e81e5dffb51a8f203f5a89ffeffdf5ee49153e"
 }

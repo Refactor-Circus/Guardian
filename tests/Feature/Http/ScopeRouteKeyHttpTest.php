@@ -22,6 +22,7 @@ beforeEach(function (): void {
 });
 
 it('lists, assigns and shows abilities in a scope named by its route key, storing its key', function (): void {
+    signedIn();
     $ada = user();
     $other = folder(['name' => 'Other']);
     assignDirectly(user(), roleGranting('helper', []), $other);
@@ -49,6 +50,7 @@ it('lists, assigns and shows abilities in a scope named by its route key, storin
 });
 
 it('still takes the scope\'s key', function (): void {
+    signedIn();
     assignDirectly(user(), roleGranting('helper', []), $this->folder);
 
     $this->getJson(route('guardian.role-assignments.index', ['scope_type' => FolderScope::class, 'scope_id' => $this->folder->id]))
@@ -57,6 +59,7 @@ it('still takes the scope\'s key', function (): void {
 });
 
 it('refuses a scope no route key or key names', function (): void {
+    signedIn();
     $this->postJson(route('guardian.role-assignments.store'), ['user' => user()->getKey(), 'role' => 'admin', 'scope_type' => FolderScope::class, 'scope_id' => 'nobody'])
         ->assertUnprocessable()
         ->assertJsonValidationErrors('scope_type');

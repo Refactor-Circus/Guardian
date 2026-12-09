@@ -4,12 +4,16 @@ declare(strict_types=1);
 
 namespace RefactorCircus\Guardian\Tests;
 
+use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Contracts\Auth\Factory as AuthFactory;
 use Illuminate\Support\Facades\Artisan;
 use Laravel\Mcp\Server\McpServiceProvider;
+use Laravel\Passport\PassportServiceProvider;
 use Orchestra\Testbench\TestCase as Orchestra;
 use RefactorCircus\Guardian\GuardianServiceProvider;
 use RefactorCircus\Guardian\Upgrade\Handover;
 use RefactorCircus\Roster\RosterServiceProvider;
+use RuntimeException;
 use Workbench\App\Models\User;
 
 /**
@@ -30,30 +34,49 @@ abstract class TestCase extends Orchestra
 {
     /**
      * Whether the next application boots with Guardian's JSON API mounted.
-     * Surface tests need it; a test that proves the default (off) sets this
-     * to false and refreshes the application.
+     * On as shipped; a test that proves the API can be switched off sets
+     * this to false and refreshes the application.
      */
     public static bool $apiRoutes = true;
 
     /**
      * Whether the next application boots with Guardian's MCP web and local
-     * servers switched on (`guardian.mcp.*`); both are off as shipped.
+     * servers both switched on (`guardian.mcp.*`). Otherwise they follow the
+     * shipped config: web on, local only while APP_ENV is `local`.
      */
     public static bool $mcpServers = false;
 
     /**
      * Whether the next application boots with Guardian bound as Keystone's
-     * role store (`guardian.authorization.bind`, on as shipped). Roles are
+     * role store (`guardian.role_store.bind`, on as shipped). Roles are
      * then Guardian's own: `grant()` in tests/Pest.php assigns them.
      */
     public static bool $bindAuthorization = true;
 
     /**
+     * Whether the next application boots with a config published before
+     * v2.1, which kept the role store switch at `authorization.bind`, off.
+     */
+    public static bool $legacyBindOff = false;
+
+    /**
+     * The RSA key pair Passport signs and checks access tokens with, made
+     * once per process (`passport:keys` writes one to storage/).
+     *
+     * @var array{private: string, public: string}|null
+     */
+    private static ?array $passportKeys = null;
+
+    /**
+     * Guardian, with Passport (which a host gets through package discovery
+     * once Guardian is required: its API answers behind `auth:api`).
+     *
      * @return array<int, class-string>
      */
     protected function getPackageProviders($app): array
     {
         return [
+            PassportServiceProvider::class,
             McpServiceProvider::class,
             RosterServiceProvider::class,
             GuardianServiceProvider::class,
@@ -69,7 +92,11 @@ abstract class TestCase extends Orchestra
     {
         parent::resolveApplicationConfiguration($app);
 
-        $app['config']->set('guardian.authorization.bind', self::$bindAuthorization);
+        $app['config']->set('guardian.role_store.bind', self::$bindAuthorization);
+
+        if (self::$legacyBindOff) {
+            $app['config']->set('guardian.authorization', ['enabled' => true, 'bind' => false]);
+        }
         // The host's user model, as an app's auth config names it: Guardian
         // watches it for password changes while providers boot.
         $app['config']->set('auth.providers.users.model', User::class);
@@ -83,7 +110,19 @@ abstract class TestCase extends Orchestra
         $app['config']->set('cache.default', 'array');
         $app['config']->set('hashing.bcrypt.rounds', 4);
         $app['config']->set('roster.users.model', User::class);
-        $app['config']->set('guardian.routes.enabled', self::$apiRoutes);
+
+        // Routes follow the shipped default (on) unless a test turns them off.
+        if (! self::$apiRoutes) {
+            $app['config']->set('guardian.routes.enabled', false);
+        }
+
+        // Passport's install: the API's `auth:api` guard on the `passport`
+        // driver, and the keys `passport:keys` would write.
+        $keys = self::passportKeys();
+
+        $app['config']->set('auth.guards.api', ['driver' => 'passport', 'provider' => 'users']);
+        $app['config']->set('passport.private_key', $keys['private']);
+        $app['config']->set('passport.public_key', $keys['public']);
 
         if (self::$mcpServers) {
             $app['config']->set('guardian.mcp.web.enabled', true);
@@ -106,6 +145,43 @@ abstract class TestCase extends Orchestra
         if (self::connection() === 'mysql') {
             $app['config']->set('roster.tables.role_assignments', 'roster_grants');
         }
+    }
+
+    /**
+     * Sign the user in as a host's browser is: to the session and, through
+     * the Passport cookie Atrium's page sets, to the API's `api` guard
+     * (`auth:api`). A named guard signs in to that guard alone.
+     *
+     * @param  string|null  $guard
+     */
+    public function be(Authenticatable $user, $guard = null): static
+    {
+        parent::be($user, $guard);
+
+        if ($guard === null) {
+            $this->app?->make(AuthFactory::class)->guard('api')->setUser($user);
+        }
+
+        return $this;
+    }
+
+    /**
+     * @return array{private: string, public: string}
+     */
+    private static function passportKeys(): array
+    {
+        if (self::$passportKeys !== null) {
+            return self::$passportKeys;
+        }
+
+        $key = openssl_pkey_new(['private_key_bits' => 2048, 'private_key_type' => OPENSSL_KEYTYPE_RSA]);
+        $details = $key === false ? false : openssl_pkey_get_details($key);
+
+        if ($key === false || $details === false || ! openssl_pkey_export($key, $private) || ! is_string($private) || ! is_string($details['key'] ?? null)) {
+            throw new RuntimeException('Could not make an RSA key pair for Passport: '.openssl_error_string());
+        }
+
+        return self::$passportKeys = ['private' => $private, 'public' => $details['key']];
     }
 
     /**

@@ -56,7 +56,7 @@ it('names the SCIM server routes guardian.scim.* under guardian.scim.prefix, beh
         ->and($registered?->gatherMiddleware())->toContain('api', 'throttle:guardian', AuthenticateScimToken::class);
 })->with(fn (): array => array_map(fn (string $name, array $route): array => [$name, $route], array_keys(SCIM_SERVER_ROUTES), SCIM_SERVER_ROUTES));
 
-it('registers none of the SCIM token API routes while guardian.routes.enabled is off, as shipped', function (): void {
+it('registers none of the SCIM token API routes while guardian.routes.enabled is off', function (): void {
     TestCase::$apiRoutes = false;
 
     try {

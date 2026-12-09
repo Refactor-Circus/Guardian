@@ -196,7 +196,7 @@ describe('over HTTP', function (): void {
     it('registers, lists, shows in the status and removes', function (): void {
         $ada = user();
         [, $secret] = enrolTotp($ada);
-        $this->actingAs($ada);
+        actingAsConfirmed($ada);
         $authenticator = new SoftAuthenticator;
 
         $options = $this->postJson(route('guardian.two-factor.passkeys.options'))->assertOk()->json('data');

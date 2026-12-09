@@ -27,6 +27,7 @@ final class FolderCodeLabel
 }
 
 it('names the user and the scope beside their ids', function (): void {
+    signedIn();
     $ada = user(['name' => 'Ada Lovelace']);
     $folder = folder(['name' => 'Acme', 'slug' => 'w78504']);
     assignDirectly($ada, roleGranting('helper', []), $folder);
@@ -43,6 +44,7 @@ it('names the user and the scope beside their ids', function (): void {
 });
 
 it('labels the assignment it creates', function (): void {
+    signedIn();
     $ada = user(['name' => 'Ada Lovelace']);
     $folder = folder(['name' => 'Acme']);
 
@@ -53,6 +55,7 @@ it('labels the assignment it creates', function (): void {
 });
 
 it('answers null labels for a user or scope that is gone, or a scope type no model answers to', function (): void {
+    signedIn();
     $ada = user();
     $folder = folder();
     $role = roleGranting('helper', []);
@@ -69,6 +72,7 @@ it('answers null labels for a user or scope that is gone, or a scope type no mod
 });
 
 it('lets the host name its models: a closure, then guardian.labels, then audit labels, then name-like attributes', function (): void {
+    signedIn();
     $ada = user(['name' => 'Ada Lovelace', 'email' => 'ada@example.com']);
     $folder = folder(['name' => 'Acme', 'slug' => 'acme-hq']);
     assignDirectly($ada, roleGranting('helper', []), $folder);
@@ -86,6 +90,7 @@ it('lets the host name its models: a closure, then guardian.labels, then audit l
 });
 
 it('loads a page\'s users and scopes in a fixed number of queries', function (): void {
+    signedIn();
     $count = function (): int {
         DB::flushQueryLog();
         DB::enableQueryLog();

@@ -12,7 +12,8 @@ use Workbench\App\Models\User;
 
 /*
  * Criterion 9: Guardian binds Keystone's contract, per request, unless
- * `guardian.authorization.bind` is off.
+ * `guardian.role_store.bind` is off (or, from a config published before
+ * v2.1, `guardian.authorization.bind`).
  */
 
 afterEach(function (): void {
@@ -32,7 +33,7 @@ it('binds Permissions and Roles to Guardian\'s, scoped', function (): void {
     expect(app(GuardianPermissions::class))->not->toBe($before);
 });
 
-it('keeps Keystone\'s defaults with guardian.authorization.bind off', function (): void {
+it('keeps Keystone\'s defaults with guardian.role_store.bind off', function (): void {
     TestCase::$bindAuthorization = false;
     $this->refreshApplication();
 
@@ -41,5 +42,19 @@ it('keeps Keystone\'s defaults with guardian.authorization.bind off', function (
 });
 
 it('declares the binding switch on by default', function (): void {
-    expect(config('guardian.authorization.bind'))->toBeTrue();
+    expect(config('guardian.role_store.bind'))->toBeTrue()
+        ->and(config('guardian.authorization.bind'))->toBeNull();
+});
+
+it('keeps Keystone\'s defaults while a pre-v2.1 published config sets authorization.bind off', function (): void {
+    TestCase::$legacyBindOff = true;
+
+    try {
+        $this->refreshApplication();
+    } finally {
+        TestCase::$legacyBindOff = false;
+    }
+
+    expect(config('guardian.role_store.bind'))->toBeTrue()
+        ->and(app(Roles::class))->toBeInstanceOf(NullRoles::class);
 });

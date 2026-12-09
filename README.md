@@ -16,12 +16,24 @@ Guardian has no PHP UI. It serves a JSON API and MCP tools; [Atrium v2](https://
 
 ## Installation
 
-Guardian requires only refactor-circus/keystone:
+Guardian requires refactor-circus/keystone and Laravel Passport:
 
 ```bash
 composer require refactor-circus/guardian
+php artisan passport:install
 php artisan migrate
 ```
+
+Guardian's JSON API and MCP endpoint sign callers in through Passport (`auth:api`), as Atrium 2.1 does. Finish Passport's install as its docs say: give the `api` guard the `passport` driver in `config/auth.php`, and add `HasApiTokens` (with the `OAuthenticatable` contract) to your user model:
+
+```php
+// config/auth.php
+'guards' => [
+    'api' => ['driver' => 'passport', 'provider' => 'users'],
+],
+```
+
+Atrium 2.1's page runs Passport's `CreateFreshApiToken`, so its calls to Guardian sign in with Passport's `laravel_token` cookie: there is nothing to configure in the front end. Scripts and other origins send a Passport access token in the `Authorization` header. To keep another guard, override the middleware in `config/guardian.php` (`routes.middleware`, `mcp.web.middleware`), for example `['api', 'auth:sanctum', 'throttle:guardian']`.
 
 The migrations create Guardian's tables and the built-in roles (`super-admin`, `admin`, `member`), with a permission for every ability the installed packages define. Grant yourself the super role:
 
@@ -45,24 +57,29 @@ Optional packages, each needed only for its feature:
 |---|---|
 | `refactor-circus/roster` | SSO and SCIM |
 | `web-auth/webauthn-lib` | Passkeys as a second factor (without it every passkey endpoint answers 501) |
-| `laravel/sanctum` or `laravel/passport` | The bundled API token drivers |
+| `laravel/sanctum` | The `sanctum` API token driver (the `passport` driver uses the Passport Guardian requires) |
 | `laravel/mcp` | The MCP server |
 | `laravel/socialite`, plus `firebase/php-jwt` (OIDC), `socialiteproviders/saml2` (SAML) or `socialiteproviders/microsoft-azure` (Entra ID) | SSO sign-in |
 | `refactor-circus/keen` | Auditing Guardian's changes as package `guardian` |
 
 ## Host wiring
 
-Turn the API on (`routes.enabled`, off as shipped) behind your authentication middleware, then put Guardian's middleware on your own routes:
+The API is on as shipped (`routes.enabled`, `GUARDIAN_ROUTES_ENABLED`); put Guardian's middleware on your own routes. The API runs in two groups, under the same `routes.prefix`:
 
 ```php
 // config/guardian.php
 'routes' => [
     'enabled' => true,
     'prefix' => 'guardian',
-    // A cookie-authenticated SPA needs sessions for the two-factor challenge:
-    'middleware' => ['web', 'auth', 'throttle:guardian'],
+    // Every route but the session routes: Passport (Atrium 2.1's cookie,
+    // or an access token from a script or MCP client).
+    'middleware' => ['api', 'auth:api', 'throttle:guardian'],
+    // The browser-only routes that need the session, on the session guard.
+    'session_middleware' => ['web', 'auth', 'throttle:guardian'],
 ],
 ```
+
+The session routes are the signed-in user's own two-factor (the `guardian.two-factor.*` routes, with the sign-in challenge, whose marker lives in the session), their session list (`guardian.sessions.index`, which flags "this session") and signing out their other sessions (`guardian.sessions.others.destroy`). They sign in with the session guard rather than `auth:api` because, inside `web`, `EncryptCookies` decrypts Passport's `laravel_token` cookie before Passport's guard, which decrypts it again (`Passport::$decryptsCookies`) and refuses it. Token and MCP callers cannot use them: `web` checks CSRF, so they get a 419 (a 401 without a session). Keep an authentication middleware in both lists. Leave `routes.middleware` on a token guard: there is no need to put `web` or `auth` there for the two-factor challenge any more.
 
 | Alias | Class | Put it on |
 |---|---|---|
@@ -90,14 +107,14 @@ The bindings a host may replace:
 
 | Contract | Default | Replace it to |
 |---|---|---|
-| Keystone's `Permissions` and `Roles` | `GuardianPermissions`, `GuardianRoles` (with `guardian.authorization.bind` on) | Keep Keystone's defaults: set `guardian.authorization.bind` to false |
+| Keystone's `Permissions` and `Roles` | `GuardianPermissions`, `GuardianRoles` (with `guardian.role_store.bind` on) | Keep Keystone's defaults: set `guardian.role_store.bind` to false |
 | `Domains\TwoFactor\Contracts\TwoFactorRequirement` | `PolicyTwoFactorRequirement` (config and two-factor policies) | Decide who must use two-factor, with which methods and by when |
 | `Domains\TwoFactor\Contracts\OneTimeCodeChannel` | `MailOneTimeCodeChannel` (email codes as a mail notification, no SMS) | Send SMS codes, or email them another way |
 | `Domains\Token\Contracts\TokenDriver` | none (`guardian.tokens.driver` null) | Issue tokens through Sanctum, Passport or your own store |
 
 ## Roles and permissions
 
-Guardian is Keystone's role store. With `guardian.authorization.bind` on (the default) it binds Keystone's `Permissions` to `GuardianPermissions` and `Roles` to `GuardianRoles`, both scoped to the request, and registers a `Gate::before` that answers `true` for super-admins and for abilities it holds a permission for (never `false`). Every package that checks `app(Permissions::class)->allows($user, $ability, $scope)` is answered from Guardian's tables:
+Guardian is Keystone's role store. With `guardian.role_store.bind` on (the default; before v2.1 it was `guardian.authorization.bind`, and a published config that still sets that to false keeps the store unbound) it binds Keystone's `Permissions` to `GuardianPermissions` and `Roles` to `GuardianRoles`, both scoped to the request, and registers a `Gate::before` that answers `true` for super-admins and for abilities it holds a permission for (never `false`). Every package that checks `app(Permissions::class)->allows($user, $ability, $scope)` is answered from Guardian's tables:
 
 - A role has a `scope` where it may be assigned: `global`, `any`, or a scope model's morph type, and optionally an owner (a role of one organization's own). A `super` role may do anything.
 - An assignment gives a user a role globally or in a scope. A grant in a scope counts in its child scopes too (Keystone's `ScopeChain`), so an organization admin is an admin of its teams.
@@ -213,15 +230,31 @@ Each organization has a SCIM 2.0 server at `/scim/v2/{organization}` (`Users`, `
 
 ## Configuration
 
-`config/guardian.php` has a section per feature, each explained in its banner: `sso`, `scim`, `routes` (the JSON API, off by default, under `guardian`), `authorization` (`enabled`, and `bind` for the role store), `super_admins`, `permission_cache`, `rate_limit` (the `guardian` limiter, 120 a minute), `audit`, `users` (`model`, and `key_type` for the user columns: `int`, `ulid` or `uuid`, set before migrating), `labels` (what role assignments' `user_label` and `scope_label` call your models: an attribute or an invokable class per model; `Guardian::label(Model::class, fn ($model) => ...)` takes a closure, and without either Guardian uses the model's Keystone audit label, then its `name`, `title`, `label`, `display_name` or `email`), `roles`, `adopt`, `security_log`, `two_factor`, `sessions`, `devices`, `passwords`, `tokens`, `login`, `ip_rules`, `policies`, `tables`, `mcp`, `cortex` and `migrations`.
+`config/guardian.php` has a section per feature, each explained in its banner: `sso`, `scim`, `super_admins`, `permission_cache`, `rate_limit` (the `guardian` limiter, 120 a minute), `users` (`model`, and `key_type` for the user columns: `int`, `ulid` or `uuid`, set before migrating), `labels` (what role assignments' `user_label` and `scope_label` call your models: an attribute or an invokable class per model; `Guardian::label(Model::class, fn ($model) => ...)` takes a closure, and without either Guardian uses the model's Keystone audit label, then its `name`, `title`, `label`, `display_name` or `email`), `roles`, `adopt`, `security_log`, `two_factor`, `sessions`, `devices`, `passwords`, `tokens`, `login`, `ip_rules`, `tables`, then the sections every suite package shares, in the suite's order: `routes` (the JSON API under `guardian`), `mcp`, `authorization`, `role_store` (Guardian's own: `bind`), `policies`, `audit` and `cortex`; and last `migrations`.
+
+| Switch | Default | Env |
+|---|---|---|
+| `routes.enabled` | on | `GUARDIAN_ROUTES_ENABLED` |
+| `mcp.web.enabled` | on | `GUARDIAN_MCP_WEB_ENABLED` |
+| `mcp.local.enabled` | on only while `APP_ENV=local` | `GUARDIAN_MCP_LOCAL_ENABLED` |
+| `authorization.enabled` | on | `GUARDIAN_AUTHORIZATION_ENABLED` |
+| `role_store.bind` | on | `GUARDIAN_ROLE_STORE_BIND` |
+| `audit.enabled` | on | `GUARDIAN_AUDIT_ENABLED` |
+| `cortex.enabled` | on | `GUARDIAN_CORTEX_ENABLED` |
+
+Routes and web MCP run behind Passport's `auth:api` as shipped (the session routes behind the session guard, `routes.session_middleware`) and must keep an authentication middleware. Local MCP (`php artisan mcp:start guardian`) is on only while `APP_ENV` is `local`.
+
+### Authorization
+
+`authorization.enabled` means what it means in every suite package. On (the default), every API route and MCP tool checks the caller's abilities through Keystone's permissions contract. Off, any signed-in caller passes those checks; the route middleware still authenticates them, so guests still get 401. SECURITY: turning it off lets every signed-in caller do everything Guardian's API and MCP tools offer. A plain `'authorization' => false` from an older published config is still read. Whether Guardian is the role store that answers those checks is a separate switch, `role_store.bind`.
 
 ## HTTP API
 
-With `routes.enabled` on (add authentication middleware first), every route is named `guardian.*` and lives under `routes.prefix` (`/guardian`). Each checks the caller's ability in the scope it is about, through Keystone's contract, so the API and MCP make the same check; a guest gets 401 and a caller without the ability 403. Self-service routes (your own two-factor, sessions, devices, tokens and security events) need only a signed-in user. `openapi.json` lists every operation, under its route name.
+With `routes.enabled` on (as shipped, behind `auth:api`, and the session routes behind `routes.session_middleware`; keep an authentication middleware in both), every route is named `guardian.*` and lives under `routes.prefix` (`/guardian`). Each checks the caller's ability in the scope it is about, through Keystone's contract, so the API and MCP make the same check; a guest gets 401 and a caller without the ability 403. Self-service routes (your own two-factor, sessions, devices, tokens and security events) need only a signed-in user. `password-policy` and `passwords/check` serve guests: they skip the group's authentication middleware. `openapi.json` lists every operation, under its route name.
 
 ## OpenAPI and TypeScript client
 
-`openapi.json`, committed at the package root, is the OpenAPI 3.1 document of the JSON API (version 2.0.0, one operation per `guardian.*` API route, `operationId` = route name; the SCIM protocol server and SSO sign-in pages are not in it). Its paths are relative to your `routes.prefix`.
+`openapi.json`, committed at the package root, is the OpenAPI 3.1 document of the JSON API (version 2.1.0, one operation per `guardian.*` API route, `operationId` = route name; the SCIM protocol server and SSO sign-in pages are not in it). Its paths are relative to your `routes.prefix`.
 
 `client/` is `@refactor-circus/guardian-client`, a typed [openapi-fetch](https://openapi-ts.dev/openapi-fetch/) client generated from it:
 
@@ -251,7 +284,7 @@ Guardian ships its Atrium front end as a JavaScript module: its pages (security,
 }
 ```
 
-With Atrium v2 installed, `php artisan atrium:discover` finds it and Atrium injects the script and stylesheet into its page while the `guardian` integration is active. Guardian has no Composer dependency on Atrium and no PHP of its own knows it.
+With Atrium v2 installed (2.1 or later: the module is built against the Atrium 2.1 SDK, shared module API `2.0`, which Atrium 2.0 refuses), `php artisan atrium:discover` finds it and Atrium injects the script and stylesheet into its page while the `guardian` integration is active. Guardian has no Composer dependency on Atrium and no PHP of its own knows it.
 
 Guardian declares its integration in a static JSON manifest, `atrium/src/integration.json` (validated against Atrium's schema and copied to `dist/atrium/integration.json` by the build): the `guardian.atrium` feature, the nine Security nav items, its screens (with options read from `guardian.tokens.*`, `guardian.ip_rules.mode` and the scope-type map, `atrium.integrations.guardian.scope_types` falling back to `guardian.adopt.scope_types`), and the tabs and section it adds to Roster's screens (`guardian.access`, `guardian.user-security`, `guardian.sso`, `guardian.scim`, and the `guardian.sso-identities` aside; a host moves them with `atrium.integrations.guardian.screens`). To change what Guardian declares, edit `atrium/src/integration.json` and rebuild.
 
@@ -269,7 +302,7 @@ The module's components compose Nuxt UI (`UTable`, `USelect`, `UCheckbox`, `UBut
 
 ## MCP
 
-`GuardianServer` offers 51 tools, one per action that suits an agent: roles, assignments, user abilities and permissions; the security log; two-factor status, removal, reset and policies; sessions and devices; the password policy; listing and revoking API tokens; lockouts and IP rules; SSO connections and identities; SCIM tokens. Enrolment, challenges, token issuing and the password check stay HTTP-only. Clients find tools through `search_tools`. Turn on the web endpoint (`mcp.web`, at `mcp/guardian`) or the local server (`mcp.local`, `php artisan mcp:start guardian`) in config; both are off as shipped. Each tool checks the same permissions as the API. With refactor-circus/cortex installed, Cortex agents see them too.
+`GuardianServer` offers 51 tools, one per action that suits an agent: roles, assignments, user abilities and permissions; the security log; two-factor status, removal, reset and policies; sessions and devices; the password policy; listing and revoking API tokens; lockouts and IP rules; SSO connections and identities; SCIM tokens. Enrolment, challenges, token issuing and the password check stay HTTP-only. Clients find tools through `search_tools`. The web endpoint (`mcp.web`, at `mcp/guardian`, behind `['api', 'auth:api']`) is on as shipped; the local server (`mcp.local`, `php artisan mcp:start guardian`) is on only while `APP_ENV` is `local`. Turn either off in config. Each tool checks the same permissions as the API. With refactor-circus/cortex installed, Cortex agents see them too.
 
 ## Permissions
 
@@ -283,7 +316,7 @@ Two things moved from Roster to Guardian: SSO and SCIM (Guardian v0.1), and role
 
 Roster v2 no longer stores roles. Guardian v2 adopts Roster v0.1's role tables once, on install:
 
-1. Install Guardian v2 with Roster v2 (`composer require refactor-circus/roster:^2.0 refactor-circus/guardian:^2.0`).
+1. Install Guardian v2 with Roster v2 (`composer require refactor-circus/roster:^2.1 refactor-circus/guardian:^2.1`).
 2. If you map Roster's organization or team models to morph aliases, set `adopt.scope_types` to those aliases first.
 3. Run `php artisan migrate`. The `adopt_roster_role_tables` migration copies `roster_permissions`, `roster_roles`, `roster_permission_role` and `roster_role_assignments` into Guardian's tables, keeping every ULID, while Guardian holds nothing but its seeded built-in roles. Organization and team scopes become those models' morph types, a custom role's organization becomes its owner, and `roster.roles.*`, `roster.sso.*` and `roster.scim.manage` become their `guardian.*` names. Every user keeps the answers Roster gave.
 4. Check the adoption report in your log (or run `php artisan guardian:adopt-roster-roles`, which prints it; a second run says "already adopted").

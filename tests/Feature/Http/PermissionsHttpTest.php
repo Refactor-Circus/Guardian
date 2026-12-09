@@ -7,6 +7,7 @@ use RefactorCircus\Guardian\Domains\Permission\Models\PermissionModel;
 // Criterion 17: the permissions API by route name.
 
 it('manages permissions over HTTP, naming them by name', function (): void {
+    signedIn();
     $this->postJson(route('guardian.permissions.store'), ['name' => 'invoices.edit', 'description' => 'Edit invoices'])
         ->assertCreated()
         ->assertJsonPath('data.name', 'invoices.edit')

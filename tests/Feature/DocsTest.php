@@ -74,7 +74,7 @@ it('names every middleware alias Guardian registers, in the README and the Boost
 
 it('covers the bindings, drivers, commands, the OpenAPI document and the client', function (): void {
     expect(guardianDoc('README.md'))->toContain(
-        'guardian.authorization.bind',
+        'guardian.role_store.bind',
         'TokenDriver',
         'OneTimeCodeChannel',
         'TwoFactorRequirement',
@@ -145,3 +145,17 @@ it('describes v2 in the Boost skill, CLAUDE.md and AGENTS.md', function (string 
 it('no longer calls two-factor, sessions or IP rules planned', function (string $file): void {
     expect(guardianDoc($file))->not->toContain('are planned');
 })->with(['CLAUDE.md', 'AGENTS.md']);
+
+it('records v2.1.0: Atrium 2.1, Passport by default, and how to upgrade', function (): void {
+    $changelog = guardianDoc('CHANGELOG.md');
+    $start = (int) strpos($changelog, '## [v2.1.0]');
+    $section = substr($changelog, $start, (int) strpos($changelog, '## [v2.0.0]') - $start);
+
+    expect($changelog)->toContain('## [Unreleased](https://github.com/Refactor-Circus/Guardian/compare/v2.1.0...main)')
+        ->and($start)->toBeGreaterThan(0)
+        ->and($section)->toContain('### Breaking', '### Upgrading to v2.1.0', 'Atrium 2.1', '`shared_api` `2.0`', 'auth:api', 'laravel/passport', 'php artisan passport:install', 'HasApiTokens');
+});
+
+it('explains the Passport install and how to keep another guard', function (string $file): void {
+    expect(guardianDoc($file))->toContain('passport:install', 'auth:api', 'HasApiTokens', 'laravel_token', 'auth:sanctum');
+})->with(['README.md', 'resources/boost/skills/guardian/SKILL.md']);

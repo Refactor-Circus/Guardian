@@ -145,7 +145,7 @@ describe('removing a factor', function (): void {
         $ada = user();
         [$phone, , $codes] = enrolTotp($ada);
         [$theirs] = enrolTotp(user());
-        $this->actingAs($ada);
+        actingAsConfirmed($ada);
 
         $this->deleteJson(route('guardian.two-factor.methods.destroy', $theirs->id), ['code' => (string) $codes[0]])->assertNotFound();
         $this->deleteJson(route('guardian.two-factor.methods.destroy', $phone->id))->assertUnprocessable()->assertJsonValidationErrors('code');

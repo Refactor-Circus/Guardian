@@ -67,7 +67,7 @@ describe('over HTTP', function (): void {
     it('regenerates with 201 and answers only the count afterwards', function (): void {
         $ada = user();
         enrolTotp($ada);
-        $this->actingAs($ada);
+        actingAsConfirmed($ada);
 
         $codes = $this->postJson(route('guardian.two-factor.recovery-codes.store'))->assertCreated()->assertJsonCount(10, 'data.recovery_codes')->json('data.recovery_codes');
 

@@ -15,14 +15,14 @@ Use this skill when a Laravel application uses `refactor-circus/guardian` v2, th
 
 ## Install
 
-- `composer require refactor-circus/guardian`, then `php artisan migrate` (creates the tables, the built-in roles `super-admin`, `admin` and `member`, and a permission per ability), then `php artisan guardian:grant-super-admin you@example.com`.
-- Guardian requires only refactor-circus/keystone. Only SSO and SCIM need refactor-circus/roster: without it `php artisan about` shows them as "Inactive: install refactor-circus/roster" and they are skipped; everything else works.
-- Optional: `web-auth/webauthn-lib` (passkeys; without it passkey endpoints answer 501), `laravel/sanctum` or `laravel/passport` (token drivers), `laravel/mcp`, and for SSO `laravel/socialite` plus `firebase/php-jwt` (OIDC), `socialiteproviders/saml2` (SAML) or `socialiteproviders/microsoft-azure` (Entra ID).
+- `composer require refactor-circus/guardian`, then `php artisan passport:install` and `php artisan migrate` (creates the tables, the built-in roles `super-admin`, `admin` and `member`, and a permission per ability), then `php artisan guardian:grant-super-admin you@example.com`.
+- Guardian requires refactor-circus/keystone and laravel/passport. Its API and MCP endpoint default to Passport's `auth:api`: give the `api` guard the `passport` driver in `config/auth.php` and add `HasApiTokens` to the user model; Atrium 2.1's page signs in with Passport's `laravel_token` cookie. Only SSO and SCIM need refactor-circus/roster: without it `php artisan about` shows them as "Inactive: install refactor-circus/roster" and they are skipped; everything else works.
+- Optional: `web-auth/webauthn-lib` (passkeys; without it passkey endpoints answer 501), `laravel/sanctum` (the `sanctum` token driver), `laravel/mcp`, and for SSO `laravel/socialite` plus `firebase/php-jwt` (OIDC), `socialiteproviders/saml2` (SAML) or `socialiteproviders/microsoft-azure` (Entra ID).
 - Set `guardian.users.key_type` (`int`, `ulid`, `uuid`) before migrating when user keys are not integers.
 
 ## Host wiring
 
-- Turn the API on with `guardian.routes.enabled` (off as shipped) behind authentication middleware; a cookie SPA needs sessions for the two-factor challenge, e.g. `'middleware' => ['web', 'auth', 'throttle:guardian']`.
+- The API is on as shipped (`guardian.routes.enabled`), web MCP too (`guardian.mcp.web.enabled`); local MCP (`mcp:start guardian`) only while `APP_ENV=local`. `guardian.routes.middleware` is `['api', 'auth:api', 'throttle:guardian']` and `guardian.mcp.web.middleware` `['api', 'auth:api']`. Keep another guard by overriding them (e.g. `auth:sanctum`). The browser-only routes that need the session (own `guardian.two-factor.*` with the challenge, `guardian.sessions.index`, `guardian.sessions.others.destroy`) run behind `guardian.routes.session_middleware`, `['web', 'auth', 'throttle:guardian']`: the session guard, because inside `web` Passport's `laravel_token` cookie is decrypted twice (`Passport::$decryptsCookies`) and refused; token and MCP callers get a 419 (CSRF) there. Keep `routes.middleware` on a token guard. `password-policy` and `passwords/check` skip the authentication middleware. Tests sign in to the `api` guard (`Passport::actingAs()` or `actingAs($user, 'api')`), and to the session (`actingAs($user)`) for the session routes.
 - `guardian.login-throttle` on the login route (429 lockouts by identifier and address).
 - `guardian.two-factor` on authenticated routes (403 `two_factor_enrollment_required` / `two_factor_challenge_required`).
 - `guardian.session` on authenticated routes with a session (tracks sessions; 401 `session_revoked`).
@@ -32,7 +32,8 @@ Use this skill when a Laravel application uses `refactor-circus/guardian` v2, th
 
 ## Permissions
 
-- Guardian is Keystone's role store: with `guardian.authorization.bind` on (default) it answers `app(Permissions::class)->allows($user, $ability, $scope)` and `Roles` for every package, from its role tables, over scope chains, plus a `Gate::before` for super-admins. Set it false to keep Keystone's defaults.
+- `guardian.authorization.enabled` (on) makes every API route and MCP tool check abilities; off, any signed-in caller passes (guests still get 401). A legacy plain bool `authorization` is read too.
+- Guardian is Keystone's role store: with `guardian.role_store.bind` on (default; legacy `guardian.authorization.bind` false still unbinds) it answers `app(Permissions::class)->allows($user, $ability, $scope)` and `Roles` for every package, from its role tables, over scope chains, plus a `Gate::before` for super-admins. Set it false to keep Keystone's defaults.
 - Abilities: `guardian.roles.view`, `guardian.roles.manage`, `guardian.roles.assign`, `guardian.sso.view`, `guardian.sso.manage`, `guardian.scim.manage`, `guardian.two-factor.manage`, `guardian.sessions.manage`, `guardian.tokens.manage`, `guardian.security.view`, `guardian.security.manage`. `admin` gets the roles view/assign, SSO and SCIM ones.
 - Existing built-in roles do not gain new abilities automatically: run `php artisan guardian:sync-permissions`, then grant them by hand.
 - `guardian.super_admins` lists verified emails that may do anything. Escalation is guarded: assigning a role needs all its permissions in that scope.
@@ -50,7 +51,7 @@ Use this skill when a Laravel application uses `refactor-circus/guardian` v2, th
 
 ## OpenAPI and client
 
-- `openapi.json` (OpenAPI 3.1, version 2.0.0, `operationId` = route name) documents every `guardian.*` API route.
+- `openapi.json` (OpenAPI 3.1, version 2.1.0, `operationId` = route name) documents every `guardian.*` API route.
 - `@refactor-circus/guardian-client`: `createGuardianClient({ baseUrl: 'https://app.test/guardian' })`, a typed openapi-fetch client. Contributors regenerate both with `composer client:generate`.
 
 ### MCP

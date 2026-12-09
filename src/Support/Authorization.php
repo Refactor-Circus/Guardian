@@ -6,10 +6,10 @@ namespace RefactorCircus\Guardian\Support;
 
 use Illuminate\Contracts\Auth\Access\Gate;
 use Illuminate\Contracts\Auth\Authenticatable;
-use Illuminate\Contracts\Config\Repository;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 use RefactorCircus\Keystone\Authorization\Contracts\Permissions;
+use RefactorCircus\Keystone\Packages\PackageRegistry;
 
 /**
  * How Guardian's JSON API, MCP tools and policies decide whether the caller
@@ -36,13 +36,18 @@ final class Authorization
     private array $resources = [];
 
     public function __construct(
-        private readonly Repository $config,
+        private readonly PackageRegistry $packages,
         private readonly Gate $gate,
     ) {}
 
+    /**
+     * `guardian.authorization.enabled`, on unless set false (a plain bool
+     * `authorization` from an older config is read too), as Keystone's
+     * `Package::authorizes()` answers it.
+     */
     public function enabled(): bool
     {
-        return $this->config->get('guardian.authorization.enabled', true) !== false;
+        return $this->packages->get('guardian')->authorizes();
     }
 
     /**

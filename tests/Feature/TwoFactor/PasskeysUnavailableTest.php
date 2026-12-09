@@ -24,7 +24,9 @@ it('answers 501 naming the library on every passkey endpoint', function (string 
     $ada = user();
     $passkey = PasskeyModel::query()->create(['user_id' => $ada->getKey(), 'credential_id' => 'abc', 'public_key' => 'x']);
 
-    $this->actingAs($ada)->json($method, route($name, $parameters === [] ? [] : [$passkey->id]), ['credential' => ['id' => 'x']])
+    actingAsConfirmed($ada);
+
+    $this->json($method, route($name, $parameters === [] ? [] : [$passkey->id]), ['credential' => ['id' => 'x']])
         ->assertStatus(501)
         ->assertJsonPath('code', 'passkeys_unavailable')
         ->assertJsonPath('message', fn (string $message): bool => str_contains($message, 'web-auth/webauthn-lib'));

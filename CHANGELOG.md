@@ -2,7 +2,7 @@
 
 ## [Unreleased](https://github.com/Refactor-Circus/Guardian/compare/v2.1.0...main)
 
-## [v2.1.0](https://github.com/Refactor-Circus/Guardian/compare/v2.0.0...v2.1.0) - Unreleased
+## [v2.1.0](https://github.com/Refactor-Circus/Guardian/compare/v2.0.0...v2.1.0) - 2026-12-09
 
 Guardian v2.1.0 works with Atrium 2.1. Atrium 2.1 rebuilds its front end on Nuxt 4, which moves the shared module API to `2.0`, and signs its API calls in through Laravel Passport. Guardian's Atrium module is rebuilt against the 2.1 SDK, and Guardian's JSON API and MCP endpoint now default to Passport's `auth:api`, so the Atrium page's Passport cookie signs Guardian's calls in too.
 

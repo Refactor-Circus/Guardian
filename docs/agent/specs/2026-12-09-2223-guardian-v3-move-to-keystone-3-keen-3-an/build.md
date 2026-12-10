@@ -62,3 +62,15 @@
 - `tests/Feature/Authorization/HttpAuthorizationTest.php`: "covers every guardian API route" now picks Guardian's routes by controller namespace, so Keen's `guardian.history.index` is not counted (D-004 allows test files outside the list).
 
 **Deviations:** none beyond the standards-feedback row the spec asks for (criterion 14).
+
+## Group 2
+
+**Retry.** The Group 2 commit (`cec3cf3`) was kept as it is. Every task, 2.1 to 2.6, was already done and ticked, and the tree was clean. This round re-checked it and built nothing new.
+
+- Checked the `DocsTest`, `ConfigTest` and `OpenApiTest` tokens against the committed files: CHANGELOG Unreleased, `UPGRADE.md`, README, SKILL.md, `AGENTS.md` ("Role in the suite"; `CLAUDE.md` is still its symlink), the `audit` and `cortex` banners, `openapi.json` / `client/package.json` at `3.0.0`, the Scramble `version`, and the standards-feedback row. All present.
+- `composer analyse` (PHPStan) passed, and so did `composer lint:check` (Pint).
+- `composer test` and `vendor/bin/pest` (2.6): not run here, as the prompt says; the gate runs them.
+
+**Files:** this note only.
+
+**Deviations:** none.

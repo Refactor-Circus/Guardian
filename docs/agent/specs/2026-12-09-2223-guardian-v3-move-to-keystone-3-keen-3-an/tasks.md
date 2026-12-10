@@ -12,7 +12,7 @@ criteria: 1, 2, 3, 4, 5, 6, 7, 12, 13, 16
 - [x] 1.3 Switch every `Keystone\Audit` import to Keen's namespace; no runtime guard around Keen (D-002); delete `registerCortex()`; register `Keen::authorizeHistory('guardian', ...)` in `GuardianServiceProvider::boot()` (D-003).
 - [x] 1.4 `Domains/Password/routes.php`: read the group middleware through Guardian's `Package::routeMiddleware()`.
 - [x] 1.5 Standalone: `.github/workflows/tests.yml` job removes only Roster, checks Roster absent and Keen present, renamed "Standalone (no Roster)"; Standalone registers Keen's provider; update comments in `StandaloneTestCase`, `StandaloneTest`, `tests/Pest.php`. Follow Keen 3's `require-dev`, scripts and `ring-master.yml` commands where `PackageWiringTest` compares them.
-- [ ] 1.6 Run `vendor/bin/pest`; confirm no file under `src/Domains/Role`, `src/Domains/Permission` or the role-store/gate methods changed (criterion 13).
+- [x] 1.6 Run `vendor/bin/pest`; confirm no file under `src/Domains/Role`, `src/Domains/Permission` or the role-store/gate methods changed (criterion 13).
 
 ## Group 2: Docs, config banners, versions and the release gate
 depends on: Group 1

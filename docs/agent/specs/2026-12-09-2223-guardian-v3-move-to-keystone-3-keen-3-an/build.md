@@ -17,3 +17,14 @@
 **Left:**
 - 1.6: run `vendor/bin/pest` (the gate does).
 - `tests/Feature/TwoFactor/TotpTest.php` and `tests/Feature/SecurityEvent/RecordSecurityEventTest.php` still register `KeenServiceProvider` and load Keen's migrations themselves. This is now redundant but harmless, since the provider and migrations are already loaded. Both files are outside this group's list, so they were left alone.
+
+## Group 1
+
+**Task 1.6 (retry).** The salvaged commit was kept as it is. Nothing new was built in this round.
+
+- Criterion 13: `git diff origin/main...HEAD` shows no file under `src/Domains/Role` or `src/Domains/Permission`. In `src/GuardianServiceProvider.php` the diff only adds the `Keen` import, replaces the `registerCortex()` call with `registerHistoryRule()` and adds that method. `registerRoleStore()` and `registerGate()` are unchanged. The `tests/Feature/Authorization`, `Role` and `Permission` tests are not touched.
+- `vendor/bin/pest`: not run here, as the prompt says; the gate runs it after the build.
+
+**Files:** this note and `tasks.md` (1.6 ticked).
+
+**Deviations:** none.

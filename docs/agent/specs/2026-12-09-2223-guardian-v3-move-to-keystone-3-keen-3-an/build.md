@@ -28,3 +28,37 @@
 **Files:** this note and `tasks.md` (1.6 ticked).
 
 **Deviations:** none.
+
+## Group 2
+
+**Tests first (2.1).**
+- `tests/Feature/ConfigTest.php`: a `guardianConfigBanner()` helper, and two cases for criterion 8. The `audit` banner names Keen 3, `GET {prefix}/history`, `guardian.history.index`, `list-guardian-history-tool`, the rule (`guardian.security.view`, `view`, `viewAny`), `keen.entries.view`, `viewAuditLog`, `guardian.audit.enabled` and `keen.history.except`. The `cortex` banner names Cortex 3, "on its own", `cortex.enabled` and the history tool. The key and default assertions are unchanged.
+- `tests/Feature/DocsTest.php` (criteria 9, 10, 14, 16):
+  - CHANGELOG Unreleased says "To be released as v3.0.0" and has `### Breaking` and `### Changed` with their tokens.
+  - UPGRADE.md has "Upgrading to 3.0 from 2.x" with its tokens.
+  - The history-rule line appears in UPGRADE.md and README.
+  - README and SKILL.md list Keen as required and not as optional, and name the history route, the tool and `version 3.0.0`.
+  - README, SKILL.md and CLAUDE.md contain none of `registerCortex`, `Keystone\Audit` or "Keen is a dev dependency".
+  - CLAUDE.md "Role in the suite" says Keen is required and standalone means `Standalone (no Roster)`.
+  - The standards-feedback row exists.
+- `tests/Feature/OpenApiTest.php` (criterion 11): expects `3.0.0` for the document and the client. A new case checks that `openapi.json` has no `guardian.history.index` operation and no `/history` path while the route exists. `guardianNamedRoutes()` counts a route as Guardian's only when its controller is under `RefactorCircus\Guardian\` (D-004).
+
+**Code.**
+- 2.2: the `audit` and `cortex` banners in `config/guardian.php` are rewritten, and the `labels` banner says "Keen audit label". No key or default changed.
+  - The audit banner states Guardian's own rule (D-003). It also says that `keen.entries.view` and `viewAuditLog` do not open Guardian's history route or tool, though `keen.entries.view` still reads Guardian's entries through Keen's own API. This is checked against `Keen\Audit\History::allows()`: a registered package rule decides before Keen's abilities.
+- 2.3:
+  - CHANGELOG Unreleased has Breaking and Changed entries.
+  - New `UPGRADE.md` covers the steps for applications and packages and the stored data.
+  - README: Keen is in the requirements, a new "Audit history" section states the rule, the OpenAPI version is 3.0.0, the MCP section covers Keen's tool and Cortex 3, Roster's role adoption uses `^3.0`, and the Changelog section links UPGRADE.md. Keen's row in the optional table is replaced by Cortex's.
+  - Boost skill: v3, Keen required, an audit history bullet, version 3.0.0, and the upgrade summary.
+  - "Role in the suite": v3, Keen required with the rule, standalone means no Roster, Cortex pulls Guardian, and the stale `guardian.authorization.bind` is now `guardian.role_store.bind`.
+- 2.4: Scramble `info.version` and `client/package.json` are `3.0.0`. `WorkbenchServiceProvider::isApiRoute()` also requires a Guardian controller (D-004); without that, the export would have documented Keen's `guardian.history.index`. `composer client:generate` ran. `git diff openapi.json` shows only `info.version` `2.1.0` → `3.0.0`. `client/src` and `client/dist` are unchanged, and `client/openapi.sha256` is restamped.
+- 2.5: added the `architecture/dependencies` row for Keen in `require`, citing Standards PR #4.
+- 2.6: not run here, as the prompt says; the gate runs `composer test` and `vendor/bin/pest`. Pint `--test` passed on every changed PHP file.
+
+**Files outside the group's list:**
+- `AGENTS.md`: `CLAUDE.md` is a symlink to it, so the edit went to the target and the link is kept.
+- `client/package-lock.json`: its root `version` follows `package.json`, so `npm ci` and the lock agree.
+- `tests/Feature/Authorization/HttpAuthorizationTest.php`: "covers every guardian API route" now picks Guardian's routes by controller namespace, so Keen's `guardian.history.index` is not counted (D-004 allows test files outside the list).
+
+**Deviations:** none beyond the standards-feedback row the spec asks for (criterion 14).

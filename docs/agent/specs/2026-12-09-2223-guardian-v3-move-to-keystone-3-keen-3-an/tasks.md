@@ -19,9 +19,9 @@ depends on: Group 1
 files: config/guardian.php, CHANGELOG.md, UPGRADE.md, README.md, resources/boost/skills/guardian/SKILL.md, CLAUDE.md, workbench/app/Providers/WorkbenchServiceProvider.php, client/package.json, openapi.json, client/src/**, tests/Feature/ConfigTest.php, tests/Feature/DocsTest.php, tests/Feature/OpenApiTest.php, docs/agent/standards-feedback.md
 criteria: 8, 9, 10, 11, 14, 15
 
-- [ ] 2.1 Write tests: `ConfigTest` banner tokens (criterion 8); `DocsTest` for CHANGELOG Unreleased, `UPGRADE.md`, README, SKILL.md and CLAUDE.md tokens, including the history rule in UPGRADE.md and README (criteria 9, 10, 16); `OpenApiTest` expects `3.0.0` (criterion 11).
-- [ ] 2.2 Rewrite the `audit` and `cortex` banners in `config/guardian.php` without changing keys or defaults.
-- [ ] 2.3 CHANGELOG "Unreleased" (To be released as v3.0.0; Breaking, Changed), new `UPGRADE.md` "Upgrading to 3.0 from 2.x", README (with the history rule), Boost skill, CLAUDE.md "Role in the suite".
-- [ ] 2.4 Scramble `version` and `client/package.json` to `3.0.0`; `composer client:generate`; check `git diff openapi.json` shows only the version.
-- [ ] 2.5 Add the `architecture/dependencies` row to `docs/agent/standards-feedback.md` (criterion 14).
-- [ ] 2.6 Run `composer test` (criterion 15), then `vendor/bin/pest`.
+- [x] 2.1 Write tests: `ConfigTest` banner tokens (criterion 8); `DocsTest` for CHANGELOG Unreleased, `UPGRADE.md`, README, SKILL.md and CLAUDE.md tokens, including the history rule in UPGRADE.md and README (criteria 9, 10, 16); `OpenApiTest` expects `3.0.0` (criterion 11).
+- [x] 2.2 Rewrite the `audit` and `cortex` banners in `config/guardian.php` without changing keys or defaults.
+- [x] 2.3 CHANGELOG "Unreleased" (To be released as v3.0.0; Breaking, Changed), new `UPGRADE.md` "Upgrading to 3.0 from 2.x", README (with the history rule), Boost skill, CLAUDE.md "Role in the suite".
+- [x] 2.4 Scramble `version` and `client/package.json` to `3.0.0`; `composer client:generate`; check `git diff openapi.json` shows only the version.
+- [x] 2.5 Add the `architecture/dependencies` row to `docs/agent/standards-feedback.md` (criterion 14).
+- [x] 2.6 Run `composer test` (criterion 15), then `vendor/bin/pest`.

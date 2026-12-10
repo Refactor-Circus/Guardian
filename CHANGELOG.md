@@ -2,6 +2,24 @@
 
 ## [Unreleased](https://github.com/Refactor-Circus/Guardian/compare/v2.1.0...main)
 
+To be released as v3.0.0. Guardian 3.0 runs on Keystone 3.0, Keen 3.0 and Cortex 3.0. Keystone 3 keeps only generic helpers: the audit seams Guardian used move to Keen, Keen becomes a requirement and serves Guardian's history, and Cortex picks Guardian up by itself. Guardian's behaviour, JSON API, MCP tools and role store are unchanged. [UPGRADE.md](UPGRADE.md) has the steps.
+
+### Breaking
+
+- **Guardian requires `refactor-circus/keystone` `^3.0` and `refactor-circus/keen` `^3.0`.** Guardian now requires `refactor-circus/keen` (it was a dev dependency and a suggestion), so Composer installs Keen with Guardian; run its migrations (`php artisan migrate`). Upgrade every suite package of the application to its Keystone 3 release in the same deploy. `guardian.audit.enabled` (`GUARDIAN_AUDIT_ENABLED`, on by default) is the switch: off, Keen records nothing of Guardian's.
+- **Develops against `refactor-circus/roster` `^3.0`**, and suggests it at `^3.0` for SSO and SCIM. Without Roster, SSO and SCIM stay inactive and everything else works, as before.
+- **Keen serves Guardian's history.** Keen registers `GET {prefix}/history` (`guardian.history.index`) in Guardian's route group, behind `guardian.routes.middleware`, and adds `list-guardian-history-tool` to `GuardianServer`, while `guardian.audit.enabled` is on; off, the route answers 404 and the tool is not offered. Guardian declares neither itself, and `openapi.json` does not document the route (Keen does). Guardian registers its own rule with `Keen::authorizeHistory('guardian', ...)`: the whole history needs the global `guardian.security.view`, one record's history follows that record's `view` policy, a record that is gone follows `viewAny` on its class, and guests are refused. Keen's `keen.entries.view` and `viewAuditLog` do not open it. Add `guardian` to `keen.history.except` to keep recording but serve no history.
+- **`guardian.routes.middleware` must be a list of strings.** The API group runs what Guardian's Keystone `Package::routeMiddleware()` answers: a string (`'auth:sanctum'`) or a keyed array is not a list, and Keystone 3 then puts `api`, `auth:api` on the group instead. `password-policy` and `passwords/check` read the group's middleware from the same place, so they stay open to guests whatever the value.
+- **The audit imports moved to Keen.** Code that adds audit context or labels for Guardian's entries imports `RefactorCircus\Keen\Audit\AuditHooks` (was Keystone's) and asks `RefactorCircus\Keen\Audit\Contracts\AuditTrail`. Method names are unchanged.
+
+### Changed
+
+- **Cortex pulls Guardian.** Guardian no longer calls Keystone's `registerCortex()` (Keystone 3 removes it); Cortex 3 finds Guardian's server (`guardian`) and tools in Keystone's package registry, with Keen's `list-guardian-history-tool` while Guardian audits. `guardian.cortex.enabled`, `guardian.cortex.server` and `guardian.cortex.tools` are read by Cortex as before.
+- `openapi.json` and `@refactor-circus/guardian-client` are version `3.0.0`; their operations are unchanged.
+- `extra.branch-alias.dev-main` is `3.0.x-dev`.
+- The `audit` and `cortex` config banners describe Keen 3's history and Cortex 3; their keys and defaults are unchanged.
+- The test suite loads Keen's provider and migrations in every test, and the `Standalone (no Roster)` CI job removes only Roster.
+
 ## [v2.1.0](https://github.com/Refactor-Circus/Guardian/compare/v2.0.0...v2.1.0) - 2026-12-09
 
 Guardian v2.1.0 works with Atrium 2.1. Atrium 2.1 rebuilds its front end on Nuxt 4, which moves the shared module API to `2.0`, and signs its API calls in through Laravel Passport. Guardian's Atrium module is rebuilt against the 2.1 SDK, and Guardian's JSON API and MCP endpoint now default to Passport's `auth:api`, so the Atrium page's Passport cookie signs Guardian's calls in too.

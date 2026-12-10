@@ -54,9 +54,10 @@ class WorkbenchServiceProvider extends ServiceProvider
 
     /**
      * Pin the export to Guardian's JSON API and to fixed values, so the
-     * committed openapi.json changes only when the API does: the routes
-     * named `guardian.*` under `guardian.routes.prefix` (never the SSO
-     * sign-in pages or the SCIM protocol server), each under its route name.
+     * committed openapi.json changes only when the API does: Guardian's own
+     * routes named `guardian.*` under `guardian.routes.prefix` (never the SSO
+     * sign-in pages, the SCIM protocol server or the history route Keen
+     * serves in Guardian's group), each under its route name.
      */
     private function documentApi(): void
     {
@@ -66,7 +67,7 @@ class WorkbenchServiceProvider extends ServiceProvider
             ->useConfig(array_replace_recursive((array) config('scramble'), [
                 'api_path' => $prefix,
                 'info' => [
-                    'version' => '2.1.0',
+                    'version' => '3.0.0',
                     'description' => 'The Guardian JSON API: roles and permissions, the security log, two-factor, sessions and devices, passwords, API tokens, login protection, SSO connections and SCIM tokens. Paths are relative to the `guardian.routes.prefix` of the host application.',
                 ],
                 'ui' => ['title' => 'Guardian API'],
@@ -83,11 +84,14 @@ class WorkbenchServiceProvider extends ServiceProvider
     }
 
     /**
-     * Whether a route is one of Guardian's JSON API routes.
+     * Whether a route is one of Guardian's JSON API routes. A route is
+     * Guardian's when its controller is (D-004): Keen registers
+     * `guardian.history.index` in Guardian's group, and documents it itself.
      */
     public static function isApiRoute(Route $route, string $prefix): bool
     {
         return str_starts_with((string) $route->getName(), 'guardian.')
+            && str_starts_with((string) $route->getControllerClass(), 'RefactorCircus\\Guardian\\')
             && str_starts_with(trim($route->uri(), '/').'/', $prefix.'/');
     }
 

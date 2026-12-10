@@ -16,13 +16,15 @@ Guardian has no PHP UI. It serves a JSON API and MCP tools; [Atrium v2](https://
 
 ## Installation
 
-Guardian requires refactor-circus/keystone and Laravel Passport:
+Guardian requires refactor-circus/keystone, refactor-circus/keen and Laravel Passport:
 
 ```bash
 composer require refactor-circus/guardian
 php artisan passport:install
 php artisan migrate
 ```
+
+Keen is installed with Guardian: it records every change Guardian makes as package `guardian` and serves Guardian's history (see [Audit history](#audit-history)). `php artisan migrate` runs its migrations too. Set `guardian.audit.enabled` (`GUARDIAN_AUDIT_ENABLED`) to false to keep Guardian out of the audit log.
 
 Guardian's JSON API and MCP endpoint sign callers in through Passport (`auth:api`), as Atrium 2.1 does. Finish Passport's install as its docs say: give the `api` guard the `passport` driver in `config/auth.php`, and add `HasApiTokens` (with the `OAuthenticatable` contract) to your user model:
 
@@ -60,7 +62,7 @@ Optional packages, each needed only for its feature:
 | `laravel/sanctum` | The `sanctum` API token driver (the `passport` driver uses the Passport Guardian requires) |
 | `laravel/mcp` | The MCP server |
 | `laravel/socialite`, plus `firebase/php-jwt` (OIDC), `socialiteproviders/saml2` (SAML) or `socialiteproviders/microsoft-azure` (Entra ID) | SSO sign-in |
-| `refactor-circus/keen` | Auditing Guardian's changes as package `guardian` |
+| `refactor-circus/cortex` (`^3.0`) | Guardian's tools for Cortex agents |
 
 ## Host wiring
 
@@ -146,6 +148,14 @@ Routes: `guardian.roles.*`, `guardian.permissions.*`, `guardian.role-assignments
 
 Guardian records security events in its own table (`guardian_security_events`): sign-ins and failures, lockouts, suspicious sign-ins, sign-outs, password resets and changes, every two-factor, session, token and IP event. A failed sign-in's identifier is stored only as an HMAC; passwords, codes, secrets and tokens never are. Read it through `guardian.security-events.index` (filters `type`, `user`, `from`, `to`, by cursor) and `.show` with `guardian.security.view`; every signed-in user may read their own at `guardian.me.security-events.index`. `security_log.enabled` turns off recording Laravel's auth events; rows older than `security_log.retention_days` (90) are pruned by `php artisan model:prune`, which you should schedule.
 
+## Audit history
+
+Guardian keeps no audit log of its own: Keen records every change Guardian makes (roles, permissions and assignments, SSO and SCIM, two-factor, sessions and tokens) as package `guardian`, with two-factor secrets, destinations and keys redacted. Keen also serves Guardian's history: `GET {prefix}/history` (`guardian.history.index`, `GET /guardian/history` as shipped), in Guardian's route group behind `routes.middleware`, and `list-guardian-history-tool` on `GuardianServer`. Both filter by `subject_type` and `subject_id` and page by cursor. Guardian declares neither, and `openapi.json` does not document the route (Keen does).
+
+Guardian sets the history rule itself (`Keen::authorizeHistory('guardian', ...)`): guests get 401; reading the whole history needs the global `guardian.security.view`; one record's history follows that record's `view` policy, and a record that is gone follows `viewAny` on its class, whatever `guardian.security.view` says. Keen's `keen.entries.view` and `viewAuditLog` do not open Guardian's history route or tool; `keen.entries.view` still reads every entry, Guardian's too, through Keen's own API.
+
+With `audit.enabled` (`GUARDIAN_AUDIT_ENABLED`) false Keen records nothing of Guardian's, the route answers 404 and the tool is not offered. To keep recording but serve no history, add `guardian` to Keen's `keen.history.except`.
+
 ## Two-factor authentication
 
 Users enrol through the `guardian.two-factor.*` routes:
@@ -230,7 +240,7 @@ Each organization has a SCIM 2.0 server at `/scim/v2/{organization}` (`Users`, `
 
 ## Configuration
 
-`config/guardian.php` has a section per feature, each explained in its banner: `sso`, `scim`, `super_admins`, `permission_cache`, `rate_limit` (the `guardian` limiter, 120 a minute), `users` (`model`, and `key_type` for the user columns: `int`, `ulid` or `uuid`, set before migrating), `labels` (what role assignments' `user_label` and `scope_label` call your models: an attribute or an invokable class per model; `Guardian::label(Model::class, fn ($model) => ...)` takes a closure, and without either Guardian uses the model's Keystone audit label, then its `name`, `title`, `label`, `display_name` or `email`), `roles`, `adopt`, `security_log`, `two_factor`, `sessions`, `devices`, `passwords`, `tokens`, `login`, `ip_rules`, `tables`, then the sections every suite package shares, in the suite's order: `routes` (the JSON API under `guardian`), `mcp`, `authorization`, `role_store` (Guardian's own: `bind`), `policies`, `audit` and `cortex`; and last `migrations`.
+`config/guardian.php` has a section per feature, each explained in its banner: `sso`, `scim`, `super_admins`, `permission_cache`, `rate_limit` (the `guardian` limiter, 120 a minute), `users` (`model`, and `key_type` for the user columns: `int`, `ulid` or `uuid`, set before migrating), `labels` (what role assignments' `user_label` and `scope_label` call your models: an attribute or an invokable class per model; `Guardian::label(Model::class, fn ($model) => ...)` takes a closure, and without either Guardian uses the model's Keen audit label (`AuditHooks::label()`), then its `name`, `title`, `label`, `display_name` or `email`), `roles`, `adopt`, `security_log`, `two_factor`, `sessions`, `devices`, `passwords`, `tokens`, `login`, `ip_rules`, `tables`, then the sections every suite package shares, in the suite's order: `routes` (the JSON API under `guardian`), `mcp`, `authorization`, `role_store` (Guardian's own: `bind`), `policies`, `audit` and `cortex`; and last `migrations`.
 
 | Switch | Default | Env |
 |---|---|---|
@@ -254,7 +264,7 @@ With `routes.enabled` on (as shipped, behind `auth:api`, and the session routes 
 
 ## OpenAPI and TypeScript client
 
-`openapi.json`, committed at the package root, is the OpenAPI 3.1 document of the JSON API (version 2.1.0, one operation per `guardian.*` API route, `operationId` = route name; the SCIM protocol server and SSO sign-in pages are not in it). Its paths are relative to your `routes.prefix`.
+`openapi.json`, committed at the package root, is the OpenAPI 3.1 document of the JSON API (version 3.0.0, one operation per `guardian.*` API route of Guardian's, `operationId` = route name; the SCIM protocol server, the SSO sign-in pages and Keen's `guardian.history.index` are not in it). Its paths are relative to your `routes.prefix`.
 
 `client/` is `@refactor-circus/guardian-client`, a typed [openapi-fetch](https://openapi-ts.dev/openapi-fetch/) client generated from it:
 
@@ -302,7 +312,7 @@ The module's components compose Nuxt UI (`UTable`, `USelect`, `UCheckbox`, `UBut
 
 ## MCP
 
-`GuardianServer` offers 51 tools, one per action that suits an agent: roles, assignments, user abilities and permissions; the security log; two-factor status, removal, reset and policies; sessions and devices; the password policy; listing and revoking API tokens; lockouts and IP rules; SSO connections and identities; SCIM tokens. Enrolment, challenges, token issuing and the password check stay HTTP-only. Clients find tools through `search_tools`. The web endpoint (`mcp.web`, at `mcp/guardian`, behind `['api', 'auth:api']`) is on as shipped; the local server (`mcp.local`, `php artisan mcp:start guardian`) is on only while `APP_ENV` is `local`. Turn either off in config. Each tool checks the same permissions as the API. With refactor-circus/cortex installed, Cortex agents see them too.
+`GuardianServer` offers 51 tools, one per action that suits an agent: roles, assignments, user abilities and permissions; the security log; two-factor status, removal, reset and policies; sessions and devices; the password policy; listing and revoking API tokens; lockouts and IP rules; SSO connections and identities; SCIM tokens. Enrolment, challenges, token issuing and the password check stay HTTP-only. Clients find tools through `search_tools`. The web endpoint (`mcp.web`, at `mcp/guardian`, behind `['api', 'auth:api']`) is on as shipped; the local server (`mcp.local`, `php artisan mcp:start guardian`) is on only while `APP_ENV` is `local`. Turn either off in config. Each tool checks the same permissions as the API. Keen adds `list-guardian-history-tool` to the server while Guardian audits (see [Audit history](#audit-history)). With refactor-circus/cortex 3 installed, Cortex picks Guardian's server and tools up on its own while `cortex.enabled` is on, and Cortex agents see them too.
 
 ## Permissions
 
@@ -316,7 +326,7 @@ Two things moved from Roster to Guardian: SSO and SCIM (Guardian v0.1), and role
 
 Roster v2 no longer stores roles. Guardian v2 adopts Roster v0.1's role tables once, on install:
 
-1. Install Guardian v2 with Roster v2 (`composer require refactor-circus/roster:^2.1 refactor-circus/guardian:^2.1`).
+1. Install Guardian with Roster (`composer require refactor-circus/roster:^3.0 refactor-circus/guardian:^3.0`).
 2. If you map Roster's organization or team models to morph aliases, set `adopt.scope_types` to those aliases first.
 3. Run `php artisan migrate`. The `adopt_roster_role_tables` migration copies `roster_permissions`, `roster_roles`, `roster_permission_role` and `roster_role_assignments` into Guardian's tables, keeping every ULID, while Guardian holds nothing but its seeded built-in roles. Organization and team scopes become those models' morph types, a custom role's organization becomes its owner, and `roster.roles.*`, `roster.sso.*` and `roster.scim.manage` become their `guardian.*` names. Every user keeps the answers Roster gave.
 4. Check the adoption report in your log (or run `php artisan guardian:adopt-roster-roles`, which prints it; a second run says "already adopted").
@@ -344,7 +354,7 @@ Rolling back Guardian's create migrations refuses to drop a table that holds row
 
 ## Changelog
 
-Please see [CHANGELOG](CHANGELOG.md) for more information on what has changed recently.
+Please see [CHANGELOG](CHANGELOG.md) for more information on what has changed recently, and [UPGRADE](UPGRADE.md) for upgrading to 3.0 from 2.x.
 
 ## Contributing
 

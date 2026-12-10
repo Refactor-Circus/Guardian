@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 require_once __DIR__.'/fixtures.php';
 
+use Illuminate\Routing\Route as RoutingRoute;
 use Illuminate\Support\Facades\Route;
 
 // The SSO and SCIM cases of Roster's tests/Authorization/HttpAuthorizationTest.php at
@@ -11,8 +12,11 @@ use Illuminate\Support\Facades\Route;
 
 beforeEach(fn () => authorizationOn());
 
+// A route is Guardian's when its controller is (D-004): Keen's
+// `guardian.history.index`, in Guardian's group, is covered by KeenTest.
 it('covers every guardian API route', function (): void {
     $names = collect(Route::getRoutes()->getRoutesByName())
+        ->filter(fn (RoutingRoute $route): bool => str_starts_with((string) $route->getControllerClass(), 'RefactorCircus\\Guardian\\'))
         ->keys()
         ->filter(fn (string $name): bool => str_starts_with($name, 'guardian.') && ! str_starts_with($name, 'guardian.sso.') && ! str_starts_with($name, 'guardian.scim.'))
         ->map(fn (string $name): string => substr($name, 9))

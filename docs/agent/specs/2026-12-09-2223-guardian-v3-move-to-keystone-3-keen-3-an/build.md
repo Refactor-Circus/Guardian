@@ -89,3 +89,18 @@ The four gate blockers were all test expectations or test setup that loading Kee
 **Files:** the four test files above and this note.
 
 **Deviations:** the `SyncPermissionsTest` helper edit noted above (criterion 13's "unchanged").
+
+## Rework round 2
+
+The gate found one minor issue. Criterion 13 says the Role tests pass "unchanged", but `tests/Feature/Role/SyncPermissionsTest.php` was edited and no decision covers it. D-004 covers the `HttpAuthorizationTest` edit, but not this one.
+
+- No code or test changed. The edit cannot be avoided under the recorded decisions. `KeenServiceProvider::boot()` always calls `KeenAbilities::define()`, and `keen.authorization.enabled` does not change that. It declares `keen.entries.view`, `keen.entries.view-personal-data` and `keen.entries.record`, all granted to the built-in `admin` role. D-002 loads Keen's provider in `TestCase`, so Guardian's role sync gives `admin` those grants.
+- Keeping the test file unchanged would need one of two things. One is changing Guardian's role store, which criterion 13 forbids. The other is stopping Keen's abilities in tests, which goes against D-002 (no guards, Keen loaded as it is in an app). The edit is the smallest change that works: one `where('name', 'not like', 'keen.%')`, the same as the `roster.%` filter already in the helper. No assertion changed. Every Guardian grant is still checked exactly.
+- Within criterion 13's scope, the job touched only these two test files, and nothing under `src/Domains/Role` or `src/Domains/Permission`.
+- The user is asked to record this as a decision (D-006: test helpers that filter out other packages' grants may also filter `keen.*`, because Keen is required, D-001/D-002). The rework agent does not write decisions into `decisions.md` itself.
+
+**Checks run:** `composer test:unit` passed (1441 tests, 5761 assertions).
+
+**Files:** this note only.
+
+**Deviations:** none new. The `SyncPermissionsTest` edit is waiting for the user's decision.

@@ -29,3 +29,9 @@
 - Rationale: user asked for the root fix (Impex D-003): the history tool is still served, by Keen through McpHooks; only the declared list shrinks.
 - Date: 2026-12-09
 - Raised by: build (Impex, applied suite-wide)
+
+## D-006: SyncPermissionsTest's grantsOf() filters out other packages' grants by listing them (`roster.%`, now `keen.%`); how should it be fixed?
+- Choice: grantsOf() keeps only Guardian's own `guardian.%` grants instead of excluding a list of other packages; the assertions stay unchanged.
+- Rationale: user chose the root fix: no other package's abilities, now or later, can break the test.
+- Date: 2026-12-09
+- Raised by: build (rework round 2)

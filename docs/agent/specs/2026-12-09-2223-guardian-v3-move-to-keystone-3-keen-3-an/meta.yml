@@ -10,3 +10,9 @@ standards:
     version: dev-main
     reference: f6b96cbce802
 review_passes: 1
+runs:
+  - workflow: ring-master-factory
+    run_id: wf_531ced46-c94
+    result: needs-decision
+    round: 2
+    date: 2026-12-09

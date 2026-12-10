@@ -1,0 +1,23 @@
+<?php
+
+namespace SocialiteProviders\Saml2;
+
+use Illuminate\Http\Request;
+use Illuminate\Http\Response;
+use Laravel\Socialite\Contracts\Provider as SocialiteProvider;
+use Laravel\Socialite\Two\AbstractProvider;
+use SocialiteProviders\Manager\Contracts\ConfigInterface;
+
+/**
+ * socialiteproviders/saml2 is optional and not installed in development
+ * while its dependency chain carries vulnerable xmlseclibs 3.x. This stub
+ * describes the part of its Provider that Guardian calls.
+ */
+class Provider extends AbstractProvider implements SocialiteProvider
+{
+    public function __construct(Request $request) {}
+
+    public function setConfig(ConfigInterface $config): Provider {}
+
+    public function getServiceProviderMetadata(): Response {}
+}

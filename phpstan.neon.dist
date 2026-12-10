@@ -7,4 +7,7 @@ parameters:
     # The package's own config, where env() belongs (GUARDIAN_FORCE_ROLLBACK).
     configDirectories:
         - %currentWorkingDirectory%/config
+    # socialiteproviders/saml2 is optional and not installed in development.
+    scanFiles:
+        - stubs/phpstan/Saml2Provider.stub
     tmpDir: build/phpstan

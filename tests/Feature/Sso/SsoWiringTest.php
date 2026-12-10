@@ -22,6 +22,7 @@ use RefactorCircus\Guardian\Domains\Sso\Support\NotSsoEnforced;
 use RefactorCircus\Roster\Contracts\SignInRequirement;
 use RefactorCircus\Roster\Data\ExternalSignIn;
 use RefactorCircus\Roster\Roster;
+use SocialiteProviders\Saml2\Provider as Saml2Provider;
 
 /**
  * Swap the identity provider for one that vouches for `$claims`.
@@ -74,7 +75,7 @@ it('maps SAML connections to the provider config and serves SP metadata', functi
         ->assertOk()
         ->assertSee('entityID="'.route('guardian.sso.metadata', 'acme-sso').'"', false)
         ->assertSee(route('guardian.sso.callback', 'acme-sso'), false);
-});
+})->skip(! class_exists(Saml2Provider::class), 'socialiteproviders/saml2 is not installed.');
 
 it('accepts the SAML assertion post without a CSRF token', function (): void {
     acmeWithSso(protocol: 'saml');

@@ -68,10 +68,12 @@ function rosterToolFor(string $tool): string
 
 it('lists the ten tools that moved from Roster, in order, among the others', function (): void {
     // The tools sit behind tool search, so browse the catalog as a client
-    // does, paging past search_tools' 50 a call.
+    // does, paging past search_tools' 50 a call. The catalog holds every
+    // tool Guardian declares plus the history tool, which is Keen's now.
     $catalog = toolCatalog();
 
-    expect($catalog)->toHaveCount(count(GuardianServer::TOOLS))
+    expect($catalog)->toHaveCount(count(GuardianServer::TOOLS) + 1)
+        ->toContain('list-guardian-history-tool')
         ->and(array_values(array_filter($catalog, fn (string $name): bool => str_contains($name, 'sso') || str_contains($name, 'scim'))))
         ->toBe(array_map(fn (string $tool): string => app($tool)->name(), GUARDIAN_TOOLS))
         ->toHaveCount(10);

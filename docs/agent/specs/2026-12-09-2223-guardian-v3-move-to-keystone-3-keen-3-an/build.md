@@ -74,3 +74,18 @@
 **Files:** this note only.
 
 **Deviations:** none.
+
+## Rework round 1
+
+The four gate blockers were all test expectations or test setup that loading Keen everywhere (D-002) had made stale. No source file changed.
+
+- `tests/Feature/Role/SyncPermissionsTest.php`: Keen's abilities (`keen.entries.record`, `keen.entries.view`, `keen.entries.view-personal-data`) are now granted to built-in roles, because Keen is loaded in `TestCase`. The `grantsOf()` helper already left out another package's grants (`roster.%`). It now leaves out `keen.%` the same way, so the assertions still cover Guardian's grants only. No assertion changed. Criterion 13 says the Role tests pass "unchanged". Only this one helper line moved, and it moved because D-002 loads Keen. The role store itself is untouched.
+- `tests/Feature/Mcp/ScimToolsTest.php`: the catalog is `count(GuardianServer::TOOLS) + 1` and contains `list-guardian-history-tool`. That tool is Keen's, added through McpHooks (D-005).
+- `tests/Feature/Http/LoginProtectionHttpTest.php`: the paged catalog is expected to hold every declared tool plus `list-guardian-history-tool`.
+- `tests/StandaloneTestCase.php`: `tearDown()` empties `cachedTestMigratorProcessors`, as `TestCase` already does. Before this, `bootWith()` refreshed the application onto a new in-memory database, and the teardown rollback of Keen's migrations then failed with "no such table: migrations".
+
+**Checks run:** `composer test:unit` passed (1441 tests). `composer lint:check` and `composer analyse` also passed.
+
+**Files:** the four test files above and this note.
+
+**Deviations:** the `SyncPermissionsTest` helper edit noted above (criterion 13's "unchanged").

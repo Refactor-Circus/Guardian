@@ -146,6 +146,11 @@ it('dispatches a starting and a finished event for every action', function (): v
 });
 
 it('pages through the whole tool catalog, past search_tools\' 50 a call', function (): void {
+    // Every tool Guardian declares, plus the history tool Keen 3 adds to
+    // GuardianServer through Keystone's McpHooks.
     expect(count(GuardianServer::TOOLS))->toBeGreaterThan(50)
-        ->and(toolCatalog())->toEqualCanonicalizing(array_map(fn (string $tool): string => app($tool)->name(), GuardianServer::TOOLS));
+        ->and(toolCatalog())->toEqualCanonicalizing([
+            ...array_map(fn (string $tool): string => app($tool)->name(), GuardianServer::TOOLS),
+            'list-guardian-history-tool',
+        ]);
 });

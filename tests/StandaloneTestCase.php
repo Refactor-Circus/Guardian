@@ -89,6 +89,18 @@ abstract class StandaloneTestCase extends Orchestra
         }
     }
 
+    /**
+     * The in-memory database goes with the application, so Keen's migrations
+     * are not rolled back first: after bootWith() the fresh database has no
+     * migrations table to roll back from.
+     */
+    protected function tearDown(): void
+    {
+        $this->cachedTestMigratorProcessors = [];
+
+        parent::tearDown();
+    }
+
     private static function forgetPublishedPaths(): void
     {
         ServiceProvider::$publishes = [];

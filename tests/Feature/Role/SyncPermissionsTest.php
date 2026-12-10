@@ -31,14 +31,15 @@ const GUARDIAN_ABILITIES = [
 
 /**
  * The permissions a built-in role holds, leaving out other installed
- * packages' (Roster's `roster.*`).
+ * packages' (Roster's `roster.*`, Keen's `keen.*`).
  *
  * @return list<string>
  */
 function grantsOf(string $slug): array
 {
     return RoleModel::query()->whereNull('owner_type')->where('slug', $slug)->sole()
-        ->permissions()->where('name', 'not like', 'roster.%')->orderBy('name')->pluck('name')->map(strval(...))->all();
+        ->permissions()->where('name', 'not like', 'roster.%')->where('name', 'not like', 'keen.%')
+        ->orderBy('name')->pluck('name')->map(strval(...))->all();
 }
 
 it('defines Guardian\'s abilities in Keystone\'s Abilities, with criterion 8\'s grants', function (): void {

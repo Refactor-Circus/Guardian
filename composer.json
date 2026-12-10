@@ -33,7 +33,7 @@
         "dedoc/scramble": "^0.13.55",
         "firebase/php-jwt": "^7.2.1",
         "larastan/larastan": "^3.13",
-        "laravel/mcp": "^1.1",
+        "laravel/mcp": "^1.3",
         "laravel/pao": "^1.1.5",
         "laravel/pint": "^1.32.1, !=1.32.2",
         "laravel/sanctum": "^4.5",
@@ -154,7 +154,8 @@
             "advisories": {
                 "ignore-id": {
                     "PKSA-4hy6-m98j-dz9f": "Range >=12.45.0|<13.27.0 is malformed: fixed in 13.27.0",
-                    "PKSA-8qx3-n5y5-vvnd": "Range <11.44.1|>=12|<12.1.1 is malformed: fixed in 12.1.1"
+                    "PKSA-8qx3-n5y5-vvnd": "Range <11.44.1|>=12|<12.1.1 is malformed: fixed in 12.1.1",
+                    "PKSA-88pq-9bwm-q4nh": "laravel/mcp: range >=1.0.0|>=0.8.0 is malformed; GHSA-m25c-38v7-94p8 was fixed in 1.1.0"
                 }
             }
         }
@@ -163,7 +164,7 @@
     "prefer-stable": true,
     "suggest": {
         "refactor-circus/roster": "Required for SSO and SCIM only: Guardian signs in and provisions Roster's users and organizations (^3.0). Every other domain works without it.",
-        "laravel/mcp": "Manage Guardian from MCP clients and Cortex agents (^1.1).",
+        "laravel/mcp": "Manage Guardian from MCP clients and Cortex agents (^1.3).",
         "laravel/socialite": "Required for SSO login (^5.31).",
         "socialiteproviders/saml2": "Required for SAML SSO connections (^4.10).",
         "firebase/php-jwt": "Required for OIDC SSO connections, to verify id_tokens (^7.2).",

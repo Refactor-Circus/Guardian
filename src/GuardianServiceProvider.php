@@ -31,6 +31,7 @@ use RefactorCircus\Guardian\Support\Integration;
 use RefactorCircus\Guardian\Support\Labels;
 use RefactorCircus\Guardian\Upgrade\Handover;
 use RefactorCircus\Guardian\Upgrade\RosterUpgrade;
+use RefactorCircus\Keen\Keen;
 use RefactorCircus\Keystone\Authorization\Contracts\Permissions;
 use RefactorCircus\Keystone\Authorization\Contracts\Roles;
 use RefactorCircus\Keystone\Packages\Package;
@@ -106,7 +107,7 @@ class GuardianServiceProvider extends PackageServiceProvider
         $this->registerPolicies();
         $this->registerNotFoundResponses();
         $this->registerMcpServer();
-        $this->registerCortex();
+        $this->registerHistoryRule();
 
         $this->loadMigrationsFrom(__DIR__.'/../database/migrations');
 
@@ -169,6 +170,29 @@ class GuardianServiceProvider extends PackageServiceProvider
             $scope = array_values(array_filter($arguments, fn (mixed $argument): bool => $argument instanceof Model))[0] ?? null;
 
             return $permissions->allows($user, $ability, $scope) ? true : null;
+        });
+    }
+
+    /**
+     * Who may read Guardian's history, which Keen serves (`GET
+     * {prefix}/history`, `list-guardian-history-tool`, D-003): never a
+     * guest; the whole history needs `guardian.security.view`; one record's
+     * history follows that record's `view` policy, and a record that is gone
+     * (its class) `viewAny` on the class.
+     */
+    private function registerHistoryRule(): void
+    {
+        $this->app->make(Keen::class)->authorizeHistory('guardian', function (?Authenticatable $user, Model|string|null $subject): bool {
+            if ($user === null) {
+                return false;
+            }
+
+            if ($subject === null) {
+                return $user instanceof Model
+                    && $this->app->make(Authorization::class)->check($user, 'guardian.security.view');
+            }
+
+            return Gate::forUser($user)->allows(is_string($subject) ? 'viewAny' : 'view', $subject);
         });
     }
 

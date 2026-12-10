@@ -8,11 +8,10 @@ use RefactorCircus\Guardian\Domains\Scim\ScimServiceProvider;
 use RefactorCircus\Guardian\Domains\Scim\Services\ScimContext;
 use RefactorCircus\Guardian\Tests\Feature\Scim\Fixtures\Billing\InvoicePaidActionEvent;
 use RefactorCircus\Guardian\Tests\Feature\Scim\Fixtures\Billing\InvoicePayingActionEvent;
+use RefactorCircus\Keen\Audit\AuditHooks;
+use RefactorCircus\Keen\Audit\Contracts\AuditTrail;
+use RefactorCircus\Keen\Audit\NullAuditTrail;
 use RefactorCircus\Keen\Domains\Audit\Models\AuditEntryModel;
-use RefactorCircus\Keen\KeenServiceProvider;
-use RefactorCircus\Keystone\Audit\AuditHooks;
-use RefactorCircus\Keystone\Audit\Contracts\AuditTrail;
-use RefactorCircus\Keystone\Audit\NullAuditTrail;
 use RefactorCircus\Keystone\Packages\Package;
 use RefactorCircus\Keystone\Packages\PackageRegistry;
 use RefactorCircus\Roster\Domains\Organization\Services\MembershipSources;
@@ -22,37 +21,11 @@ use RefactorCircus\Roster\Domains\User\Models\UserModel;
 
 require_once __DIR__.'/helpers.php';
 
-/**
- * Keen installed, as `KeenTestCase` boots it. `tests/Pest.php` already gives
- * every file under `tests/Feature` the base `TestCase`, and Pest refuses a
- * second test case, so this file adds Keen's provider with a trait instead.
- */
-trait InstallsKeenForScimAudit
-{
-    /**
-     * @return array<int, class-string>
-     */
-    protected function getPackageProviders($app): array
-    {
-        return [
-            ...parent::getPackageProviders($app),
-            KeenServiceProvider::class,
-        ];
-    }
-
-    protected function defineDatabaseMigrations(): void
-    {
-        parent::defineDatabaseMigrations();
-
-        $this->loadMigrationsFrom(dirname(__DIR__, 3).'/vendor/refactor-circus/keen/database/migrations');
-    }
-}
-
-uses(InstallsKeenForScimAudit::class);
+// Keen's provider and migrations come with the base TestCase (D-002).
 
 /**
  * The SCIM domain adds its token to Roster's audit entries itself, through
- * Keystone's AuditHooks; Roster's own audit hooks know nothing of SCIM.
+ * Keen's AuditHooks; Roster's own audit hooks know nothing of SCIM.
  */
 function scimAuditEntry(string $action): AuditEntryModel
 {
@@ -115,7 +88,7 @@ it('writes the entry without the SCIM token, and reports why, when the SCIM cont
 });
 
 // Criterion 14: Guardian registers the closure while an audit log is
-// available (Keystone's AuditTrail), where Roster asked whether it audited.
+// available (Keen's AuditTrail), where Roster asked whether it audited.
 it('registers the SCIM audit context only while an audit log is available', function (bool $available, array $expected): void {
     $token = oktaToken();
 

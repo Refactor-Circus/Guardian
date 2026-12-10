@@ -32,20 +32,21 @@ uses(TestCase::class)->beforeEach(fn () => Http::preventStrayRequests())->in('Fe
 uses(RenamedTablesTestCase::class)->in('Modes/RenamedTables');
 uses(SsoUnavailableTestCase::class)->in('Modes/SsoUnavailable');
 uses(HandoverPendingTestCase::class)->in('Modes/HandoverPending');
-// Also run by the `standalone` CI job, with Roster and Keen uninstalled:
-// nothing it loads may name them.
+// Also run by the `standalone` CI job, with Roster uninstalled: nothing it
+// loads may name Roster. Keen is required, so it stays installed and loaded.
 uses(StandaloneTestCase::class)->in('Modes/Standalone');
 
 ArchPreset::register();
 
 /**
  * Call a Guardian tool as an MCP client does, through tool search, with its
- * answer checked against the tool's output schema.
+ * answer checked against the tool's output schema. A tool another package
+ * adds to Guardian's server (Keen's history tool) is given as an instance.
  *
- * @param  class-string<Tool>  $tool
+ * @param  class-string<Tool>|Tool  $tool
  * @param  array<string, mixed>  $arguments
  */
-function mcpTool(string $tool, array $arguments = []): TestResponse
+function mcpTool(string|Tool $tool, array $arguments = []): TestResponse
 {
     return McpTools::call(GuardianServer::class, $tool, $arguments);
 }

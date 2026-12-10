@@ -5,40 +5,15 @@ declare(strict_types=1);
 use RefactorCircus\Guardian\Domains\Scim\Actions\CreateScimTokenAction;
 use RefactorCircus\Guardian\Domains\Scim\Data\CreateScimTokenData;
 use RefactorCircus\Keen\Domains\Audit\Models\AuditEntryModel;
-use RefactorCircus\Keen\KeenServiceProvider;
 
 require_once __DIR__.'/helpers.php';
 
-// Criterion 15, SCIM half: with Keen installed and guardian.audit.enabled on,
-// the SCIM domain's events are recorded as package `guardian`, about the
-// moved model, in its organization; switched off, nothing. Plus the SCIM case
-// of Roster's tests/Modes/Keen/KeenAuditTest.php at the pinned SHA.
-
-/**
- * Keen installed before Guardian boots, so the SCIM audit context registers.
- */
-trait InstallsKeenForScimAuditEntries
-{
-    /**
-     * @return array<int, class-string>
-     */
-    protected function getPackageProviders($app): array
-    {
-        return [
-            ...parent::getPackageProviders($app),
-            KeenServiceProvider::class,
-        ];
-    }
-
-    protected function defineDatabaseMigrations(): void
-    {
-        parent::defineDatabaseMigrations();
-
-        $this->loadMigrationsFrom(dirname(__DIR__, 3).'/vendor/refactor-circus/keen/database/migrations');
-    }
-}
-
-uses(InstallsKeenForScimAuditEntries::class);
+// Criterion 15, SCIM half: with Keen (which the base TestCase loads before
+// Guardian boots, so the SCIM audit context registers) and
+// guardian.audit.enabled on, the SCIM domain's events are recorded as package
+// `guardian`, about the moved model, in its organization; switched off,
+// nothing. Plus the SCIM case of Roster's tests/Modes/Keen/KeenAuditTest.php
+// at the pinned SHA.
 
 function keenScimEntry(string $action): AuditEntryModel
 {

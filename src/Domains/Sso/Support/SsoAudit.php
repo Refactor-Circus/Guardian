@@ -6,18 +6,18 @@ namespace RefactorCircus\Guardian\Domains\Sso\Support;
 
 use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
-use RefactorCircus\Keystone\Audit\AuditHooks;
+use RefactorCircus\Keen\Audit\AuditHooks;
 use RefactorCircus\Roster\Domains\Organization\Models\OrganizationModel;
 use RefactorCircus\Roster\Roster;
 use RefactorCircus\Roster\Support\Users;
 
 /**
  * What the audit log (refactor-circus/keen) records about the SSO domain's
- * events, through Keystone's AuditHooks: the subject and organization Roster
+ * events, through Keen's AuditHooks: the subject and organization Roster
  * gave them before they moved here (criterion 15).
  *
- * Registered whether or not Keen is installed; the hooks cost nothing until
- * it records. They answer only for this domain's own events.
+ * Registered whether or not auditing is on; the hooks cost nothing until
+ * Keen records. They answer only for this domain's own events.
  */
 final readonly class SsoAudit
 {

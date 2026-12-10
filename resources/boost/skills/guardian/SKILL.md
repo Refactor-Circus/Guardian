@@ -11,12 +11,12 @@ metadata:
 
 # Guardian
 
-Use this skill when a Laravel application uses `refactor-circus/guardian` v2, the security package of the Refactor Circus suite. It serves a JSON API and MCP tools and has no PHP UI: Atrium v2, or any front end, builds on the API (`openapi.json`, `@refactor-circus/guardian-client`). Guardian ships its own Atrium module (JavaScript only, `dist/atrium/`, declared in composer.json's `extra.atrium`), which Atrium injects into its page.
+Use this skill when a Laravel application uses `refactor-circus/guardian` v3, the security package of the Refactor Circus suite. It serves a JSON API and MCP tools and has no PHP UI: Atrium v2, or any front end, builds on the API (`openapi.json`, `@refactor-circus/guardian-client`). Guardian ships its own Atrium module (JavaScript only, `dist/atrium/`, declared in composer.json's `extra.atrium`), which Atrium injects into its page.
 
 ## Install
 
 - `composer require refactor-circus/guardian`, then `php artisan passport:install` and `php artisan migrate` (creates the tables, the built-in roles `super-admin`, `admin` and `member`, and a permission per ability), then `php artisan guardian:grant-super-admin you@example.com`.
-- Guardian requires refactor-circus/keystone and laravel/passport. Its API and MCP endpoint default to Passport's `auth:api`: give the `api` guard the `passport` driver in `config/auth.php` and add `HasApiTokens` to the user model; Atrium 2.1's page signs in with Passport's `laravel_token` cookie. Only SSO and SCIM need refactor-circus/roster: without it `php artisan about` shows them as "Inactive: install refactor-circus/roster" and they are skipped; everything else works.
+- Guardian requires refactor-circus/keystone, refactor-circus/keen and laravel/passport (the suite at `^3.0`). Keen records Guardian's changes as package `guardian` (run its migrations with `php artisan migrate`; `guardian.audit.enabled` false keeps Guardian out). Its API and MCP endpoint default to Passport's `auth:api`: give the `api` guard the `passport` driver in `config/auth.php` and add `HasApiTokens` to the user model; Atrium 2.1's page signs in with Passport's `laravel_token` cookie. Only SSO and SCIM need refactor-circus/roster: without it `php artisan about` shows them as "Inactive: install refactor-circus/roster" and they are skipped; everything else works.
 - Optional: `web-auth/webauthn-lib` (passkeys; without it passkey endpoints answer 501), `laravel/sanctum` (the `sanctum` token driver), `laravel/mcp`, and for SSO `laravel/socialite` plus `firebase/php-jwt` (OIDC), `socialiteproviders/saml2` (SAML) or `socialiteproviders/microsoft-azure` (Entra ID).
 - Set `guardian.users.key_type` (`int`, `ulid`, `uuid`) before migrating when user keys are not integers.
 
@@ -42,6 +42,7 @@ Use this skill when a Laravel application uses `refactor-circus/guardian` v2, th
 
 - Roles and permissions: `guardian.roles.*`, `guardian.permissions.*`, `guardian.role-assignments.*`, `guardian.users.abilities.index`.
 - Security log: `guardian.security-events.*` (`guardian.security.view`), `guardian.me.security-events.index`; identifiers stored only as HMACs; prune with `model:prune`.
+- Audit history: Keen serves it, not Guardian: `GET {prefix}/history` (`guardian.history.index`, behind `guardian.routes.middleware`) and `list-guardian-history-tool` on `GuardianServer`, filtered by `subject_type`/`subject_id`. Guardian's rule (`Keen::authorizeHistory('guardian', ...)`): guests never; the whole history needs global `guardian.security.view`; a record's history its `view` policy; a gone record's class `viewAny`. Keen's `keen.entries.view` and `viewAuditLog` do not open it. `guardian.audit.enabled` false: nothing recorded, the route answers 404 and the tool is hidden; `keen.history.except` with `guardian` serves no history but keeps recording.
 - Two-factor: `guardian.two-factor.*` (TOTP, email/SMS codes, passkeys, recovery codes, the challenge), `guardian.two-factor-policies.*`, admin reset `DELETE users/{user}/two-factor`.
 - Sessions and devices: `guardian.sessions.*`, `guardian.devices.*`, `guardian.users.sessions.*`.
 - Passwords: `PasswordPolicy::rules($user)` in the host's own requests; `guardian.password-policy.show`, `guardian.passwords.check`.
@@ -51,16 +52,17 @@ Use this skill when a Laravel application uses `refactor-circus/guardian` v2, th
 
 ## OpenAPI and client
 
-- `openapi.json` (OpenAPI 3.1, version 2.1.0, `operationId` = route name) documents every `guardian.*` API route.
+- `openapi.json` (OpenAPI 3.1, version 3.0.0, `operationId` = route name) documents every `guardian.*` API route of Guardian's (not Keen's `guardian.history.index`).
 - `@refactor-circus/guardian-client`: `createGuardianClient({ baseUrl: 'https://app.test/guardian' })`, a typed openapi-fetch client. Contributors regenerate both with `composer client:generate`.
 
 ### MCP
 
-- `GuardianServer` has 51 tools (roles, permissions, security log, two-factor status and policies, sessions, devices, password policy, token list/revoke, lockouts, IP rules, SSO, SCIM), found through `search_tools`. Enrolment, challenges and token issuing are HTTP-only. Enable `mcp.web` or `mcp.local` in config.
+- `GuardianServer` has 51 tools (roles, permissions, security log, two-factor status and policies, sessions, devices, password policy, token list/revoke, lockouts, IP rules, SSO, SCIM), found through `search_tools`, plus Keen's `list-guardian-history-tool` while Guardian audits. Enrolment, challenges and token issuing are HTTP-only. Enable `mcp.web` or `mcp.local` in config. Cortex 3 picks the server and tools up on its own while `guardian.cortex.enabled` is on.
+- Upgrading to 3.0 from 2.x: see `UPGRADE.md`. Require the suite together at `^3.0`, run Keen's migrations, grant `guardian.security.view` to roles that read Guardian's whole history (or switch it off), keep `guardian.routes.middleware` a list of strings with an auth middleware, re-run `route:cache`. Audit imports are `RefactorCircus\Keen\Audit\AuditHooks` and `RefactorCircus\Keen\Audit\Contracts\AuditTrail`.
 
 ## Upgrading from Roster
 
-- Roles: install Guardian v2 with Roster v2, set `guardian.adopt.scope_types` if Roster's models use morph aliases, run `php artisan migrate`, check the adoption report (`php artisan guardian:adopt-roster-roles` prints it), then drop `roster_permissions`, `roster_roles`, `roster_permission_role` and `roster_role_assignments` by hand.
+- Roles: install Guardian with Roster (v2 or later), set `guardian.adopt.scope_types` if Roster's models use morph aliases, run `php artisan migrate`, check the adoption report (`php artisan guardian:adopt-roster-roles` prints it), then drop `roster_permissions`, `roster_roles`, `roster_permission_role` and `roster_role_assignments` by hand.
 - Changed from Roster: an OIDC sign-in links an account by email or creates one just in time only when the id_token's `email_verified` claim is `true`; otherwise it is refused with reason `unverified_email`. Identities already linked, SAML and Entra ID are unchanged.
 - SSO and SCIM: install Guardian, then upgrade Roster to the release without SSO and SCIM. Until Roster lets go, Guardian loads no sign-in or SCIM server routes and the upgrade changes nothing.
 - SSO enforcement fails open until Guardian is installed after Roster's removal: a Roster without SSO enforces nothing, so enforced domains can sign in with a password until Guardian is installed and the upgrade has run.

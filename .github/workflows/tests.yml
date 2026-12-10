@@ -88,13 +88,13 @@ jobs:
         if: runner.os == 'Windows'
         run: vendor/bin/pest
 
-  # Guardian requires only Keystone: without Roster it must boot, migrate and
-  # register everything but SSO and SCIM (criterion 3). Roster and Keen are
-  # dev dependencies, so they are removed here first.
+  # Guardian requires Keystone and Keen, not Roster: without Roster it must
+  # boot, migrate and register everything but SSO and SCIM (criterion 3).
+  # Roster is a dev dependency, so it is removed here first; Keen stays.
   standalone:
     runs-on: ubuntu-latest
 
-    name: Standalone (no Roster or Keen)
+    name: Standalone (no Roster)
 
     steps:
       - name: Checkout code
@@ -109,22 +109,24 @@ jobs:
           tools: composer:v2
           coverage: none
 
-      - name: Install dependencies without Roster and Keen
+      - name: Install dependencies without Roster
         run: |
-          composer remove --dev --no-update refactor-circus/roster refactor-circus/keen
+          composer remove --dev --no-update refactor-circus/roster
           sed -i '/RefactorCircus\\Roster\\RosterServiceProvider/d' testbench.yaml
           composer update --prefer-dist --no-interaction --no-progress --no-scripts
           composer run prepare
 
-      - name: Roster and Keen are absent
+      - name: Roster is absent and Keen present
         run: |
           php -r '
             require "vendor/autoload.php";
-            foreach (["RefactorCircus\\Roster\\Roster", "RefactorCircus\\Keen\\Keen"] as $class) {
-                if (class_exists($class)) {
-                    fwrite(STDERR, "{$class} is still installed.\n");
-                    exit(1);
-                }
+            if (class_exists("RefactorCircus\\Roster\\Roster")) {
+                fwrite(STDERR, "RefactorCircus\\Roster\\Roster is still installed.\n");
+                exit(1);
+            }
+            if (! class_exists("RefactorCircus\\Keen\\Keen")) {
+                fwrite(STDERR, "RefactorCircus\\Keen\\Keen is missing: Guardian requires it.\n");
+                exit(1);
             }
           '
 

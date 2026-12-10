@@ -15,7 +15,7 @@ use RefactorCircus\Guardian\Domains\TwoFactor\Passkeys\PasskeysAvailable;
 use RefactorCircus\Guardian\Domains\TwoFactor\Services\PolicyTwoFactorRequirement;
 use RefactorCircus\Guardian\Support\Authorization;
 use RefactorCircus\Guardian\Support\Concerns\LoadsSessionRoutes;
-use RefactorCircus\Keystone\Audit\AuditHooks;
+use RefactorCircus\Keen\Audit\AuditHooks;
 use RefactorCircus\Keystone\Support\ServiceProvider;
 
 /**
@@ -41,7 +41,7 @@ class TwoFactorServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
-        // An installed audit log keeps no secret, destination or code hash.
+        // Keen's audit log keeps no secret, destination or code hash.
         $this->app->make(AuditHooks::class)->redact('secret', 'destination', 'code_hash', 'public_key', 'credential_id');
 
         // The method policy (from `guardian.policies`) answers the

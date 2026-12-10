@@ -159,3 +159,126 @@ it('records v2.1.0: Atrium 2.1, Passport by default, and how to upgrade', functi
 it('explains the Passport install and how to keep another guard', function (string $file): void {
     expect(guardianDoc($file))->toContain('passport:install', 'auth:api', 'HasApiTokens', 'laravel_token', 'auth:sanctum');
 })->with(['README.md', 'resources/boost/skills/guardian/SKILL.md']);
+
+/*
+ * Criteria 9, 10 and 16: v3's docs describe the move to Keystone 3, Keen 3
+ * and Cortex 3, Keen as a requirement serving Guardian's history, and the
+ * rule Guardian sets for reading it (D-003).
+ */
+
+/**
+ * The text under a markdown heading, down to the next heading of the same
+ * or a higher level; null without the heading.
+ */
+function guardianDocSection(string $contents, string $heading): ?string
+{
+    if (preg_match('/^(#+) '.preg_quote($heading, '/').'$/m', $contents, $match, PREG_OFFSET_CAPTURE) !== 1) {
+        return null;
+    }
+
+    $start = $match[0][1];
+    $rest = substr($contents, $start + strlen($match[0][0]));
+    $end = preg_match('/^#{1,'.strlen($match[1][0]).'} /m', $rest, $next, PREG_OFFSET_CAPTURE) === 1 ? $next[0][1] : strlen($rest);
+
+    return substr($contents, $start, strlen($match[0][0]) + $end);
+}
+
+/**
+ * The lines of a document that hold every needle.
+ *
+ * @param  list<string>  $needles
+ * @return list<string>
+ */
+function guardianDocLinesWith(string $contents, array $needles): array
+{
+    return array_values(array_filter(
+        explode("\n", $contents),
+        fn (string $line): bool => array_all($needles, fn (string $needle): bool => str_contains($line, $needle)),
+    ));
+}
+
+it('writes the unreleased v3.0.0 notes in the CHANGELOG, with Breaking and Changed', function (): void {
+    $unreleased = (string) guardianDocSection(guardianDoc('CHANGELOG.md'), '[Unreleased](https://github.com/Refactor-Circus/Guardian/compare/v2.1.0...main)');
+    $breaking = (string) guardianDocSection($unreleased, 'Breaking');
+    $changed = (string) guardianDocSection($unreleased, 'Changed');
+
+    expect($unreleased)->toContain('To be released as v3.0.0', 'UPGRADE.md')
+        ->and($breaking)->not->toBe('', 'Unreleased has no "### Breaking"')
+        ->and($changed)->not->toBe('', 'Unreleased has no "### Changed"')
+        ->and($breaking)->toContain(
+            '`refactor-circus/keystone`',
+            '`refactor-circus/keen`',
+            '`refactor-circus/roster`',
+            '`^3.0`',
+            'requires `refactor-circus/keen`',
+            '`GET {prefix}/history`',
+            '`guardian.history.index`',
+            '`list-guardian-history-tool`',
+            '`guardian.security.view`',
+            'routes.middleware` must be a list of strings',
+        )
+        ->and($changed)->toContain('`registerCortex()`', 'Cortex 3', '`3.0.0`', 'openapi.json', '@refactor-circus/guardian-client', '`3.0.x-dev`');
+});
+
+it('writes the 3.0 upgrade guide for applications in UPGRADE.md', function (): void {
+    $section = guardianDocSection(guardianDoc('UPGRADE.md'), 'Upgrading to 3.0 from 2.x');
+
+    expect($section)->not->toBeNull('UPGRADE.md has no "Upgrading to 3.0 from 2.x" heading')
+        ->and($section)->toContain(
+            '`refactor-circus/keystone`',
+            '`refactor-circus/keen`',
+            '`refactor-circus/roster`',
+            '`^3.0`',
+            'php artisan migrate',
+            '`keen.entries.view`',
+            '`guardian.security.view`',
+            '`guardian.audit.enabled`',
+            '`keen.history.except`',
+            'routes.middleware`',
+            'list of strings',
+            '`auth:api`',
+            'route:cache',
+            'RefactorCircus\\Keen\\Audit\\AuditHooks',
+        );
+});
+
+it('states Guardian\'s history rule in UPGRADE.md and the README (D-003)', function (string $file): void {
+    $rule = guardianDocLinesWith(guardianDoc($file), ['history', '`guardian.security.view`', '`view`', '`viewAny`']);
+
+    expect($rule)->not->toBe([], "{$file} does not state who may read Guardian's history");
+})->with(['UPGRADE.md', 'README.md']);
+
+it('lists refactor-circus/keen as required, and its history route and tool', function (string $file): void {
+    $contents = guardianDoc($file);
+
+    expect(guardianDocLinesWith($contents, ['requires', 'refactor-circus/keen']))->not->toBe([], "{$file} does not say Guardian requires refactor-circus/keen")
+        ->and(guardianDocLinesWith($contents, ['Optional', 'refactor-circus/keen']))->toBe([])
+        ->and(guardianDocLinesWith($contents, ['| `refactor-circus/keen`']))->toBe([])
+        ->and($contents)->toContain('`list-guardian-history-tool`', '`guardian.history.index`', 'version 3.0.0');
+})->with(['README.md', 'resources/boost/skills/guardian/SKILL.md']);
+
+it('names no removed Keystone API and does not call Keen a dev dependency', function (string $file): void {
+    expect(guardianDoc($file))->not->toContain('registerCortex')
+        ->not->toContain('Keystone\\Audit')
+        ->not->toContain('Keen is a dev dependency');
+})->with(['README.md', 'resources/boost/skills/guardian/SKILL.md', 'CLAUDE.md']);
+
+// Criterion 14: Keen in `require` departs from the installed standard.
+it('logs Keen in require against architecture/dependencies, citing Standards PR #4', function (): void {
+    $rows = guardianDocLinesWith(guardianDoc('docs/agent/standards-feedback.md'), [
+        '2026-12-09-2223-guardian-v3-move-to-keystone-3-keen-3-an',
+        '| architecture/dependencies |',
+        '`refactor-circus/keen`',
+        'an optional integration is never in `require`',
+        'Standards PR #4',
+    ]);
+
+    expect($rows)->toHaveCount(1);
+});
+
+it('says in CLAUDE.md\'s role in the suite that Keen is required and standalone means no Roster', function (): void {
+    $role = (string) guardianDocSection(guardianDoc('CLAUDE.md'), 'Role in the suite');
+
+    expect(guardianDocLinesWith($role, ['requires', 'refactor-circus/keen']))->not->toBe([])
+        ->and($role)->toContain('Guardian v3', 'Standalone (no Roster)', '`list-guardian-history-tool`', 'Keen::authorizeHistory');
+});

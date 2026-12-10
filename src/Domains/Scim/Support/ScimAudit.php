@@ -5,17 +5,17 @@ declare(strict_types=1);
 namespace RefactorCircus\Guardian\Domains\Scim\Support;
 
 use Illuminate\Database\Eloquent\Model;
-use RefactorCircus\Keystone\Audit\AuditHooks;
+use RefactorCircus\Keen\Audit\AuditHooks;
 use RefactorCircus\Roster\Domains\Organization\Models\OrganizationModel;
 
 /**
  * What the audit log (refactor-circus/keen) records about the SCIM domain's
- * events, through Keystone's AuditHooks: the organization Roster scoped them
+ * events, through Keen's AuditHooks: the organization Roster scoped them
  * to before they moved here (criterion 15). The subject stays the event's
  * own model (a token, a SCIM user or group).
  *
- * Registered whether or not Keen is installed; the hook costs nothing until
- * it records. It answers only for this domain's own events.
+ * Registered whether or not auditing is on; the hook costs nothing until
+ * Keen records. It answers only for this domain's own events.
  */
 final readonly class ScimAudit
 {

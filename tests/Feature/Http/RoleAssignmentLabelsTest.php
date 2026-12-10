@@ -9,14 +9,19 @@ use RefactorCircus\Guardian\Domains\Role\Mcp\Tools\ListRoleAssignmentsTool;
 use RefactorCircus\Guardian\Domains\Role\Models\RoleAssignmentModel;
 use RefactorCircus\Guardian\Facades\Guardian;
 use RefactorCircus\Guardian\Tests\Fixtures\Scopes\FolderScope;
-use RefactorCircus\Keystone\Audit\AuditHooks;
+use RefactorCircus\Keen\Audit\AuditHooks;
 use Workbench\App\Models\User;
 
 /*
  * D-053: a role assignment names its user and scope for people to read
  * (`user_label`, `scope_label`) beside the ids actions use, resolved for any
  * host model and loaded in a fixed number of queries per page.
+ *
+ * Auditing is off (D-002): Keen's labels still name the models, and the
+ * query counts hold none of its writes.
  */
+
+beforeEach(fn () => config(['guardian.audit.enabled' => false]));
 
 final class FolderCodeLabel
 {

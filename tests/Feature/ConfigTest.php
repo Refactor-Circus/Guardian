@@ -308,13 +308,44 @@ it('puts a banner over each section criterion 56 names', function (string $secti
     expect(preg_match('/'.$rule.'    \| [^\n]+\n'.$rule.'(?:    \|[^\n]*\n)+    \*\/\n\n    \''.preg_quote($section, '/').'\' =>/', $source))->toBe(1, "config/guardian.php has no banner over '{$section}'");
 })->with(['authorization', 'role_store', 'users', 'labels', 'roles', 'super_admins', 'permission_cache', 'adopt', 'two_factor', 'sessions', 'devices', 'passwords', 'tokens', 'login', 'ip_rules', 'security_log']);
 
-it('describes the whole API, MCP server and Cortex reach in their banners, not only SSO and SCIM', function (string $section): void {
+/**
+ * The comment banner right above a section of the shipped file.
+ */
+function guardianConfigBanner(string $section): string
+{
     $source = (string) file_get_contents(dirname(__DIR__, 2).'/config/guardian.php');
     $end = (int) strpos($source, "    '{$section}' =>");
-    $banner = substr($source, (int) strrpos(substr($source, 0, $end), '/*'), $end - (int) strrpos(substr($source, 0, $end), '/*'));
+    $start = (int) strrpos(substr($source, 0, $end), '/*');
 
-    expect($banner)->toContain('roles')->toContain('two-factor');
+    return substr($source, $start, $end - $start);
+}
+
+it('describes the whole API, MCP server and Cortex reach in their banners, not only SSO and SCIM', function (string $section): void {
+    expect(guardianConfigBanner($section))->toContain('roles')->toContain('two-factor');
 })->with(['routes', 'mcp', 'cortex']);
+
+// Criterion 8: Keen 3 serves Guardian's history, under Guardian's own rule
+// (D-003), and Cortex 3 picks Guardian up by itself.
+it('says in the audit banner that Keen 3 serves Guardian\'s history, who may read it and how to turn it off', function (): void {
+    expect(guardianConfigBanner('audit'))->toContain(
+        'Keen 3',
+        '`GET {prefix}/history`',
+        '`guardian.history.index`',
+        '`list-guardian-history-tool`',
+        '`guardian.security.view`',
+        '`view`',
+        '`viewAny`',
+        '`keen.entries.view`',
+        '`viewAuditLog`',
+        '`guardian.audit.enabled`',
+        '`keen.history.except`',
+    )->not->toContain('Without Keen');
+});
+
+it('says in the cortex banner that Cortex 3 offers Guardian\'s server on its own while cortex.enabled is on', function (): void {
+    expect(guardianConfigBanner('cortex'))->toContain('Cortex 3', 'on its own', '`cortex.enabled`', '`list-guardian-history-tool`')
+        ->not->toContain('registerCortex');
+});
 
 it('never names a roster.* config key', function (): void {
     $source = (string) file_get_contents(dirname(__DIR__, 2).'/config/guardian.php');

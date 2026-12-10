@@ -112,7 +112,9 @@ function guardianDocumentedOperations(): array
 }
 
 /**
- * Every registered `guardian.*` route, keyed by name.
+ * Every registered `guardian.*` route of Guardian's own, keyed by name. A
+ * route is Guardian's when its controller is (D-004): Keen registers
+ * `guardian.history.index` in Guardian's group too.
  *
  * @return array<string, RoutingRoute>
  */
@@ -122,7 +124,9 @@ function guardianNamedRoutes(): array
     $routes = [];
 
     foreach (Route::getRoutes()->getRoutes() as $route) {
-        if ($route instanceof RoutingRoute && str_starts_with((string) $route->getName(), 'guardian.')) {
+        if ($route instanceof RoutingRoute
+            && str_starts_with((string) $route->getName(), 'guardian.')
+            && str_starts_with((string) $route->getControllerClass(), 'RefactorCircus\\Guardian\\')) {
             $routes[(string) $route->getName()] = $route;
         }
     }
@@ -212,12 +216,23 @@ it('exports byte-identical documents twice in a row, from a clean in-memory data
         ->and($first)->toBe((string) file_get_contents(guardianPackagePath('openapi.json')), GUARDIAN_OPENAPI_REGENERATE);
 });
 
-it('is an OpenAPI 3.1 document of the Guardian API 2.1.0, served under the route prefix', function (): void {
+it('is an OpenAPI 3.1 document of the Guardian API 3.0.0, served under the route prefix', function (): void {
     $document = guardianOpenApi();
 
     expect((string) $document['openapi'])->toStartWith('3.1')
-        ->and($document['info'])->toMatchArray(['title' => 'Guardian API', 'version' => '2.1.0'])
+        ->and($document['info'])->toMatchArray(['title' => 'Guardian API', 'version' => '3.0.0'])
         ->and($document['servers'])->toBe([['url' => '/guardian']]);
+});
+
+// Criterion 11: Keen serves Guardian's history in Guardian's group; it is
+// Keen's route, documented by Keen, not in Guardian's document.
+it('documents no history operation, though Keen serves guardian.history.index in Guardian\'s group', function (): void {
+    $operationIds = array_map(fn (string $operation): string => explode(' ', $operation)[0], array_keys(guardianDocumentedOperations()));
+
+    expect(Route::has('guardian.history.index'))->toBeTrue()
+        ->and(array_keys(guardianNamedRoutes()))->not->toContain('guardian.history.index')
+        ->and($operationIds)->not->toContain('guardian.history.index')
+        ->and(array_keys((array) guardianOpenApi()['paths']))->not->toContain('/history');
 });
 
 it('documents every guardian API route once, under its route name', function (): void {
@@ -423,11 +438,11 @@ it('generates the schema from every documented path', function (): void {
     }
 });
 
-it('publishes @refactor-circus/guardian-client 2.1.0 as an esm package built into dist', function (): void {
+it('publishes @refactor-circus/guardian-client 3.0.0 as an esm package built into dist', function (): void {
     $manifest = guardianJsonFile('client/package.json');
 
     expect($manifest['name'])->toBe('@refactor-circus/guardian-client')
-        ->and($manifest['version'])->toBe('2.1.0')
+        ->and($manifest['version'])->toBe('3.0.0')
         ->and($manifest['type'])->toBe('module')
         ->and($manifest['types'])->toBe('./dist/index.d.ts')
         ->and($manifest['exports'])->toBe([

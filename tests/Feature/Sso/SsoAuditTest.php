@@ -7,16 +7,11 @@ use RefactorCircus\Guardian\Domains\Sso\Actions\UpdateSsoConnectionAction;
 use RefactorCircus\Guardian\Domains\Sso\Data\CreateSsoConnectionData;
 use RefactorCircus\Guardian\Domains\Sso\Data\UpdateSsoConnectionData;
 use RefactorCircus\Keen\Domains\Audit\Models\AuditEntryModel;
-use RefactorCircus\Keen\KeenServiceProvider;
 
-// Criterion 15: with Keen installed and guardian.audit.enabled on, creating a
-// connection through its action is recorded as package `guardian`, with the
-// connection as subject and its organization as scope; switched off, nothing.
-
-beforeEach(function (): void {
-    $this->app->register(KeenServiceProvider::class);
-    $this->loadMigrationsFrom(dirname(__DIR__, 3).'/vendor/refactor-circus/keen/database/migrations');
-});
+// Criterion 15: with Keen (which the base TestCase loads) and
+// guardian.audit.enabled on, creating a connection through its action is
+// recorded as package `guardian`, with the connection as subject and its
+// organization as scope; switched off, nothing.
 
 function createAcmeConnection(): array
 {

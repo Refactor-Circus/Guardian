@@ -26,7 +26,8 @@
         "laravel/framework": "^13.35",
         "laravel/passport": "^13.12",
         "pragmarx/google2fa": "^9.1",
-        "refactor-circus/keystone": "^2.1"
+        "refactor-circus/keen": "^3.0",
+        "refactor-circus/keystone": "^3.0"
     },
     "require-dev": {
         "dedoc/scramble": "^0.13.55",
@@ -42,9 +43,8 @@
         "pestphp/pest-plugin-laravel": "^5.0.1",
         "pestphp/pest-plugin-type-coverage": "^5.0.3",
         "phpstan/extension-installer": "^1.4.3",
-        "refactor-circus/keen": "^2.1",
         "refactor-circus/ringside": "dev-main",
-        "refactor-circus/roster": "^2.1",
+        "refactor-circus/roster": "^3.0",
         "refactor-circus/standards": "dev-main",
         "socialiteproviders/microsoft-azure": "^5.2.1",
         "socialiteproviders/saml2": "^4.10",
@@ -141,7 +141,7 @@
             "integration": "dist/atrium/integration.json"
         },
         "branch-alias": {
-            "dev-main": "2.1.x-dev"
+            "dev-main": "3.0.x-dev"
         }
     },
     "config": {
@@ -155,7 +155,7 @@
     "minimum-stability": "stable",
     "prefer-stable": true,
     "suggest": {
-        "refactor-circus/roster": "Required for SSO and SCIM only: Guardian signs in and provisions Roster's users and organizations (^2.1). Every other domain works without it.",
+        "refactor-circus/roster": "Required for SSO and SCIM only: Guardian signs in and provisions Roster's users and organizations (^3.0). Every other domain works without it.",
         "laravel/mcp": "Manage Guardian from MCP clients and Cortex agents (^1.1).",
         "laravel/socialite": "Required for SSO login (^5.31).",
         "socialiteproviders/saml2": "Required for SAML SSO connections (^4.10).",

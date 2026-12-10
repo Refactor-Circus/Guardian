@@ -9,7 +9,7 @@ use Illuminate\Contracts\Config\Repository;
 use Illuminate\Contracts\Container\Container;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
-use RefactorCircus\Keystone\Audit\AuditHooks;
+use RefactorCircus\Keen\Audit\AuditHooks;
 use Stringable;
 
 /**
@@ -19,7 +19,7 @@ use Stringable;
  * 1. a closure registered with `Guardian::label(Model::class, fn ($model) => ...)`;
  * 2. `guardian.labels`: a model class or morph alias mapped to an attribute
  *    name, or to an invokable class taking the model;
- * 3. Keystone's `AuditHooks` label, which packages (Roster) and hosts
+ * 3. Keen's `AuditHooks` label, which packages (Roster) and hosts
  *    already register for their models;
  * 4. the first filled attribute of `name`, `title`, `label`, `display_name`
  *    or `email`.

@@ -152,6 +152,61 @@ arch('nothing uses Atrium')
     ->expect('RefactorCircus\Guardian')
     ->not->toUse('RefactorCircus\Atrium');
 
+// v3 (criteria 2 and 3): the audit seams are Keen's, Cortex 3 pulls Guardian
+// itself, and Keen serves Guardian's history route and tool.
+arch('the audit seams come from Keen, not Keystone')
+    ->expect('RefactorCircus\Guardian')
+    ->not->toUse(['RefactorCircus\Keystone\Audit', 'RefactorCircus\Keystone\Cortex']);
+
+arch('nothing names Cortex: Cortex 3 pulls Guardian itself')
+    ->expect('RefactorCircus\Guardian')
+    ->not->toUse('RefactorCircus\Cortex');
+
+/**
+ * Each "file: needle" where a PHP file under the package directories names
+ * one of the needles.
+ *
+ * @param  list<string>  $directories
+ * @param  list<string>  $needles
+ * @return list<string>
+ */
+function guardianMentions(array $directories, array $needles): array
+{
+    $found = [];
+
+    foreach ($directories as $directory) {
+        foreach (phpFiles(__DIR__.'/../'.$directory) as $path) {
+            $source = (string) file_get_contents($path);
+
+            foreach ($needles as $needle) {
+                if (str_contains($source, $needle)) {
+                    $found[] = substr($path, strlen(__DIR__.'/../')).': '.$needle;
+                }
+            }
+        }
+    }
+
+    return $found;
+}
+
+arch('names none of the Keystone 2 audit, Cortex and history APIs')
+    ->expect(fn (): array => guardianMentions(['src', 'config', 'database', 'workbench'], [
+        'Keystone\\Audit\\',
+        'Keystone\\Cortex\\',
+        'Keystone\\Contracts\\UnauditedActionEvent',
+        'registerCortex',
+        'loadHistoryRoutes',
+        'ListHistoryTool',
+        'withoutHistory',
+        'RefactorCircus\\Cortex',
+    ]))
+    ->toBeEmpty();
+
+// Keen is required and always loaded (D-002): nothing guards it.
+arch('has no runtime guard around Keen')
+    ->expect(fn (): array => guardianMentions(['src'], ['bound(AuditTrail', 'singletonIf(AuditHooks']))
+    ->toBeEmpty();
+
 // Without Roster, only SSO and SCIM are skipped (criterion 3): their
 // providers, Roster-backed migrations and the upgrade command register only
 // after the rosterInstalled() check in the same body.

@@ -10,7 +10,6 @@ use RefactorCircus\Guardian\Domains\Scim\Models\ScimUserModel;
 use RefactorCircus\Guardian\Domains\Sso\Models\SsoConnectionModel;
 use RefactorCircus\Guardian\Domains\Sso\Models\SsoIdentityModel;
 use RefactorCircus\Keen\Domains\Audit\Models\AuditEntryModel;
-use RefactorCircus\Keen\KeenServiceProvider;
 
 /*
  * Criterion 23 (models/stored-identifiers): once the handover is complete
@@ -33,9 +32,6 @@ it('keeps each moved model\'s Roster class name as its morph alias', function (s
 })->with(array_map(null, array_keys(ROSTER_CLASS_NAMES), array_values(ROSTER_CLASS_NAMES)));
 
 it('resolves a Keen entry stored under Roster\'s SsoConnectionModel to Guardian\'s', function (): void {
-    $this->app->register(KeenServiceProvider::class);
-    $this->loadMigrationsFrom(dirname(__DIR__, 2).'/vendor/refactor-circus/keen/database/migrations');
-
     $organization = organization();
     $connection = SsoConnectionModel::factory()->create(['organization_id' => $organization->id]);
 

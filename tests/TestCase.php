@@ -12,13 +12,18 @@ use Laravel\Passport\PassportServiceProvider;
 use Orchestra\Testbench\TestCase as Orchestra;
 use RefactorCircus\Guardian\GuardianServiceProvider;
 use RefactorCircus\Guardian\Upgrade\Handover;
+use RefactorCircus\Keen\KeenServiceProvider;
 use RefactorCircus\Roster\RosterServiceProvider;
 use RuntimeException;
 use Workbench\App\Models\User;
 
 /**
- * Guardian as an application installs it: with Roster, on an
+ * Guardian as an application installs it: with Roster and Keen, on an
  * in-memory database migrated per test with foreign keys enforced.
+ *
+ * Keen is required and package discovery always loads it (D-002), so every
+ * test runs with Keen recording Guardian's changes and serving its history.
+ * A test that counts queries turns `guardian.audit.enabled` off.
  *
  * Roster here may be the seams branch, which still ships its own SSO and
  * SCIM, or a Roster that has handed them over. The suite runs Guardian as it
@@ -60,6 +65,16 @@ abstract class TestCase extends Orchestra
     public static bool $legacyBindOff = false;
 
     /**
+     * Config the next application boots with, set after the suite's own: for
+     * what Guardian or Keen read only at boot, such as the route group's
+     * middleware. A test that sets it refreshes the application and empties
+     * it again.
+     *
+     * @var array<string, mixed>
+     */
+    public static array $config = [];
+
+    /**
      * The RSA key pair Passport signs and checks access tokens with, made
      * once per process (`passport:keys` writes one to storage/).
      *
@@ -68,8 +83,9 @@ abstract class TestCase extends Orchestra
     private static ?array $passportKeys = null;
 
     /**
-     * Guardian, with Passport (which a host gets through package discovery
-     * once Guardian is required: its API answers behind `auth:api`).
+     * Guardian, with Passport and Keen (which a host gets through package
+     * discovery once Guardian is required: its API answers behind
+     * `auth:api`, and Keen records and serves its history).
      *
      * @return array<int, class-string>
      */
@@ -79,6 +95,7 @@ abstract class TestCase extends Orchestra
             PassportServiceProvider::class,
             McpServiceProvider::class,
             RosterServiceProvider::class,
+            KeenServiceProvider::class,
             GuardianServiceProvider::class,
         ];
     }
@@ -144,6 +161,10 @@ abstract class TestCase extends Orchestra
         // keeps Roster's migrations running in the `mysql` CI job.
         if (self::connection() === 'mysql') {
             $app['config']->set('roster.tables.role_assignments', 'roster_grants');
+        }
+
+        foreach (self::$config as $key => $value) {
+            $app['config']->set($key, $value);
         }
     }
 
@@ -213,6 +234,8 @@ abstract class TestCase extends Orchestra
 
         $this->loadLaravelMigrations();
         $this->loadMigrationsFrom(dirname(__DIR__).'/vendor/refactor-circus/roster/database/migrations');
+        // Keen's log, before Guardian's migrations, which it records.
+        $this->loadMigrationsFrom(dirname(__DIR__).'/vendor/refactor-circus/keen/database/migrations');
         // Roster's SSO and SCIM tables as Roster created them at the pinned
         // SHA, so the upgrade has something to move whichever Roster is
         // installed: one that still ships SSO and SCIM has made them already.

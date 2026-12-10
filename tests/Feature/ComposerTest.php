@@ -36,32 +36,41 @@ it('drops the browser test plugin', function (): void {
     expect(composerManifest()['require-dev'])->not->toHaveKey('pestphp/pest-plugin-browser');
 });
 
-it('requires php, Laravel, Keystone ^2.1, Passport and google2fa, and no other suite package', function (): void {
+// v3 (criterion 1, D-001): Keen is required, as Guardian registers audit
+// hooks, asks the audit trail and sets its history rule.
+it('requires php, Laravel, Keystone and Keen ^3.0, Passport and google2fa, and no other suite package', function (): void {
     $require = composerManifest()['require'];
 
-    expect(array_keys($require))->toEqualCanonicalizing(['php', 'laravel/framework', 'laravel/passport', 'refactor-circus/keystone', 'pragmarx/google2fa'])
+    expect(array_keys($require))->toEqualCanonicalizing(['php', 'laravel/framework', 'laravel/passport', 'refactor-circus/keystone', 'refactor-circus/keen', 'pragmarx/google2fa'])
         ->and($require['php'])->toBe('^8.5')
         ->and($require['laravel/passport'])->toBe('^13.12')
-        ->and($require['refactor-circus/keystone'])->toBe('^2.1');
+        ->and($require['refactor-circus/keystone'])->toBe('^3.0')
+        ->and($require['refactor-circus/keen'])->toBe('^3.0');
 });
 
-it('develops against Roster and Keen ^2.1, Scramble, Sanctum and WebAuthn', function (): void {
+it('develops against Roster ^3.0, Scramble, Sanctum and WebAuthn, with Keen out of require-dev', function (): void {
     $requireDev = composerManifest()['require-dev'];
 
-    expect($requireDev['refactor-circus/roster'] ?? null)->toBe('^2.1')
-        ->and($requireDev['refactor-circus/keen'] ?? null)->toBe('^2.1')
+    expect($requireDev['refactor-circus/roster'] ?? null)->toBe('^3.0')
+        ->and($requireDev)->not->toHaveKey('refactor-circus/keen')
         ->and($requireDev)->toHaveKeys(['dedoc/scramble', 'laravel/sanctum', 'web-auth/webauthn-lib'])
         ->and($requireDev)->not->toHaveKey('laravel/passport');
 });
 
-it('pins every suite package in require and require-dev to ^2.1, bar the dev-main tooling', function (): void {
+it('pins every suite package in require and require-dev to ^3.0, bar the dev-main tooling', function (): void {
     $manifest = composerManifest();
 
     foreach ([...$manifest['require'], ...$manifest['require-dev']] as $package => $constraint) {
         if (str_starts_with($package, 'refactor-circus/') && ! in_array($package, ['refactor-circus/ringside', 'refactor-circus/standards'], true)) {
-            expect($constraint)->toBe('^2.1', $package);
+            expect($constraint)->toBe('^3.0', $package);
         }
     }
+});
+
+it('suggests Roster ^3.0 for SSO and SCIM', function (): void {
+    expect(composerManifest()['suggest']['refactor-circus/roster'] ?? '')
+        ->toContain('SSO and SCIM', '(^3.0)')
+        ->not->toContain('^2.1');
 });
 
 it('suggests Roster for SSO and SCIM, Sanctum, WebAuthn, laravel/mcp and the Socialite packages', function (): void {
@@ -77,8 +86,8 @@ it('suggests Roster for SSO and SCIM, Sanctum, WebAuthn, laravel/mcp and the Soc
     ]);
 });
 
-it('aliases dev-main to 2.1.x-dev', function (): void {
-    expect(composerManifest()['extra']['branch-alias'] ?? null)->toBe(['dev-main' => '2.1.x-dev']);
+it('aliases dev-main to 3.0.x-dev', function (): void {
+    expect(composerManifest()['extra']['branch-alias'] ?? null)->toBe(['dev-main' => '3.0.x-dev']);
 });
 
 it('describes Guardian as the suite\'s security package with a JSON API and MCP', function (): void {

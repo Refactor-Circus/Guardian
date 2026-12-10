@@ -13,7 +13,7 @@ use RefactorCircus\Guardian\Domains\Sso\Services\SsoSignInRequirement;
 use RefactorCircus\Guardian\Domains\Sso\Support\SsoAudit;
 use RefactorCircus\Guardian\Support\Authorization;
 use RefactorCircus\Guardian\Upgrade\Handover;
-use RefactorCircus\Keystone\Audit\AuditHooks;
+use RefactorCircus\Keen\Audit\AuditHooks;
 use RefactorCircus\Keystone\Support\ServiceProvider;
 use RefactorCircus\Roster\Roster;
 

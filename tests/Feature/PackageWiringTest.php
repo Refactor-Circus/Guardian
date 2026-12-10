@@ -69,10 +69,15 @@ describe('composer.json', function (): void {
         }
     });
 
-    it('develops against Roster, Keen, Ringside, Standards, the SSO vendors and Keen\'s dev tools', function (): void {
-        $requireDev = guardianComposer()['require-dev'];
+    it('requires Keen and develops against Roster, Ringside, Standards, the SSO vendors and Keen\'s dev tools', function (): void {
+        $composer = guardianComposer();
+        $requireDev = $composer['require-dev'];
 
-        foreach (['roster' => '^2.1', 'keen' => '^2.1', 'ringside' => 'dev-main', 'standards' => 'dev-main'] as $package => $constraint) {
+        // Keen is required from v3 (criterion 1, D-001), so not a dev dependency.
+        expect($composer['require']['refactor-circus/keen'] ?? null)->toBe('^3.0')
+            ->and($requireDev)->not->toHaveKey('refactor-circus/keen');
+
+        foreach (['roster' => '^3.0', 'ringside' => 'dev-main', 'standards' => 'dev-main'] as $package => $constraint) {
             expect($requireDev['refactor-circus/'.$package] ?? null)->toBe($constraint, 'refactor-circus/'.$package);
         }
 
@@ -171,6 +176,32 @@ describe('local install', function (): void {
         $runs = array_column($workflow['jobs']['tests']['steps'], 'run');
 
         expect($runs)->toContain('vendor/bin/ringside check');
+    });
+
+    // Criterion 12: Keen is required, so the standalone job removes only
+    // Roster, and checks Roster is gone and Keen still there.
+    it('runs the standalone suite with only Roster removed', function (): void {
+        $workflow = Yaml::parseFile(GUARDIAN_ROOT.'/.github/workflows/tests.yml');
+        $job = $workflow['jobs']['standalone'];
+        $runs = array_values(array_filter(array_map(
+            fn (array $step): string => is_string($step['run'] ?? null) ? $step['run'] : '',
+            $job['steps'],
+        )));
+
+        $removes = array_values(array_filter(
+            array_merge(...array_map(fn (string $run): array => explode("\n", $run), $runs)),
+            fn (string $line): bool => str_contains($line, 'composer remove'),
+        ));
+
+        $checks = array_values(array_filter($runs, fn (string $run): bool => str_contains($run, 'class_exists')));
+
+        expect($job['name'])->toBe('Standalone (no Roster)')
+            ->and($removes)->toHaveCount(1)
+            ->and($removes[0])->toContain('refactor-circus/roster')
+            ->and($removes[0])->not->toContain('refactor-circus/keen')
+            ->and($checks)->toHaveCount(1)
+            ->and(stripslashes($checks[0]))->toContain('RefactorCircus\Roster\Roster', 'RefactorCircus\Keen\Keen')
+            ->and($runs)->toContain('vendor/bin/pest tests/Modes/Standalone');
     });
 });
 

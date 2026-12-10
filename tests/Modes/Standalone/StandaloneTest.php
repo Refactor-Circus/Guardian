@@ -18,6 +18,7 @@ use RefactorCircus\Guardian\Domains\Sso\SsoServiceProvider;
 use RefactorCircus\Guardian\GuardianServiceProvider;
 use RefactorCircus\Guardian\Mcp\GuardianServer;
 use RefactorCircus\Guardian\Support\Integration;
+use RefactorCircus\Keen\KeenServiceProvider;
 use RefactorCircus\Keystone\Authorization\Contracts\Permissions;
 use RefactorCircus\Keystone\Authorization\Contracts\Roles;
 use RefactorCircus\Keystone\Packages\PackageRegistry;
@@ -26,8 +27,9 @@ use RefactorCircus\Keystone\Packages\PackageRegistry;
  * Without Roster, Guardian works (criterion 3, D-003): it boots, migrates and
  * registers everything but SSO and SCIM, which build on Roster's users and
  * organizations, and `php artisan about` says what SSO and SCIM need. These
- * tests also run in the `standalone` CI job, with Roster and Keen
- * uninstalled, so they name none of their classes.
+ * tests also run in the `standalone` CI job, with Roster uninstalled, so they
+ * name none of its classes. Keen is required, so it stays installed there and
+ * StandaloneTestCase loads it.
  */
 
 /**
@@ -97,6 +99,15 @@ it('migrates without Roster: the role tables and built-in roles, but no SSO or S
         ->and(Schema::hasTable('guardian_sso_connections'))->toBeFalse()
         ->and(Schema::hasTable('guardian_scim_tokens'))->toBeFalse()
         ->and(array_keys(Artisan::all()))->toContain('guardian:sync-permissions');
+});
+
+// Criterion 12: Keen is required, so it records and serves Guardian's history
+// without Roster too.
+it('has Keen serve its history without Roster', function (): void {
+    expect(app()->getProviders(KeenServiceProvider::class))->not->toBe([])
+        ->and(Schema::hasTable('keen_entries'))->toBeTrue()
+        ->and(Route::has('guardian.history.index'))->toBeTrue()
+        ->and(toolCatalog())->toContain('list-guardian-history-tool');
 });
 
 it('is Keystone\'s role store without Roster', function (): void {

@@ -5,6 +5,7 @@ declare(strict_types=1);
 require_once dirname(__DIR__).'/Password/helpers.php';
 
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use RefactorCircus\Guardian\Domains\Password\Events\PasswordCheckedActionEvent;
 use RefactorCircus\Guardian\Domains\Password\Events\PasswordCheckingActionEvent;
@@ -13,6 +14,7 @@ use RefactorCircus\Guardian\Domains\Password\Events\PasswordPolicyShownActionEve
 use RefactorCircus\Guardian\Domains\Password\Mcp\Tools\ShowPasswordPolicyTool;
 use RefactorCircus\Guardian\Domains\SecurityEvent\Models\SecurityEventModel;
 use RefactorCircus\Guardian\Mcp\GuardianServer;
+use RefactorCircus\Guardian\Tests\TestCase;
 
 // Criterion 43: the policy and check endpoints, and the MCP tool.
 
@@ -34,6 +36,34 @@ it('answers the active rules for UIs, to anyone', function (): void {
         'max_age_days' => null,
     ]]);
 });
+
+// Criterion 7: whatever `guardian.routes.middleware` holds, the policy and the
+// check stay open to guests. A value that is not a list of strings puts
+// Keystone 3's `api`, `auth:api` on the group, and the routes leave out what
+// the group actually runs. Auditing is off: the fresh application has no
+// tables for Keen to write to.
+it('stays open to guests whatever guardian.routes.middleware holds', function (mixed $middleware): void {
+    TestCase::$config = ['guardian.routes.middleware' => $middleware, 'guardian.audit.enabled' => false];
+
+    try {
+        $this->refreshApplication();
+    } finally {
+        TestCase::$config = [];
+    }
+
+    Http::preventStrayRequests();
+    fakeBreaches();
+
+    expect(config('guardian.routes.middleware'))->toBe($middleware);
+
+    $this->getJson(route('guardian.password-policy.show'))->assertOk()->assertJsonPath('data.min_length', 12);
+    $this->postJson(route('guardian.passwords.check'), ['password' => 'a fine long passphrase'])->assertOk()->assertExactJson(['valid' => true, 'errors' => []]);
+})->with([
+    'the shipped list' => [['api', 'auth:api', 'throttle:guardian']],
+    'a list naming auth:sanctum' => [['api', 'auth:sanctum']],
+    'a string' => ['auth:sanctum'],
+    'a keyed array' => [['api', 'auth' => 'auth:sanctum']],
+]);
 
 it('checks a password: 200 with valid and the errors', function (): void {
     $this->postJson(route('guardian.passwords.check'), ['password' => 'a fine long passphrase'])->assertOk()->assertExactJson(['valid' => true, 'errors' => []]);

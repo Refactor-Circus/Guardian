@@ -12,13 +12,16 @@ use Laravel\Passport\PassportServiceProvider;
 use Orchestra\Testbench\TestCase as Orchestra;
 use RefactorCircus\Guardian\GuardianServiceProvider;
 use RefactorCircus\Guardian\Support\Integration;
+use RefactorCircus\Keen\KeenServiceProvider;
 
 /**
  * Guardian without Roster (D-023, D-032).
  *
  * The bound Integration reports Roster missing, so this runs the same inside
  * `composer test`, where it is a dev dependency, and in the `standalone` CI
- * job, where it is uninstalled. It names no Roster or Keen class.
+ * job, where it is uninstalled. It names no Roster class. Keen is required
+ * and package discovery always loads it (D-002), so its provider and its
+ * migrations are here as in any application.
  */
 abstract class StandaloneTestCase extends Orchestra
 {
@@ -43,7 +46,16 @@ abstract class StandaloneTestCase extends Orchestra
      */
     protected function getPackageProviders($app): array
     {
-        return [PassportServiceProvider::class, McpServiceProvider::class, GuardianServiceProvider::class];
+        return [PassportServiceProvider::class, McpServiceProvider::class, KeenServiceProvider::class, GuardianServiceProvider::class];
+    }
+
+    /**
+     * Keen's log, which records Guardian's changes. Guardian's own tables are
+     * left for the tests to migrate.
+     */
+    protected function defineDatabaseMigrations(): void
+    {
+        $this->loadMigrationsFrom(dirname(__DIR__).'/vendor/refactor-circus/keen/database/migrations');
     }
 
     protected function defineEnvironment($app): void

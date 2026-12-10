@@ -89,8 +89,8 @@ describe('composer.json', function (): void {
         expect($requireDev)->toHaveKeys(array_keys(array_diff_key(ROSTER_SSO_VENDOR_SUGGESTIONS, ['socialiteproviders/saml2' => true])))
             ->not->toHaveKey('socialiteproviders/saml2');
 
-        // laravel/mcp ^1.1: the tool snapshots carry the title annotation 1.1 added.
-        expect($requireDev['laravel/mcp'] ?? null)->toBe('^1.1');
+        // laravel/mcp ^1.3: the suite's floor (1.1 added the title annotation the tool snapshots carry).
+        expect($requireDev['laravel/mcp'] ?? null)->toBe('^1.3');
 
         // Pint 1.32.2 crashes `pint --parallel` on Windows; Keen's released tag predates the exclusion.
         expect($requireDev['laravel/pint'] ?? null)->toBe('^1.32.1, !=1.32.2');

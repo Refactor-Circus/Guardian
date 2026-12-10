@@ -23,7 +23,7 @@
     ],
     "require": {
         "php": "^8.5",
-        "laravel/framework": "^13.35",
+        "laravel/framework": "^13.46",
         "laravel/passport": "^13.12",
         "pragmarx/google2fa": "^9.1",
         "refactor-circus/keen": "^3.0",
@@ -47,7 +47,6 @@
         "refactor-circus/roster": "^3.0",
         "refactor-circus/standards": "dev-main",
         "socialiteproviders/microsoft-azure": "^5.2.1",
-        "socialiteproviders/saml2": "^4.10",
         "web-auth/webauthn-lib": "^5.3.15"
     },
     "autoload": {
@@ -150,6 +149,14 @@
             "pestphp/pest-plugin": true,
             "phpstan/extension-installer": true,
             "refactor-circus/ringside": true
+        },
+        "policy": {
+            "advisories": {
+                "ignore-id": {
+                    "PKSA-4hy6-m98j-dz9f": "Range >=12.45.0|<13.27.0 is malformed: fixed in 13.27.0",
+                    "PKSA-8qx3-n5y5-vvnd": "Range <11.44.1|>=12|<12.1.1 is malformed: fixed in 12.1.1"
+                }
+            }
         }
     },
     "minimum-stability": "stable",

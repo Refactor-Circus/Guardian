@@ -57,8 +57,11 @@ describe('composer.json', function (): void {
     });
 
     // Requirements, suggestions and the branch alias: tests/Feature/ComposerTest.php.
-    it('matches Keen\'s Laravel constraint', function (): void {
-        expect(guardianComposer()['require']['laravel/framework'])->toBe(keenComposer()['require']['laravel/framework']);
+    // The installed Keen is its latest release, which may trail main's floor.
+    it('requires at least Keen\'s Laravel floor', function (): void {
+        $floor = fn (array $composer): string => ltrim((string) $composer['require']['laravel/framework'], '^');
+
+        expect(version_compare($floor(guardianComposer()), $floor(keenComposer()), '>='))->toBeTrue();
     });
 
     it('words the SSO vendor suggestions as Roster does at the pinned commit', function (): void {
@@ -81,7 +84,10 @@ describe('composer.json', function (): void {
             expect($requireDev['refactor-circus/'.$package] ?? null)->toBe($constraint, 'refactor-circus/'.$package);
         }
 
-        expect($requireDev)->toHaveKeys(array_keys(ROSTER_SSO_VENDOR_SUGGESTIONS));
+        // socialiteproviders/saml2 stays out until its chain allows patched
+        // xmlseclibs 4 beside Socialite's phpseclib 4; it is still suggested.
+        expect($requireDev)->toHaveKeys(array_keys(array_diff_key(ROSTER_SSO_VENDOR_SUGGESTIONS, ['socialiteproviders/saml2' => true])))
+            ->not->toHaveKey('socialiteproviders/saml2');
 
         // laravel/mcp ^1.1: the tool snapshots carry the title annotation 1.1 added.
         expect($requireDev['laravel/mcp'] ?? null)->toBe('^1.1');

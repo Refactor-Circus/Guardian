@@ -2,7 +2,31 @@
 
 ## [Unreleased](https://github.com/Refactor-Circus/Guardian/compare/v3.0.1...HEAD)
 
-To be released as v3.0.0. Guardian 3.0 runs on Keystone 3.0, Keen 3.0 and Cortex 3.0. Keystone 3 keeps only generic helpers: the audit seams Guardian used move to Keen, Keen becomes a requirement and serves Guardian's history, and Cortex picks Guardian up by itself. Guardian's behaviour, JSON API, MCP tools and role store are unchanged. [UPGRADE.md](UPGRADE.md) has the steps.
+### Changed
+
+- Require `laravel/mcp` `^1.3`, up from its earlier minimum: past both fixed advisories (the OAuth redirect, fixed in 1.0.1, and the client redirect SSRF, fixed in 1.2.1).
+
+### Fixed
+
+- Composer could not install any `laravel/mcp` release: Packagist lists `PKSA-88pq-9bwm-q4nh` with a version range that matches every release. `composer.json` now ignores that ID; the issue it describes was fixed in `laravel/mcp` 1.1.0 and 0.9.7.
+
+## [v3.0.1](https://github.com/Refactor-Circus/Guardian/compare/v3.0.0...v3.0.1) - 2026-12-10
+
+### Changed
+
+- Require Laravel `^13.46` (`laravel/framework`), up from `^13.35`.
+
+### Fixed
+
+- Composer could not install any Laravel 13 release: Packagist lists two advisories, `PKSA-4hy6-m98j-dz9f` and `PKSA-8qx3-n5y5-vvnd`, with version ranges that match every later release. `composer.json` now ignores those two IDs; the issues they describe were fixed in Laravel 13.27.0 and 12.1.1.
+
+### Removed
+
+- `socialiteproviders/saml2` is no longer a dev dependency. Every release of it needs `robrichards/xmlseclibs` 3.x, which has seven security advisories (signature forgery, XXE, verification bypass) and which Composer refuses to install. It is still suggested, and Guardian still enables SAML connections when an app installs it. It comes back once the patched chain works with `laravel/socialite` ^5.31 (NEX-9).
+
+## [v3.0.0](https://github.com/Refactor-Circus/Guardian/compare/v2.1.0...v3.0.0) - 2026-12-09
+
+Released as v3.0.0. Guardian 3.0 runs on Keystone 3.0, Keen 3.0 and Cortex 3.0. Keystone 3 keeps only generic helpers: the audit seams Guardian used move to Keen, Keen becomes a requirement and serves Guardian's history, and Cortex picks Guardian up by itself. Guardian's behaviour, JSON API, MCP tools and role store are unchanged. [UPGRADE.md](UPGRADE.md) has the steps.
 
 ### Breaking
 
@@ -19,20 +43,6 @@ To be released as v3.0.0. Guardian 3.0 runs on Keystone 3.0, Keen 3.0 and Cortex
 - `extra.branch-alias.dev-main` is `3.0.x-dev`.
 - The `audit` and `cortex` config banners describe Keen 3's history and Cortex 3; their keys and defaults are unchanged.
 - The test suite loads Keen's provider and migrations in every test, and the `Standalone (no Roster)` CI job removes only Roster.
-
-## [v3.0.1](https://github.com/Refactor-Circus/Guardian/compare/v2.1.0...v3.0.1) - 2026-12-10
-
-### Changed
-
-- Require Laravel `^13.46` (`laravel/framework`), up from `^13.35`.
-
-### Fixed
-
-- Composer could not install any Laravel 13 release: Packagist lists two advisories, `PKSA-4hy6-m98j-dz9f` and `PKSA-8qx3-n5y5-vvnd`, with version ranges that match every later release. `composer.json` now ignores those two IDs; the issues they describe were fixed in Laravel 13.27.0 and 12.1.1.
-
-### Removed
-
-- `socialiteproviders/saml2` is no longer a dev dependency. Every release of it needs `robrichards/xmlseclibs` 3.x, which has seven security advisories (signature forgery, XXE, verification bypass) and which Composer refuses to install. It is still suggested, and Guardian still enables SAML connections when an app installs it. It comes back once the patched chain works with `laravel/socialite` ^5.31 (NEX-9).
 
 ## [v2.1.0](https://github.com/Refactor-Circus/Guardian/compare/v2.0.0...v2.1.0) - 2026-12-09
 

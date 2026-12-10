@@ -151,7 +151,7 @@ it('records v2.1.0: Atrium 2.1, Passport by default, and how to upgrade', functi
     $start = (int) strpos($changelog, '## [v2.1.0]');
     $section = substr($changelog, $start, (int) strpos($changelog, '## [v2.0.0]') - $start);
 
-    expect($changelog)->toContain('## [Unreleased](https://github.com/Refactor-Circus/Guardian/compare/v2.1.0...main)')
+    expect($changelog)->toContain('## [v3.0.0](https://github.com/Refactor-Circus/Guardian/compare/v2.1.0...v3.0.0)')
         ->and($start)->toBeGreaterThan(0)
         ->and($section)->toContain('### Breaking', '### Upgrading to v2.1.0', 'Atrium 2.1', '`shared_api` `2.0`', 'auth:api', 'laravel/passport', 'php artisan passport:install', 'HasApiTokens');
 });
@@ -197,14 +197,14 @@ function guardianDocLinesWith(string $contents, array $needles): array
     ));
 }
 
-it('writes the unreleased v3.0.0 notes in the CHANGELOG, with Breaking and Changed', function (): void {
-    $unreleased = (string) guardianDocSection(guardianDoc('CHANGELOG.md'), '[Unreleased](https://github.com/Refactor-Circus/Guardian/compare/v2.1.0...main)');
+it('writes the v3.0.0 notes in the CHANGELOG, with Breaking and Changed', function (): void {
+    $unreleased = (string) guardianDocSection(guardianDoc('CHANGELOG.md'), '[v3.0.0](https://github.com/Refactor-Circus/Guardian/compare/v2.1.0...v3.0.0) - 2026-12-09');
     $breaking = (string) guardianDocSection($unreleased, 'Breaking');
     $changed = (string) guardianDocSection($unreleased, 'Changed');
 
-    expect($unreleased)->toContain('To be released as v3.0.0', 'UPGRADE.md')
-        ->and($breaking)->not->toBe('', 'Unreleased has no "### Breaking"')
-        ->and($changed)->not->toBe('', 'Unreleased has no "### Changed"')
+    expect($unreleased)->toContain('Released as v3.0.0', 'UPGRADE.md')
+        ->and($breaking)->not->toBe('', 'v3.0.0 has no "### Breaking"')
+        ->and($changed)->not->toBe('', 'v3.0.0 has no "### Changed"')
         ->and($breaking)->toContain(
             '`refactor-circus/keystone`',
             '`refactor-circus/keen`',

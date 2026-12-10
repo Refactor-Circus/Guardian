@@ -97,6 +97,8 @@ describe('composer.json', function (): void {
         }
     });
 
+    // Composer reads repositories from the root package only, so Roster 3's
+    // own requirement on Impex needs Impex's repository here too.
     it('has a VCS repository for every suite package it installs', function (): void {
         $composer = guardianComposer();
 
@@ -107,7 +109,7 @@ describe('composer.json', function (): void {
 
         expect(array_values($urls))->toEqualCanonicalizing(array_map(
             fn (string $repo): string => 'https://github.com/Refactor-Circus/'.$repo.'.git',
-            ['Keystone', 'Roster', 'Keen', 'Ringside', 'Standards'],
+            ['Keystone', 'Roster', 'Keen', 'Impex', 'Ringside', 'Standards'],
         ));
 
         $suite = array_filter(

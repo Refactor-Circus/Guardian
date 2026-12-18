@@ -140,7 +140,7 @@
             "integration": "dist/atrium/integration.json"
         },
         "branch-alias": {
-            "dev-main": "3.0.x-dev"
+            "dev-main": "3.1.x-dev"
         }
     },
     "config": {

@@ -87,8 +87,8 @@ it('suggests Roster for SSO and SCIM, Sanctum, WebAuthn, laravel/mcp and the Soc
     ]);
 });
 
-it('aliases dev-main to 3.0.x-dev', function (): void {
-    expect(composerManifest()['extra']['branch-alias'] ?? null)->toBe(['dev-main' => '3.0.x-dev']);
+it('aliases dev-main to 3.1.x-dev', function (): void {
+    expect(composerManifest()['extra']['branch-alias'] ?? null)->toBe(['dev-main' => '3.1.x-dev']);
 });
 
 it('describes Guardian as the suite\'s security package with a JSON API and MCP', function (): void {

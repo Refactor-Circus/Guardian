@@ -103,8 +103,8 @@ Package:
 
 ### Routes
 
-- Root: `/.well-known/oauth-protected-resource[/{path}]` (resource server) and `/.well-known/oauth-authorization-server[/{path}]`, named `guardian.oauth.*`. They are registered from Guardian's provider, before the host's route files.
-- `{guardian.oauth.prefix}` (`oauth`): `jwks` (GET), `register`, `revoke` and `introspect` (POST), beside Passport's `oauth/token` and `oauth/authorize`.
+- Root: `/.well-known/oauth-protected-resource[/{path}]` (resource server) and `/.well-known/oauth-authorization-server[/{path}]`, named `guardian.protocol.*`. They are registered from Guardian's provider, before the host's route files.
+- `{guardian.oauth.prefix}` (`oauth`): `jwks` (GET), `register`, `revoke` and `introspect` (POST), named `guardian.protocol.*`, beside Passport's `oauth/token` and `oauth/authorize`.
 - API (`guardian.routes.prefix`, `auth:api`): `oauth/clients`, `oauth/clients/{client}`, `oauth/clients/{client}/adopt`, `oauth/grants`, `oauth/grants/{grant}`, `users/{user}/oauth-grants`.
 
 ### Public API
@@ -140,3 +140,11 @@ Recorded in `docs/agent/standards-feedback.md` as they occur:
 - The grant subclasses rely on league's protected method signatures (9.5). A league minor that changes them would fail the Modes/OAuth suite, not silently.
 - Under Octane the grants are long-lived singletons. Per-request state (`audience`, `approving`) is set and cleared within one call (try/finally).
 - Side-table rows for expired tokens are not pruned automatically. `ResourceBindings::prune()` exists; scheduling it is a host follow-up.
+
+## As built
+
+- Protocol routes are `guardian.protocol.*` (S19). The management API and MCP tools are on whatever `guardian.oauth.enabled` says (S20); `register` exists while the server is on and answers 404 while `registration.enabled` is off.
+- `RegenerateOAuthClientSecretAction` (S17) was not built (S21).
+- Atrium: the "Connected apps" card on `/guardian/security` and the `guardian.oauth-clients` screen ship; Atrium's own integration fixture does not list the new screen yet, so `atrium/test/integration.test.ts` names it in `AWAITING_FIXTURE` until Atrium regenerates it.
+- `OAuthGrantResource.client_name` is typed `unknown` in the generated TypeScript schema (Scramble cannot infer it from the attribute); the Atrium card checks its type.
+

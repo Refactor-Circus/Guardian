@@ -102,4 +102,16 @@ Primary sources this design follows:
 | models/lifecycle-events, models/models, models/migrations, models/stored-identifiers | Two new models (client profile, grant) and their migration. |
 | testing/arch-tests, testing/test-layers | Arch rules extended for the adapter namespace; behaviour tested at the action and the protocol surface. |
 
-Standards retrospective: pending (filled in at verification).
+## Spike result
+
+Proved: RFC 8707 works on Passport 13.14 / league 9.5 with grant subclasses, `Passport::useAccessTokenEntity()` and container extenders, no fork (`tests/Modes/OAuth/ResourceIndicatorSpikeTest.php`). One hypothesis failed and was replaced: a subclassed authorization request cannot carry `resource` through the consent screen, because Passport unserialises the pending request with a class allow-list; resources wait in `guardian_oauth_token_resources` under the client id and the S256 challenge instead. Details in spec.md.
+
+## Decisions taken during build (pending owner review)
+
+- S19. Route names: the protocol and well-known routes are `guardian.protocol.*` (not `guardian.oauth.*`), so they stay out of the user-facing API's route set and its authorization matrix.
+- S20. The client and grant management API and the eight MCP tools are always on (Passport is a hard dependency), whether or not `guardian.oauth.enabled` is; only the protocol endpoints and the Passport overrides follow the switch. Registration and Client ID Metadata Documents are read per request (the routes exist while the server is on and answer 404 / resolve nothing while their flag is off).
+- S21. `RegenerateOAuthClientSecretAction` was not built (S17 named it): staff revoke and recreate a confidential client instead. Listed as a gap.
+- S22. The CIMD fetch pins the connection to the address it checked (`CURLOPT_RESOLVE`), so a second DNS answer cannot redirect it to a private address.
+- S23. MCP tools carry explicit `#[Name]`s (`list-oauth-grants-tool`), because laravel/mcp's kebab-casing of `OAuth` gives `o-auth`.
+
+Standards retrospective: four departures logged in `docs/agent/standards-feedback.md` (protocol endpoints answer RFC error bodies, the adapter's side table has no model, read actions dispatch event pairs, `resource_server.enabled` defaults on). The shared standards live in refactor-circus/standards and are not edited from here; no local standard changed.

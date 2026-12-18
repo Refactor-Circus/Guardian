@@ -1,6 +1,6 @@
 id: 2026-12-18-1305-oauth-authorization-and-resource-server
 title: 'OAuth authorization and resource server'
-status: approved
+status: done
 created: '2026-12-18 13:05'
 standards:
   refactor-circus/standards:

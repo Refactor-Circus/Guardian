@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace RefactorCircus\Guardian\Domains\Approval\Data;
 
+use Illuminate\Support\Fluent;
+use Illuminate\Validation\Rule;
 use RefactorCircus\Keystone\Data\Data;
 use SensitiveParameter;
 
@@ -25,7 +27,11 @@ final readonly class StartDestinationVerificationData extends Data
     {
         return [
             'type' => ['required', 'string', 'in:email,sms'],
-            'destination' => ['required', 'string', 'max:255', 'required_if:type,email', 'email:strict', 'exclude_unless:type,sms', 'regex:/^\+[1-9]\d{6,14}$/'],
+            'destination' => ['required', 'string', 'max:255', Rule::when(
+                fn (Fluent $input): bool => $input->get('type') === 'sms',
+                ['regex:/^\+[1-9]\d{6,14}$/'],
+                ['email:strict'],
+            )],
         ];
     }
 

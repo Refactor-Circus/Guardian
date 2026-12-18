@@ -1,0 +1,16 @@
+# References
+
+| Reference | Location | Relevance | Pattern to borrow |
+| --- | --- | --- | --- |
+| Token domain | `src/Domains/Token` | Closest sibling: user-owned credentials listed and revoked by the user and by staff, a driver contract, HTTP-only issuing | Own vs user routes and requests (`OwnTokenRequest`), `TokenLog` for security events, parity exception for secret-answering actions |
+| Session domain | `src/Domains/Session` | Models with full lifecycle events, policy with `manage` ability | `DeviceModel` shape, `SessionPolicy::manage()` |
+| Passport service provider | `vendor/laravel/passport/src/PassportServiceProvider.php` | How `AuthorizationServer`, grants and `ResourceServer` are built | Rebuild the singleton with the same repositories, crypt keys and TTLs; `ResourceServer` accepts an authorization validator |
+| Passport bridge | `vendor/laravel/passport/src/Bridge/{AccessToken,AccessTokenRepository,AuthCodeRepository,ScopeRepository}.php` | Token entity, persistence, scope finalisation (`Client::hasScope()` is true for every scope when `scopes` is unset) | `useAccessTokenEntity()`, subclass `ScopeRepository::finalizeScopes()` |
+| Passport resolvable clients | `vendor/laravel/passport/src/ClientRepository.php` (`isResolvableIdentifier`, `findResolved`, `prepareResolved`), `Passport::resolveClientsUsing()` | Native hook for URL client ids | CIMD resolver returns an unsaved `Client`; Passport persists it on first code |
+| league grants | `vendor/league/oauth2-server/src/Grant/{AbstractGrant,AbstractAuthorizeGrant,AuthCodeGrant,RefreshTokenGrant}.php` | Seams for the RFC 8707 spike | Override public/protected methods; `CryptTrait::decrypt()` to read code and refresh payloads; never the private `validateAuthorizationCode()` |
+| league token JWT | `vendor/league/oauth2-server/src/Entities/Traits/AccessTokenTrait.php:68` | `aud` = client id, `scopes` claim, private `convertToJWT()` | Override public `toString()` and `setPrivateKey()` in the entity subclass |
+| league bearer validator | `vendor/league/oauth2-server/src/AuthorizationValidators/BearerTokenValidator.php` | `oauth_client_id` = `aud[0]` | Subclass and remap from `client_id` |
+| laravel/mcp OAuth routes | `vendor/laravel/mcp/src/Server/Registrar.php::oauthRoutes()`, `Server/Http/Controllers/OAuthRegisterController.php`, `Server/Middleware/AddWwwAuthenticateHeader.php` | What Guardian replaces: `mcp:use`-only metadata, open DCR with `*` domains | Skips its exact well-known routes when one exists (`hasGetRoute`); same-URI routes registered later overwrite earlier ones |
+| Passport authorize controller | `vendor/laravel/passport/src/Http/Controllers/AuthorizationController.php` | Serialises the league `AuthorizationRequest` into the session; skips consent when scopes were granted before | A `AuthorizationRequest` subclass survives serialisation; grant recorded in `completeAuthorizationRequest()` covers both paths |
+| Host app gap | `<host-app>/docs/agent/product/parity/README.md` | Why: OAuth hardening moves into Guardian | — |
+| Test helpers | `tests/Feature/Token/helpers.php` (`usePassport()`), `tests/TestCase.php` (Passport keys) | Running Passport's migrations and keys in tests | Reuse `usePassport()`'s migration call |

@@ -6,13 +6,17 @@ namespace RefactorCircus\Guardian\Domains\TwoFactor;
 
 use Illuminate\Auth\Events\Login;
 use Illuminate\Support\Facades\Event;
-use RefactorCircus\Guardian\Domains\TwoFactor\Channels\MailOneTimeCodeChannel;
+use RefactorCircus\Guardian\Domains\TwoFactor\Channels\DefaultOneTimeCodeChannel;
 use RefactorCircus\Guardian\Domains\TwoFactor\Contracts\OneTimeCodeChannel;
 use RefactorCircus\Guardian\Domains\TwoFactor\Contracts\TwoFactorRequirement;
 use RefactorCircus\Guardian\Domains\TwoFactor\Listeners\MarkSessionPending;
+use RefactorCircus\Guardian\Domains\TwoFactor\Models\OneTimeCodeModel;
+use RefactorCircus\Guardian\Domains\TwoFactor\Models\PasskeyModel;
+use RefactorCircus\Guardian\Domains\TwoFactor\Models\RecoveryCodeModel;
 use RefactorCircus\Guardian\Domains\TwoFactor\Models\TwoFactorMethodModel;
 use RefactorCircus\Guardian\Domains\TwoFactor\Passkeys\PasskeysAvailable;
 use RefactorCircus\Guardian\Domains\TwoFactor\Services\PolicyTwoFactorRequirement;
+use RefactorCircus\Guardian\Domains\TwoFactor\Services\SmsTransports;
 use RefactorCircus\Guardian\Support\Authorization;
 use RefactorCircus\Guardian\Support\Concerns\LoadsSessionRoutes;
 use RefactorCircus\Keen\Audit\AuditHooks;
@@ -32,8 +36,10 @@ class TwoFactorServiceProvider extends ServiceProvider
         // A host binds its own to decide who must use two-factor.
         $this->app->bindIf(TwoFactorRequirement::class, PolicyTwoFactorRequirement::class);
 
-        // A host binds its own to send SMS codes, or email its own way.
-        $this->app->bindIf(OneTimeCodeChannel::class, MailOneTimeCodeChannel::class);
+        // Email, and SMS through `guardian.delivery.sms.driver`; a host binds
+        // its own to send codes another way.
+        $this->app->bindIf(OneTimeCodeChannel::class, DefaultOneTimeCodeChannel::class);
+        $this->app->singletonIf(SmsTransports::class);
 
         // Whether web-auth/webauthn-lib is installed; tests bind their own.
         $this->app->singletonIf(PasskeysAvailable::class);
@@ -41,8 +47,13 @@ class TwoFactorServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
-        // Keen's audit log keeps no secret, destination or code hash.
-        $this->app->make(AuditHooks::class)->redact('secret', 'destination', 'code_hash', 'public_key', 'credential_id');
+        // Keen's audit log keeps no factor secret, destination, code hash or
+        // passkey key, each on the model whose field it is.
+        $this->app->make(AuditHooks::class)
+            ->redactFor(TwoFactorMethodModel::class, 'secret', 'destination')
+            ->redactFor(RecoveryCodeModel::class, 'code_hash')
+            ->redactFor(OneTimeCodeModel::class, 'code_hash')
+            ->redactFor(PasskeyModel::class, 'public_key', 'credential_id');
 
         // The method policy (from `guardian.policies`) answers the
         // `guardian.two-factor.*` checks the API and MCP tools make.

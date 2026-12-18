@@ -10,7 +10,9 @@ type Schemas = components['schemas']
 export type GuardianSession = Schemas['SessionResource']
 export type GuardianDevice = Schemas['DeviceResource']
 export type GuardianToken = Schemas['TokenResource']
+export type GuardianGrant = Schemas['OAuthGrantResource']
 export type GuardianSecurityEvent = Schemas['SecurityEventResource']
+export type GuardianApproval = Schemas['ApprovalResource']
 
 /** How many sessions, devices or events a block loads at once. */
 export const SECURITY_PAGE_SIZE = 50

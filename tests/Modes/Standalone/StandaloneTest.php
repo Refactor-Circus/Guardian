@@ -2,9 +2,11 @@
 
 declare(strict_types=1);
 
+use Illuminate\Http\Client\StrayRequestException;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
@@ -188,4 +190,13 @@ it('registers every documented non-SSO/SCIM route and every non-SSO/SCIM tool wi
     expect(count($standalone))->toBeGreaterThan(40)
         ->and(array_diff($standalone, array_keys(Route::getRoutes()->getRoutesByName())))->toBe([])
         ->and(array_diff(array_map(fn (string $tool): string => app($tool)->name(), $expectedTools), toolCatalog()))->toBe([]);
+});
+
+// 2026-12-18-1804 criterion 18: no suite reaches the network.
+it('refuses an HTTP call nobody faked, even after booting again', function (): void {
+    expect(fn () => Http::get('https://example.com'))->toThrow(StrayRequestException::class);
+
+    $this->refreshApplication();
+
+    expect(fn () => Http::get('https://example.com'))->toThrow(StrayRequestException::class);
 });

@@ -14,6 +14,7 @@ use RefactorCircus\Guardian\GuardianServiceProvider;
 use RefactorCircus\Guardian\Mcp\GuardianServer;
 use RefactorCircus\Guardian\Tests\HandoverPendingTestCase;
 use RefactorCircus\Guardian\Tests\Modes\SsoUnavailable\SsoUnavailableTestCase;
+use RefactorCircus\Guardian\Tests\OAuthTestCase;
 use RefactorCircus\Guardian\Tests\RenamedTablesTestCase;
 use RefactorCircus\Guardian\Tests\StandaloneTestCase;
 use RefactorCircus\Guardian\Tests\TestCase;
@@ -27,11 +28,13 @@ use RefactorCircus\Standards\Pest\ArchPreset;
 use Workbench\App\Models\User;
 use Workbench\Database\Factories\UserFactory;
 
-// No test may reach the network: the breach check (HIBP) and every other
-// HTTP call must be faked (criterion 40).
-uses(TestCase::class)->beforeEach(fn () => Http::preventStrayRequests())->in('Feature');
+// No test may reach the network: every test case base refuses an HTTP call
+// nobody faked (criterion 40), in every suite.
+uses(TestCase::class)->in('Feature');
 
 uses(RenamedTablesTestCase::class)->in('Modes/RenamedTables');
+// Guardian's OAuth authorization server on, over Passport's tables.
+uses(OAuthTestCase::class)->in('Modes/OAuth');
 uses(SsoUnavailableTestCase::class)->in('Modes/SsoUnavailable');
 uses(HandoverPendingTestCase::class)->in('Modes/HandoverPending');
 // Also run by the `standalone` CI job, with Roster uninstalled: nothing it
@@ -206,6 +209,30 @@ const PARITY_EXCEPTIONS = [
     // Issuing answers a usable API token: an agent must never receive one
     // (D-017, D-021).
     'IssueTokenAction' => ['mcp'],
+    // The approval gate runs these inside `Approvals::run()`, around the
+    // host's own protected action: asking for an approval, using one, and
+    // running without one (bypass, opt-out) and recording how the work
+    // went only ever happen there.
+    'RequestApprovalAction' => ['http', 'mcp'],
+    'ConsumeApprovalAction' => ['http', 'mcp'],
+    'CompleteWithoutApprovalAction' => ['http', 'mcp'],
+    'RecordApprovalOutcomeAction' => ['http', 'mcp'],
+    // Opting out is the holder's own informed choice in front of the
+    // notice, and checking a destination sends a code an agent would read
+    // back (D-009, D-010, D-021).
+    'RecordApprovalOptOutAction' => ['mcp'],
+    'StartDestinationVerificationAction' => ['mcp'],
+    'VerifyDestinationAction' => ['mcp'],
+    // Creating a client answers its secret: an agent must never receive one
+    // (shape S17). Staff change, adopt and revoke clients over MCP.
+    'CreateOAuthClientAction' => ['mcp'],
+    // OAuth protocol endpoints: the client, not a user, calls them, with its
+    // own credentials and RFC-shaped answers (RFC 7591, 7009, 7662).
+    'RegisterOAuthClientAction' => ['mcp'],
+    'RevokeOAuthTokenAction' => ['mcp'],
+    'IntrospectOAuthTokenAction' => ['mcp'],
+    // Only the authorization flow records consent, as the user approves.
+    'RecordOAuthGrantAction' => ['http', 'mcp'],
 ];
 
 /**

@@ -57,3 +57,42 @@ export const orgPolicy = {
   created_at: '2026-11-01T10:00:00+00:00',
   updated_at: '2026-11-01T10:00:00+00:00'
 } satisfies Schemas['TwoFactorPolicyResource']
+
+export const profiledClient = {
+  id: 'client-1',
+  name: 'Claude',
+  redirect_uris: ['https://claude.example.com/callback'],
+  grant_types: ['authorization_code', 'refresh_token'],
+  confidential: false,
+  revoked: false,
+  scopes: ['mcp:use'],
+  registration_method: 'dynamic',
+  can_introspect: false,
+  metadata_document_url: null,
+  created_at: '2026-11-01T10:00:00+00:00'
+} satisfies Schemas['OAuthClientResource']
+
+export const legacyClient = { ...profiledClient, id: 'client-2', name: 'Old CLI', confidential: true, scopes: null, registration_method: null } satisfies Schemas['OAuthClientResource']
+
+export const pendingApproval = {
+  id: 'apr-1',
+  action: 'payouts.account.change',
+  holder_id: '7',
+  actor_id: null,
+  status: 'pending',
+  title: 'Change payout account',
+  summary: { Account: '••••5555', Amount: '250.00' },
+  method: 'email',
+  destination: 'a***@example.com',
+  expires_at: '2026-12-18T10:10:00+00:00',
+  attempts: 0,
+  max_attempts: 5,
+  approved_at: null,
+  consumed_at: null,
+  ended_at: null,
+  end_reason: null,
+  created_at: '2026-12-18T10:00:00+00:00',
+  events: null
+} satisfies Schemas['ApprovalResource']
+
+export const bypassedApproval = { ...pendingApproval, id: 'apr-2', status: 'bypassed', actor_id: '1', method: null, destination: null } satisfies Schemas['ApprovalResource']

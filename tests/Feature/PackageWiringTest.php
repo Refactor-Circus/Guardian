@@ -2,6 +2,10 @@
 
 declare(strict_types=1);
 
+use Illuminate\Console\Scheduling\Schedule;
+use Illuminate\Http\Client\StrayRequestException;
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Http;
 use Symfony\Component\Yaml\Yaml;
 
 /*
@@ -77,11 +81,11 @@ describe('composer.json', function (): void {
         $requireDev = $composer['require-dev'];
 
         // Keen is required from v3 (criterion 1, D-001), so not a dev dependency;
-        // ^3.1 from Guardian v3.1, as hosts publish Keen's migrations.
-        expect($composer['require']['refactor-circus/keen'] ?? null)->toBe('^3.1')
+        // ^4.0, as Guardian declares its own history route and tool.
+        expect($composer['require']['refactor-circus/keen'] ?? null)->toBe('^4.0')
             ->and($requireDev)->not->toHaveKey('refactor-circus/keen');
 
-        foreach (['roster' => '^3.0', 'ringside' => 'dev-main', 'standards' => 'dev-main'] as $package => $constraint) {
+        foreach (['roster' => '^4.0', 'ringside' => 'dev-main', 'standards' => 'dev-main'] as $package => $constraint) {
             expect($requireDev['refactor-circus/'.$package] ?? null)->toBe($constraint, 'refactor-circus/'.$package);
         }
 
@@ -268,4 +272,21 @@ describe('Ring Master files', function (): void {
             ->and($planned)->not->toContain('**SSO**')
             ->and($planned)->not->toContain('**SCIM**');
     });
+});
+
+// 2026-12-18-1804 criterion 18: the test case base, not a per-suite hook,
+// keeps every suite off the network.
+it('refuses an HTTP call nobody faked, even after booting again', function (): void {
+    expect(fn () => Http::get('https://example.com'))->toThrow(StrayRequestException::class);
+
+    $this->refreshApplication();
+
+    expect(fn () => Http::get('https://example.com'))->toThrow(StrayRequestException::class);
+});
+
+it('schedules no OAuth pruning while the authorization server is off', function (): void {
+    $runs = array_filter(app(Schedule::class)->events(), fn ($event): bool => str_contains((string) $event->command, 'guardian:prune-oauth-resources'));
+
+    expect($runs)->toBe([])
+        ->and(Artisan::all())->toHaveKey('guardian:prune-oauth-resources');
 });

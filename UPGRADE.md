@@ -1,5 +1,25 @@
 # Upgrade guide
 
+## Upgrading to 4.0 from 3.x
+
+Guardian 4 requires `refactor-circus/keystone` `^4.0` and `refactor-circus/keen` `^4.0`, and SSO and SCIM need `refactor-circus/roster` `^4.0`. Upgrade the suite packages you use together, once each has its Keystone 4 release: `composer require refactor-circus/guardian:^4.0 refactor-circus/keystone:^4.0 refactor-circus/keen:^4.0` (add `refactor-circus/roster:^4.0` with SSO or SCIM). Keystone 4 lets no package add tools to another package's MCP server; Guardian's tools are unchanged. Then follow the two sections below.
+
+## Unreleased: Keen 4, and approvals that never run inside Guardian's transaction
+
+- Require `refactor-circus/keen` `^4.0` with Guardian. Guardian keeps serving its history (`GET {prefix}/history`, `guardian.history.index`, and `list-guardian-history-tool`) under the same rule (`guardian.security.view` for the whole history, a record's `view` policy for its own, `viewAny` for a gone record's class): it now declares them itself. To serve neither, set `guardian.keen.history.routes` and `guardian.keen.history.mcp` (`GUARDIAN_KEEN_HISTORY_ROUTES`, `GUARDIAN_KEEN_HISTORY_MCP`) to false instead of adding `guardian` to Keen's removed `keen.history.except`, and re-run `php artisan route:cache`. Add the `keen` section to a published `config/guardian.php`.
+- `Approvals::run()` uses the approval and commits that before your work runs, runs the work outside any transaction of Guardian's, then records `completed` or `work_failed`. A run whose work throws no longer leaves the approval approved for a retry: the holder approves again. If your work relied on Guardian's transaction to roll its database writes back, wrap them in your own `DB::transaction()` inside the work.
+- With `guardian.oauth.enabled` on, run Laravel's scheduler: Guardian schedules `guardian:prune-oauth-resources` daily (set `guardian.oauth.prune.schedule` false to schedule it yourself).
+
+## Unreleased: the OAuth layer
+
+Nothing changes until you opt in. Copy the new migration (`create_guardian_oauth_tables`) into `database/migrations` with its original name, as for 3.1, and migrate. Then, to run Guardian's OAuth 2.1 authorization server on Passport:
+
+1. Set `guardian.oauth.enabled` and list your scopes in `guardian.oauth.scopes` (packages add theirs with `Guardian::oauthScopes()`).
+2. Give the Passport clients you already have a profile with explicit scopes (`POST guardian/oauth/clients/{client}/adopt` or `adopt-oauth-client-tool`), then set `guardian.oauth.clients.unprofiled_scopes` to `[]` so no client is granted every scope.
+3. Register each API or MCP server that takes OAuth tokens (`guardian.resource_server.resources` or `Guardian::protectResource()`) and put `guardian.resource:{key}` in front of `auth:api` on its routes.
+4. With laravel/mcp, call `Mcp::oauthRoutes(registration: false)` or not at all, so its open registration endpoint is gone; enable `guardian.oauth.registration` and/or `guardian.oauth.client_metadata_documents` instead, with the redirect hosts you trust.
+5. Grant `guardian.oauth.manage` to the roles that manage clients (`php artisan guardian:sync-permissions` creates it).
+
 ## Upgrading to 3.1 from 3.0
 
 Guardian 3.1 no longer loads its migrations from the package: an application publishes them and migrates, as it does any other package's. It requires `refactor-circus/keen` `^3.1`, which stops loading its own migrations too: hosts publish `keen-migrations`.

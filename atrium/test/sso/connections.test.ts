@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import GuardianSsoConnections from '../../src/components/sso/GuardianSsoConnections.vue'
-import { settle } from '@refactor-circus/atrium/testing'
+import { expectAccessible, settle } from '@refactor-circus/atrium/testing'
 import { mockPackageApi, reply, resetPackageApis, type PackageRoutes } from '@refactor-circus/atrium/testing'
 import { guardianCalls, guardianScreensApi, page, resetGuardianPages } from '../support'
 import { asResource, mountSso, oidc, saml, unmountSso } from './support'
@@ -63,12 +63,16 @@ describe('the guardian.sso tab', () => {
     const disabled = tableRow(wrapper, 'guardian-sso-connection-acme-saml')
     expect(disabled.text()).toContain('Enforced')
     expect(disabled.text()).toContain('Disabled')
+
+    await expectAccessible(wrapper)
   })
 
   it('says when the organization has no connections', async () => {
     const wrapper = await mountTab({ 'GET /organizations/{organization}/sso-connections': page([]) as never })
 
     expect(wrapper.find('[data-testid="guardian-sso-connections-empty"]').exists()).toBe(true)
+
+    await expectAccessible(wrapper)
   })
 
   it('creates a connection with its name, protocol and settings, then opens it', async () => {
@@ -92,6 +96,8 @@ describe('the guardian.sso tab', () => {
     expect(call?.path).toBe('/organizations/acme/sso-connections')
     expect(call?.body).toEqual({ name: 'Acme Entra', protocol: 'azure', tenant: 'acme.onmicrosoft.com', client_id: 'client-2', client_secret: 's3cret' })
     expect(navigate.mock.calls.map(call => call[0])).toEqual(['/guardian/sso-connections/acme-okta'])
+
+    await expectAccessible(wrapper)
   })
 
   it('creates a SAML connection with its own fields only', async () => {
@@ -104,6 +110,8 @@ describe('the guardian.sso tab', () => {
     await settle()
 
     expect(guardianCalls('POST', '/organizations/{organization}/sso-connections')[0]?.body).toEqual({ name: 'Acme SAML', protocol: 'saml', metadata_url: 'https://idp.acme.test/metadata' })
+
+    await expectAccessible(wrapper)
   })
 
   it('shows the field error of a 422 and stays', async () => {
@@ -115,6 +123,8 @@ describe('the guardian.sso tab', () => {
 
     expect(wrapper.text()).toContain('The issuer setting is required.')
     expect(navigate).not.toHaveBeenCalled()
+
+    await expectAccessible(wrapper)
   })
 
   it('shows no access when creating answers 403', async () => {
@@ -125,6 +135,8 @@ describe('the guardian.sso tab', () => {
     await settle()
 
     expect(wrapper.find('[data-testid="atrium-no-access"]').exists()).toBe(true)
+
+    await expectAccessible(wrapper)
   })
 
   it('shows no access when the list answers 403', async () => {
@@ -132,5 +144,7 @@ describe('the guardian.sso tab', () => {
 
     expect(wrapper.find('[data-testid="atrium-no-access"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="guardian-sso-new-form"]').exists()).toBe(false)
+
+    await expectAccessible(wrapper)
   })
 })

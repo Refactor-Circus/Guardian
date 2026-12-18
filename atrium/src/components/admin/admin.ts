@@ -10,8 +10,11 @@ type Schemas = components['schemas']
 
 export type GuardianSecurityEventType = Schemas['SecurityEventType']
 export type GuardianIpRule = Schemas['IpRuleResource']
+export type GuardianOAuthClient = Schemas['OAuthClientResource']
 export type GuardianPasswordPolicy = Schemas['PasswordPolicyResource']
 export type GuardianTwoFactorPolicy = Schemas['TwoFactorPolicyResource']
+export type GuardianApproval = Schemas['ApprovalResource']
+export type GuardianApprovalStatus = GuardianApproval['status']
 
 /**
  * Every `SecurityEventType` (Guardian AC 23), in Guardian's order. The
@@ -42,7 +45,24 @@ export const SECURITY_EVENT_TYPES = [
   'token.issued',
   'token.revoked',
   'ip.denied',
-  'lockout.cleared'
+  'lockout.cleared',
+  'approval.approved',
+  'approval.denied',
+  'approval.failed',
+  'approval.bypassed',
+  'approval.skipped',
+  'approval.opt_out_recorded',
+  'approval.opt_out_revoked',
+  'destination.verified',
+  'destination.removed',
+  'oauth.client_registered',
+  'oauth.client_updated',
+  'oauth.client_revoked',
+  'oauth.grant_approved',
+  'oauth.grant_revoked',
+  'oauth.token_issued',
+  'oauth.token_revoked',
+  'oauth.refresh_token_reused'
 ] as const satisfies readonly GuardianSecurityEventType[]
 
 type Listed = typeof SECURITY_EVENT_TYPES[number]
@@ -50,6 +70,18 @@ type EveryEventType = [Exclude<GuardianSecurityEventType, Listed>] extends [neve
 
 /** Fails the typecheck while the schema has a type the list lacks. */
 export const EVERY_EVENT_TYPE_LISTED: EveryEventType = true
+
+/** Every approval status, in Guardian's order, for the approvals filter. */
+export const APPROVAL_STATUSES = [
+  'pending',
+  'approved',
+  'consumed',
+  'denied',
+  'expired',
+  'cancelled',
+  'bypassed',
+  'skipped'
+] as const satisfies readonly GuardianApprovalStatus[]
 
 /** The event type a lockout records (AC 92). */
 export const LOCKED_OUT_EVENT: GuardianSecurityEventType = 'login.locked_out'

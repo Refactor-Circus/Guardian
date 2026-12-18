@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import Page from '../../src/pages/permissions/index.vue'
-import { settle } from '@refactor-circus/atrium/testing'
+import { expectAccessible, settle } from '@refactor-circus/atrium/testing'
 import { mockPackageApi, reply, resetPackageApis, type PackageRoutes } from '@refactor-circus/atrium/testing'
 import { confirmWith, guardianCalls, guardianScreensApi, mountGuardianPage, page, resetGuardianPages } from '../support'
 import { postsEdit, rolesView } from './support'
@@ -47,6 +47,8 @@ describe('guardian.permissions', () => {
     await settle()
 
     expect(guardianCalls('GET', '/permissions')[1]?.query).toEqual({ per_page: '50', search: 'posts' })
+
+    await expectAccessible(wrapper)
   })
 
   it('creates a permission', async () => {
@@ -60,6 +62,8 @@ describe('guardian.permissions', () => {
 
     expect(guardianCalls('POST', '/permissions')[0]?.body).toEqual({ name: 'posts.publish', description: 'Publish posts.' })
     expect(guardianCalls('GET', '/permissions')).toHaveLength(2)
+
+    await expectAccessible(wrapper)
   })
 
   it('shows the field error of a 422 on create', async () => {
@@ -71,6 +75,8 @@ describe('guardian.permissions', () => {
     await settle()
 
     expect(wrapper.text()).toContain('The name format is invalid.')
+
+    await expectAccessible(wrapper)
   })
 
   it('renames and describes a custom permission', async () => {
@@ -86,6 +92,8 @@ describe('guardian.permissions', () => {
     const [call] = guardianCalls('PATCH', '/permissions/{permission}')
     expect(call?.path).toBe('/permissions/posts.edit')
     expect(call?.body).toEqual({ name: 'posts.update', description: 'Update posts.' })
+
+    await expectAccessible(wrapper)
   })
 
   it('locks a system permission\'s name and delete, and saves only its description', async () => {
@@ -102,6 +110,8 @@ describe('guardian.permissions', () => {
     await settle()
 
     expect(guardianCalls('PATCH', '/permissions/{permission}')[0]?.body).toEqual({ description: 'See roles.' })
+
+    await expectAccessible(wrapper)
   })
 
   it('deletes a custom permission once confirmed', async () => {
@@ -114,6 +124,8 @@ describe('guardian.permissions', () => {
 
     expect(confirm.mock.calls[0]?.[0]).toContain('posts.edit')
     expect(guardianCalls('DELETE', '/permissions/{permission}')[0]?.path).toBe('/permissions/posts.edit')
+
+    await expectAccessible(wrapper)
   })
 
   it('shows no access on a 403', async () => {
@@ -122,5 +134,7 @@ describe('guardian.permissions', () => {
     const wrapper = await mountGuardianPage(Page, '/guardian/permissions')
 
     expect(wrapper.find('[data-testid="atrium-no-access"]').exists()).toBe(true)
+
+    await expectAccessible(wrapper)
   })
 })

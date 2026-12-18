@@ -6,6 +6,7 @@ namespace RefactorCircus\Guardian\Tests;
 
 use Illuminate\Container\Container;
 use Illuminate\Support\Facades\Facade;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\ServiceProvider;
 use Laravel\Mcp\Server\McpServiceProvider;
 use Laravel\Passport\PassportServiceProvider;
@@ -40,6 +41,18 @@ abstract class StandaloneTestCase extends Orchestra
         self::forgetPublishedPaths();
 
         parent::setUp();
+    }
+
+    /**
+     * Every application a test boots, the first and any refreshed one,
+     * refuses an HTTP call nobody faked: no test reaches the network (the
+     * breach check, Twilio, a payment provider a protected action calls).
+     */
+    protected function refreshApplication(): void
+    {
+        parent::refreshApplication();
+
+        Http::preventStrayRequests();
     }
 
     /**

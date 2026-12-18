@@ -27,6 +27,9 @@ const GUARDIAN_ABILITIES = [
     'guardian.tokens.manage',
     'guardian.security.view',
     'guardian.security.manage',
+    'guardian.approvals.view',
+    'guardian.approvals.bypass',
+    'guardian.approval-policies.manage',
 ];
 
 /**

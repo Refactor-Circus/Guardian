@@ -1,0 +1,3882 @@
+diff --git a/atrium/src/atrium.ts b/atrium/src/atrium.ts
+index d267ed4..c9bc335 100644
+--- a/atrium/src/atrium.ts
++++ b/atrium/src/atrium.ts
+@@ -63,6 +63,7 @@ export const screens: Record<string, string> = {
+   'guardian.security-event': 'guardian-security-events-event',
+   'guardian.lockouts': 'guardian-lockouts',
+   'guardian.ip-rules': 'guardian-ip-rules',
++  'guardian.approvals': 'guardian-approvals',
+   'guardian.two-factor-policies': 'guardian-two-factor-policies',
+   'guardian.password-policy': 'guardian-password-policy',
+   'guardian.sso-connection': 'guardian-sso-connections-connection'
+diff --git a/atrium/src/components/admin/admin.ts b/atrium/src/components/admin/admin.ts
+index 9d3683a..27fec9b 100644
+--- a/atrium/src/components/admin/admin.ts
++++ b/atrium/src/components/admin/admin.ts
+@@ -12,6 +12,8 @@ export type GuardianSecurityEventType = Schemas['SecurityEventType']
+ export type GuardianIpRule = Schemas['IpRuleResource']
+ export type GuardianPasswordPolicy = Schemas['PasswordPolicyResource']
+ export type GuardianTwoFactorPolicy = Schemas['TwoFactorPolicyResource']
++export type GuardianApproval = Schemas['ApprovalResource']
++export type GuardianApprovalStatus = GuardianApproval['status']
+ 
+ /**
+  * Every `SecurityEventType` (Guardian AC 23), in Guardian's order. The
+@@ -42,7 +44,16 @@ export const SECURITY_EVENT_TYPES = [
+   'token.issued',
+   'token.revoked',
+   'ip.denied',
+-  'lockout.cleared'
++  'lockout.cleared',
++  'approval.approved',
++  'approval.denied',
++  'approval.failed',
++  'approval.bypassed',
++  'approval.skipped',
++  'approval.opt_out_recorded',
++  'approval.opt_out_revoked',
++  'destination.verified',
++  'destination.removed'
+ ] as const satisfies readonly GuardianSecurityEventType[]
+ 
+ type Listed = typeof SECURITY_EVENT_TYPES[number]
+@@ -51,6 +62,18 @@ type EveryEventType = [Exclude<GuardianSecurityEventType, Listed>] extends [neve
+ /** Fails the typecheck while the schema has a type the list lacks. */
+ export const EVERY_EVENT_TYPE_LISTED: EveryEventType = true
+ 
++/** Every approval status, in Guardian's order, for the approvals filter. */
++export const APPROVAL_STATUSES = [
++  'pending',
++  'approved',
++  'consumed',
++  'denied',
++  'expired',
++  'cancelled',
++  'bypassed',
++  'skipped'
++] as const satisfies readonly GuardianApprovalStatus[]
++
+ /** The event type a lockout records (AC 92). */
+ export const LOCKED_OUT_EVENT: GuardianSecurityEventType = 'login.locked_out'
+ 
+diff --git a/atrium/src/integration.json b/atrium/src/integration.json
+index c6de5d3..fbfa764 100644
+--- a/atrium/src/integration.json
++++ b/atrium/src/integration.json
+@@ -69,6 +69,13 @@
+       "icon": "i-lucide-rectangle-ellipsis",
+       "group": "Security",
+       "sort": 68
++    },
++    {
++      "label": "Action approvals",
++      "path": "/guardian/approvals",
++      "icon": "i-lucide-badge-check",
++      "group": "Security",
++      "sort": 69
+     }
+   ],
+   "screens": [
+@@ -258,6 +265,11 @@
+       "key": "guardian.sso-connection",
+       "kind": "detail",
+       "path": "/guardian/sso-connections/:connection"
++    },
++    {
++      "key": "guardian.approvals",
++      "kind": "list",
++      "path": "/guardian/approvals"
+     }
+   ],
+   "hooks": [
+diff --git a/atrium/src/locales/guardian-admin.en.json b/atrium/src/locales/guardian-admin.en.json
+index 1d9d1ef..9a42713 100644
+--- a/atrium/src/locales/guardian-admin.en.json
++++ b/atrium/src/locales/guardian-admin.en.json
+@@ -107,6 +107,29 @@
+           "methods": "Methods",
+           "grace_days": "Grace days"
+         }
++      },
++      "approvals": {
++        "title": "Action approvals",
++        "empty": "No approvals found.",
++        "any_status": "Any status",
++        "asked_by": "asked by {actor}",
++        "statuses": {
++          "pending": "Pending",
++          "approved": "Approved",
++          "consumed": "Consumed",
++          "denied": "Denied",
++          "expired": "Expired",
++          "cancelled": "Cancelled",
++          "bypassed": "Bypassed",
++          "skipped": "Skipped"
++        },
++        "fields": {
++          "title": "Action",
++          "holder": "Holder",
++          "method": "Method",
++          "status": "Status",
++          "created_at": "Asked"
++        }
+       }
+     }
+   }
+diff --git a/atrium/src/routes.ts b/atrium/src/routes.ts
+index 689a180..d8af138 100644
+--- a/atrium/src/routes.ts
++++ b/atrium/src/routes.ts
+@@ -6,6 +6,7 @@ import type { RouteRecordRaw } from 'vue-router'
+  * `{pkg}-runs-run`), which the screen declarations name.
+  */
+ export const routes: RouteRecordRaw[] = [
++  { path: '/guardian/approvals', name: 'guardian-approvals', component: () => import('./pages/approvals/index.vue') },
+   { path: '/guardian/ip-rules', name: 'guardian-ip-rules', component: () => import('./pages/ip-rules/index.vue') },
+   { path: '/guardian/lockouts', name: 'guardian-lockouts', component: () => import('./pages/lockouts/index.vue') },
+   { path: '/guardian/password-policy', name: 'guardian-password-policy', component: () => import('./pages/password-policy/index.vue') },
+diff --git a/atrium/test/admin/support.ts b/atrium/test/admin/support.ts
+index a1cddd7..3abe44c 100644
+--- a/atrium/test/admin/support.ts
++++ b/atrium/test/admin/support.ts
+@@ -57,3 +57,26 @@ export const orgPolicy = {
+   created_at: '2026-11-01T10:00:00+00:00',
+   updated_at: '2026-11-01T10:00:00+00:00'
+ } satisfies Schemas['TwoFactorPolicyResource']
++
++export const pendingApproval = {
++  id: 'apr-1',
++  action: 'payouts.account.change',
++  holder_id: '7',
++  actor_id: null,
++  status: 'pending',
++  title: 'Change payout account',
++  summary: { Account: '••••5555', Amount: '250.00' },
++  method: 'email',
++  destination: 'a***@example.com',
++  expires_at: '2026-12-18T10:10:00+00:00',
++  attempts: 0,
++  max_attempts: 5,
++  approved_at: null,
++  consumed_at: null,
++  ended_at: null,
++  end_reason: null,
++  created_at: '2026-12-18T10:00:00+00:00',
++  events: null
++} satisfies Schemas['ApprovalResource']
++
++export const bypassedApproval = { ...pendingApproval, id: 'apr-2', status: 'bypassed', actor_id: '1', method: null, destination: null } satisfies Schemas['ApprovalResource']
+diff --git a/client/openapi.sha256 b/client/openapi.sha256
+index bef3bf3..f625b7f 100644
+--- a/client/openapi.sha256
++++ b/client/openapi.sha256
+@@ -1 +1 @@
+-92c408ccd582d377e87326f8940eceb69482e1779941756268397e33ac237222
++3698fcd403976b5c87bf18fe00a01a547f5e31f07c6522efab1ec66ffe6d2ff7
+diff --git a/client/src/schema.d.ts b/client/src/schema.d.ts
+index ce0b53a..ec0d666 100644
+--- a/client/src/schema.d.ts
++++ b/client/src/schema.d.ts
+@@ -4,6 +4,143 @@
+  */
+ 
+ export interface paths {
++    "/approval-policies": {
++        parameters: {
++            query?: never;
++            header?: never;
++            path?: never;
++            cookie?: never;
++        };
++        /** List approval policies */
++        get: operations["guardian.approval-policies.index"];
++        put?: never;
++        /** Create an approval policy */
++        post: operations["guardian.approval-policies.store"];
++        delete?: never;
++        options?: never;
++        head?: never;
++        patch?: never;
++        trace?: never;
++    };
++    "/approval-policies/{policy}": {
++        parameters: {
++            query?: never;
++            header?: never;
++            path?: never;
++            cookie?: never;
++        };
++        get?: never;
++        put?: never;
++        post?: never;
++        /** Delete an approval policy */
++        delete: operations["guardian.approval-policies.destroy"];
++        options?: never;
++        head?: never;
++        patch?: never;
++        trace?: never;
++    };
++    "/approvals": {
++        parameters: {
++            query?: never;
++            header?: never;
++            path?: never;
++            cookie?: never;
++        };
++        /** List approvals, newest first */
++        get: operations["guardian.approvals.index"];
++        put?: never;
++        post?: never;
++        delete?: never;
++        options?: never;
++        head?: never;
++        patch?: never;
++        trace?: never;
++    };
++    "/approvals/{approval}": {
++        parameters: {
++            query?: never;
++            header?: never;
++            path?: never;
++            cookie?: never;
++        };
++        /** Show an approval with its trail */
++        get: operations["guardian.approvals.show"];
++        put?: never;
++        post?: never;
++        delete?: never;
++        options?: never;
++        head?: never;
++        patch?: never;
++        trace?: never;
++    };
++    "/approvals/{approval}/approve": {
++        parameters: {
++            query?: never;
++            header?: never;
++            path?: never;
++            cookie?: never;
++        };
++        get?: never;
++        put?: never;
++        /** Approve one of your approvals with its code or a passkey assertion */
++        post: operations["guardian.approvals.approve"];
++        delete?: never;
++        options?: never;
++        head?: never;
++        patch?: never;
++        trace?: never;
++    };
++    "/approvals/{approval}/cancel": {
++        parameters: {
++            query?: never;
++            header?: never;
++            path?: never;
++            cookie?: never;
++        };
++        get?: never;
++        put?: never;
++        /** Cancel an approval you hold or asked for */
++        post: operations["guardian.approvals.cancel"];
++        delete?: never;
++        options?: never;
++        head?: never;
++        patch?: never;
++        trace?: never;
++    };
++    "/approvals/{approval}/challenge": {
++        parameters: {
++            query?: never;
++            header?: never;
++            path?: never;
++            cookie?: never;
++        };
++        get?: never;
++        put?: never;
++        /** Send an approval's code again, or switch its method */
++        post: operations["guardian.approvals.challenge"];
++        delete?: never;
++        options?: never;
++        head?: never;
++        patch?: never;
++        trace?: never;
++    };
++    "/approvals/{approval}/deny": {
++        parameters: {
++            query?: never;
++            header?: never;
++            path?: never;
++            cookie?: never;
++        };
++        get?: never;
++        put?: never;
++        /** Refuse one of your approvals */
++        post: operations["guardian.approvals.deny"];
++        delete?: never;
++        options?: never;
++        head?: never;
++        patch?: never;
++        trace?: never;
++    };
+     "/devices": {
+         parameters: {
+             query?: never;
+@@ -90,6 +227,110 @@ export interface paths {
+         patch?: never;
+         trace?: never;
+     };
++    "/me/approval-opt-outs": {
++        parameters: {
++            query?: never;
++            header?: never;
++            path?: never;
++            cookie?: never;
++        };
++        /** List the caller's approval opt-outs */
++        get: operations["guardian.me.approval-opt-outs.index"];
++        put?: never;
++        /** Opt out of approvals for an action, accepting its notice */
++        post: operations["guardian.me.approval-opt-outs.store"];
++        delete?: never;
++        options?: never;
++        head?: never;
++        patch?: never;
++        trace?: never;
++    };
++    "/me/approval-opt-outs/{action}": {
++        parameters: {
++            query?: never;
++            header?: never;
++            path?: never;
++            cookie?: never;
++        };
++        get?: never;
++        put?: never;
++        post?: never;
++        /** Revoke an opt-out: the action needs approval again */
++        delete: operations["guardian.me.approval-opt-outs.destroy"];
++        options?: never;
++        head?: never;
++        patch?: never;
++        trace?: never;
++    };
++    "/me/approvals": {
++        parameters: {
++            query?: never;
++            header?: never;
++            path?: never;
++            cookie?: never;
++        };
++        /** List the caller's own approvals, newest first */
++        get: operations["guardian.me.approvals.index"];
++        put?: never;
++        post?: never;
++        delete?: never;
++        options?: never;
++        head?: never;
++        patch?: never;
++        trace?: never;
++    };
++    "/me/destinations": {
++        parameters: {
++            query?: never;
++            header?: never;
++            path?: never;
++            cookie?: never;
++        };
++        /** List the caller's destinations for approval codes */
++        get: operations["guardian.me.destinations.index"];
++        put?: never;
++        /** Send a code to prove an email address or phone number */
++        post: operations["guardian.me.destinations.store"];
++        delete?: never;
++        options?: never;
++        head?: never;
++        patch?: never;
++        trace?: never;
++    };
++    "/me/destinations/{destination}": {
++        parameters: {
++            query?: never;
++            header?: never;
++            path?: never;
++            cookie?: never;
++        };
++        get?: never;
++        put?: never;
++        post?: never;
++        /** Remove a destination */
++        delete: operations["guardian.me.destinations.destroy"];
++        options?: never;
++        head?: never;
++        patch?: never;
++        trace?: never;
++    };
++    "/me/destinations/{destination}/verify": {
++        parameters: {
++            query?: never;
++            header?: never;
++            path?: never;
++            cookie?: never;
++        };
++        get?: never;
++        put?: never;
++        /** Prove a destination with the code sent to it */
++        post: operations["guardian.me.destinations.verify"];
++        delete?: never;
++        options?: never;
++        head?: never;
++        patch?: never;
++        trace?: never;
++    };
+     "/me/security-events": {
+         parameters: {
+             query?: never;
+@@ -807,6 +1048,89 @@ export interface paths {
+ export type webhooks = Record<string, never>;
+ export interface components {
+     schemas: {
++        /** ApprovalChallengeResource */
++        ApprovalChallengeResource: {
++            approval: components["schemas"]["ApprovalResource"];
++            methods: string[];
++            passkey_options: {
++                [key: string]: unknown;
++            } | null;
++        };
++        /** ApprovalEventResource */
++        ApprovalEventResource: {
++            actor_id: string | null;
++            context: {
++                [key: string]: unknown;
++            };
++            created_at: string;
++            id: string;
++            method: string | null;
++            /** @enum {string} */
++            type: "requested" | "challenge_sent" | "delivery_failed" | "approved" | "wrong_code" | "denied" | "expired" | "cancelled" | "bypassed" | "skipped" | "consumed" | "rate_limited";
++        };
++        /**
++         * ApprovalMode
++         * @description What an approval policy asks of an action (D-002): `required` (always an approval, opt-outs ignored), `optional_opt_out` (an approval unless the holder opted out) or `off` (no approval).
++         * @enum {string}
++         */
++        ApprovalMode: "required" | "optional_opt_out" | "off";
++        /** ApprovalOptOutResource */
++        ApprovalOptOutResource: {
++            accepted_at: string;
++            action: string;
++            id: string;
++            notice_version: string;
++            revoked_at: string | null;
++            source: string;
++        };
++        /** ApprovalPolicyResource */
++        ApprovalPolicyResource: {
++            action: string;
++            created_at: string;
++            id: string;
++            min_method: string | null;
++            /** @enum {string} */
++            mode: "required" | "optional_opt_out" | "off";
++            role: string | null;
++            scope_id: string | null;
++            scope_type: string | null;
++            updated_at: string;
++        };
++        /** ApprovalResource */
++        ApprovalResource: {
++            action: string;
++            actor_id: string | null;
++            approved_at: string | null;
++            attempts: number;
++            consumed_at: string | null;
++            created_at: string;
++            destination: string | null;
++            end_reason: string | null;
++            ended_at: string | null;
++            events: components["schemas"]["ApprovalEventResource"][] | null;
++            expires_at: string;
++            holder_id: string;
++            id: string;
++            max_attempts: number;
++            method: string | null;
++            /** @enum {string} */
++            status: "pending" | "approved" | "consumed" | "denied" | "expired" | "cancelled" | "bypassed" | "skipped";
++            summary: {
++                [key: string]: string;
++            };
++            title: string;
++        };
++        /**
++         * ApprovalStatus
++         * @description Where an approval is in its lifecycle: `pending → approved → consumed`, or it ends `denied`, `expired` or `cancelled`. `bypassed` (staff ran it for the holder) and `skipped` (the holder opted out) are approvals that never needed a code; both end consumed with the work.
++         * @enum {string}
++         */
++        ApprovalStatus: "pending" | "approved" | "consumed" | "denied" | "expired" | "cancelled" | "bypassed" | "skipped";
++        /** ApproveApprovalRequest */
++        ApproveApprovalRequest: {
++            assertion?: string[] | null;
++            code?: string | null;
++        };
+         /**
+          * CheckPasswordRequest
+          * @description Check a password against the policy, for anyone (a registration form),
+@@ -951,7 +1275,7 @@ export interface components {
+             ip: string | null;
+             occurred_at: string;
+             /** @enum {string} */
+-            type: "login.succeeded" | "login.failed" | "login.locked_out" | "login.suspicious" | "logout" | "password.reset" | "password.changed" | "password.breach_check_unavailable" | "two_factor.enabled" | "two_factor.disabled" | "two_factor.challenge_passed" | "two_factor.challenge_failed" | "two_factor.recovery_code_used" | "two_factor.recovery_codes_regenerated" | "two_factor.policy_conflict" | "passkey.sign_count_mismatch" | "session.revoked" | "device.new" | "token.issued" | "token.revoked" | "ip.denied" | "lockout.cleared";
++            type: "login.succeeded" | "login.failed" | "login.locked_out" | "login.suspicious" | "logout" | "password.reset" | "password.changed" | "password.breach_check_unavailable" | "two_factor.enabled" | "two_factor.disabled" | "two_factor.challenge_passed" | "two_factor.challenge_failed" | "two_factor.recovery_code_used" | "two_factor.recovery_codes_regenerated" | "two_factor.policy_conflict" | "passkey.sign_count_mismatch" | "session.revoked" | "device.new" | "token.issued" | "token.revoked" | "ip.denied" | "lockout.cleared" | "approval.approved" | "approval.denied" | "approval.failed" | "approval.bypassed" | "approval.skipped" | "approval.opt_out_recorded" | "approval.opt_out_revoked" | "destination.verified" | "destination.removed";
+             user_agent: string | null;
+             user_id: string | null;
+         };
+@@ -960,7 +1284,11 @@ export interface components {
+          * @description Every kind of security event Guardian records (criterion 23).
+          * @enum {string}
+          */
+-        SecurityEventType: "login.succeeded" | "login.failed" | "login.locked_out" | "login.suspicious" | "logout" | "password.reset" | "password.changed" | "password.breach_check_unavailable" | "two_factor.enabled" | "two_factor.disabled" | "two_factor.challenge_passed" | "two_factor.challenge_failed" | "two_factor.recovery_code_used" | "two_factor.recovery_codes_regenerated" | "two_factor.policy_conflict" | "passkey.sign_count_mismatch" | "session.revoked" | "device.new" | "token.issued" | "token.revoked" | "ip.denied" | "lockout.cleared";
++        SecurityEventType: "login.succeeded" | "login.failed" | "login.locked_out" | "login.suspicious" | "logout" | "password.reset" | "password.changed" | "password.breach_check_unavailable" | "two_factor.enabled" | "two_factor.disabled" | "two_factor.challenge_passed" | "two_factor.challenge_failed" | "two_factor.recovery_code_used" | "two_factor.recovery_codes_regenerated" | "two_factor.policy_conflict" | "passkey.sign_count_mismatch" | "session.revoked" | "device.new" | "token.issued" | "token.revoked" | "ip.denied" | "lockout.cleared" | "approval.approved" | "approval.denied" | "approval.failed" | "approval.bypassed" | "approval.skipped" | "approval.opt_out_recorded" | "approval.opt_out_revoked" | "destination.verified" | "destination.removed";
++        /** SendApprovalChallengeRequest */
++        SendApprovalChallengeRequest: {
++            method?: string | null;
++        };
+         /** SendChallengeCodeRequest */
+         SendChallengeCodeRequest: {
+             /** @enum {string} */
+@@ -1008,6 +1336,26 @@ export interface components {
+             subject: string;
+             user: components["schemas"]["UserSummaryResource"] | null;
+         };
++        /** StoreApprovalOptOutRequest */
++        StoreApprovalOptOutRequest: {
++            action: string;
++            notice_version: string;
++        };
++        /** StoreApprovalPolicyRequest */
++        StoreApprovalPolicyRequest: {
++            action?: string;
++            min_method?: string | null;
++            mode: components["schemas"]["ApprovalMode"];
++            role?: string | null;
++            scope_id?: string | null;
++            scope_type?: string | null;
++        };
++        /** StoreDestinationRequest */
++        StoreDestinationRequest: {
++            destination: string;
++            /** @enum {string} */
++            type: "email" | "sms";
++        };
+         /** StoreIpRuleRequest */
+         StoreIpRuleRequest: {
+             /** @enum {string} */
+@@ -1194,6 +1542,19 @@ export interface components {
+             id: unknown;
+             name: string;
+         };
++        /** VerifiedDestinationResource */
++        VerifiedDestinationResource: {
++            created_at: string;
++            destination: string;
++            id: string;
++            type: string;
++            verified: boolean;
++            verified_at: string | null;
++        };
++        /** VerifyDestinationRequest */
++        VerifyDestinationRequest: {
++            code: string;
++        };
+     };
+     responses: {
+         /** @description Unauthenticated */
+@@ -1244,9 +1605,10 @@ export interface components {
+ }
+ export type $defs = Record<string, never>;
+ export interface operations {
+-    "guardian.devices.index": {
++    "guardian.approval-policies.index": {
+         parameters: {
+             query?: {
++                action?: string | null;
+                 per_page?: number | null;
+                 page?: number | null;
+             };
+@@ -1256,14 +1618,14 @@ export interface operations {
+         };
+         requestBody?: never;
+         responses: {
+-            /** @description Paginated set of `DeviceResource` */
++            /** @description Paginated set of `ApprovalPolicyResource` */
+             200: {
+                 headers: {
+                     [name: string]: unknown;
+                 };
+                 content: {
+                     "application/json": {
+-                        data: components["schemas"]["DeviceResource"][];
++                        data: components["schemas"]["ApprovalPolicyResource"][];
+                         links: {
+                             first: string | null;
+                             last: string | null;
+@@ -1309,13 +1671,54 @@ export interface operations {
+             };
+         };
+     };
+-    "guardian.devices.destroy": {
++    "guardian.approval-policies.store": {
+         parameters: {
+             query?: never;
+             header?: never;
+-            path: {
+-                device: string;
+-            };
++            path?: never;
++            cookie?: never;
++        };
++        requestBody: {
++            content: {
++                "application/json": components["schemas"]["StoreApprovalPolicyRequest"];
++            };
++        };
++        responses: {
++            /** @description `ApprovalPolicyResource` */
++            201: {
++                headers: {
++                    [name: string]: unknown;
++                };
++                content: {
++                    "application/json": {
++                        data: components["schemas"]["ApprovalPolicyResource"];
++                    };
++                };
++            };
++            401: components["responses"]["AuthenticationException"];
++            403: components["responses"]["AuthorizationException"];
++            422: components["responses"]["ValidationException"];
++            /** @description Too many requests */
++            429: {
++                headers: {
++                    [name: string]: unknown;
++                };
++                content: {
++                    "application/json": {
++                        /** @description Error overview. */
++                        message: string;
++                    };
++                };
++            };
++        };
++    };
++    "guardian.approval-policies.destroy": {
++        parameters: {
++            query?: never;
++            header?: never;
++            path: {
++                policy: string;
++            };
+             cookie?: never;
+         };
+         requestBody?: never;
+@@ -1344,9 +1747,12 @@ export interface operations {
+             };
+         };
+     };
+-    "guardian.ip-rules.index": {
++    "guardian.approvals.index": {
+         parameters: {
+             query?: {
++                status?: components["schemas"]["ApprovalStatus"] | null;
++                action?: string | null;
++                holder?: string | null;
+                 per_page?: number | null;
+                 page?: number | null;
+             };
+@@ -1356,14 +1762,14 @@ export interface operations {
+         };
+         requestBody?: never;
+         responses: {
+-            /** @description Paginated set of `IpRuleResource` */
++            /** @description Paginated set of `ApprovalResource` */
+             200: {
+                 headers: {
+                     [name: string]: unknown;
+                 };
+                 content: {
+                     "application/json": {
+-                        data: components["schemas"]["IpRuleResource"][];
++                        data: components["schemas"]["ApprovalResource"][];
+                         links: {
+                             first: string | null;
+                             last: string | null;
+@@ -1409,27 +1815,68 @@ export interface operations {
+             };
+         };
+     };
+-    "guardian.ip-rules.store": {
++    "guardian.approvals.show": {
+         parameters: {
+             query?: never;
+             header?: never;
+-            path?: never;
++            path: {
++                approval: string;
++            };
+             cookie?: never;
+         };
+-        requestBody: {
++        requestBody?: never;
++        responses: {
++            /** @description `ApprovalResource` */
++            200: {
++                headers: {
++                    [name: string]: unknown;
++                };
++                content: {
++                    "application/json": {
++                        data: components["schemas"]["ApprovalResource"];
++                    };
++                };
++            };
++            401: components["responses"]["AuthenticationException"];
++            403: components["responses"]["AuthorizationException"];
++            422: components["responses"]["ValidationException"];
++            /** @description Too many requests */
++            429: {
++                headers: {
++                    [name: string]: unknown;
++                };
++                content: {
++                    "application/json": {
++                        /** @description Error overview. */
++                        message: string;
++                    };
++                };
++            };
++        };
++    };
++    "guardian.approvals.approve": {
++        parameters: {
++            query?: never;
++            header?: never;
++            path: {
++                approval: string;
++            };
++            cookie?: never;
++        };
++        requestBody?: {
+             content: {
+-                "application/json": components["schemas"]["StoreIpRuleRequest"];
++                "application/json": components["schemas"]["ApproveApprovalRequest"];
+             };
+         };
+         responses: {
+-            /** @description `IpRuleResource` */
+-            201: {
++            /** @description `ApprovalResource` */
++            200: {
+                 headers: {
+                     [name: string]: unknown;
+                 };
+                 content: {
+                     "application/json": {
+-                        data: components["schemas"]["IpRuleResource"];
++                        data: components["schemas"]["ApprovalResource"];
+                     };
+                 };
+             };
+@@ -1450,23 +1897,27 @@ export interface operations {
+             };
+         };
+     };
+-    "guardian.ip-rules.destroy": {
++    "guardian.approvals.cancel": {
+         parameters: {
+             query?: never;
+             header?: never;
+             path: {
+-                rule: string;
++                approval: string;
+             };
+             cookie?: never;
+         };
+         requestBody?: never;
+         responses: {
+-            /** @description No content */
+-            204: {
++            /** @description `ApprovalResource` */
++            200: {
+                 headers: {
+                     [name: string]: unknown;
+                 };
+-                content?: never;
++                content: {
++                    "application/json": {
++                        data: components["schemas"]["ApprovalResource"];
++                    };
++                };
+             };
+             401: components["responses"]["AuthenticationException"];
+             403: components["responses"]["AuthorizationException"];
+@@ -1485,16 +1936,163 @@ export interface operations {
+             };
+         };
+     };
+-    "guardian.lockouts.destroy": {
++    "guardian.approvals.challenge": {
+         parameters: {
+-            query: {
+-                identifier: string;
++            query?: never;
++            header?: never;
++            path: {
++                approval: string;
++            };
++            cookie?: never;
++        };
++        requestBody?: {
++            content: {
++                "application/json": components["schemas"]["SendApprovalChallengeRequest"];
++            };
++        };
++        responses: {
++            /** @description `ApprovalChallengeResource` */
++            200: {
++                headers: {
++                    [name: string]: unknown;
++                };
++                content: {
++                    "application/json": {
++                        data: components["schemas"]["ApprovalChallengeResource"];
++                    };
++                };
++            };
++            401: components["responses"]["AuthenticationException"];
++            403: components["responses"]["AuthorizationException"];
++            422: components["responses"]["ValidationException"];
++            /** @description Too many requests */
++            429: {
++                headers: {
++                    [name: string]: unknown;
++                };
++                content: {
++                    "application/json": {
++                        /** @description Error overview. */
++                        message: string;
++                    };
++                };
++            };
++        };
++    };
++    "guardian.approvals.deny": {
++        parameters: {
++            query?: never;
++            header?: never;
++            path: {
++                approval: string;
++            };
++            cookie?: never;
++        };
++        requestBody?: never;
++        responses: {
++            /** @description `ApprovalResource` */
++            200: {
++                headers: {
++                    [name: string]: unknown;
++                };
++                content: {
++                    "application/json": {
++                        data: components["schemas"]["ApprovalResource"];
++                    };
++                };
++            };
++            401: components["responses"]["AuthenticationException"];
++            403: components["responses"]["AuthorizationException"];
++            422: components["responses"]["ValidationException"];
++            /** @description Too many requests */
++            429: {
++                headers: {
++                    [name: string]: unknown;
++                };
++                content: {
++                    "application/json": {
++                        /** @description Error overview. */
++                        message: string;
++                    };
++                };
++            };
++        };
++    };
++    "guardian.devices.index": {
++        parameters: {
++            query?: {
++                per_page?: number | null;
++                page?: number | null;
+             };
+             header?: never;
+             path?: never;
+             cookie?: never;
+         };
+         requestBody?: never;
++        responses: {
++            /** @description Paginated set of `DeviceResource` */
++            200: {
++                headers: {
++                    [name: string]: unknown;
++                };
++                content: {
++                    "application/json": {
++                        data: components["schemas"]["DeviceResource"][];
++                        links: {
++                            first: string | null;
++                            last: string | null;
++                            next: string | null;
++                            prev: string | null;
++                        };
++                        meta: {
++                            current_page: number;
++                            from: number | null;
++                            last_page: number;
++                            /** @description Generated paginator links. */
++                            links: {
++                                active: boolean;
++                                label: string;
++                                url: string | null;
++                            }[];
++                            /** @description Base path for paginator generated URLs. */
++                            path: string | null;
++                            /** @description Number of items shown per page. */
++                            per_page: number;
++                            /** @description Number of the last item in the slice. */
++                            to: number | null;
++                            /** @description Total number of items being paginated. */
++                            total: number;
++                        };
++                    };
++                };
++            };
++            401: components["responses"]["AuthenticationException"];
++            403: components["responses"]["AuthorizationException"];
++            422: components["responses"]["ValidationException"];
++            /** @description Too many requests */
++            429: {
++                headers: {
++                    [name: string]: unknown;
++                };
++                content: {
++                    "application/json": {
++                        /** @description Error overview. */
++                        message: string;
++                    };
++                };
++            };
++        };
++    };
++    "guardian.devices.destroy": {
++        parameters: {
++            query?: never;
++            header?: never;
++            path: {
++                device: string;
++            };
++            cookie?: never;
++        };
++        requestBody?: never;
+         responses: {
+             /** @description No content */
+             204: {
+@@ -1520,6 +2118,517 @@ export interface operations {
+             };
+         };
+     };
++    "guardian.ip-rules.index": {
++        parameters: {
++            query?: {
++                per_page?: number | null;
++                page?: number | null;
++            };
++            header?: never;
++            path?: never;
++            cookie?: never;
++        };
++        requestBody?: never;
++        responses: {
++            /** @description Paginated set of `IpRuleResource` */
++            200: {
++                headers: {
++                    [name: string]: unknown;
++                };
++                content: {
++                    "application/json": {
++                        data: components["schemas"]["IpRuleResource"][];
++                        links: {
++                            first: string | null;
++                            last: string | null;
++                            next: string | null;
++                            prev: string | null;
++                        };
++                        meta: {
++                            current_page: number;
++                            from: number | null;
++                            last_page: number;
++                            /** @description Generated paginator links. */
++                            links: {
++                                active: boolean;
++                                label: string;
++                                url: string | null;
++                            }[];
++                            /** @description Base path for paginator generated URLs. */
++                            path: string | null;
++                            /** @description Number of items shown per page. */
++                            per_page: number;
++                            /** @description Number of the last item in the slice. */
++                            to: number | null;
++                            /** @description Total number of items being paginated. */
++                            total: number;
++                        };
++                    };
++                };
++            };
++            401: components["responses"]["AuthenticationException"];
++            403: components["responses"]["AuthorizationException"];
++            422: components["responses"]["ValidationException"];
++            /** @description Too many requests */
++            429: {
++                headers: {
++                    [name: string]: unknown;
++                };
++                content: {
++                    "application/json": {
++                        /** @description Error overview. */
++                        message: string;
++                    };
++                };
++            };
++        };
++    };
++    "guardian.ip-rules.store": {
++        parameters: {
++            query?: never;
++            header?: never;
++            path?: never;
++            cookie?: never;
++        };
++        requestBody: {
++            content: {
++                "application/json": components["schemas"]["StoreIpRuleRequest"];
++            };
++        };
++        responses: {
++            /** @description `IpRuleResource` */
++            201: {
++                headers: {
++                    [name: string]: unknown;
++                };
++                content: {
++                    "application/json": {
++                        data: components["schemas"]["IpRuleResource"];
++                    };
++                };
++            };
++            401: components["responses"]["AuthenticationException"];
++            403: components["responses"]["AuthorizationException"];
++            422: components["responses"]["ValidationException"];
++            /** @description Too many requests */
++            429: {
++                headers: {
++                    [name: string]: unknown;
++                };
++                content: {
++                    "application/json": {
++                        /** @description Error overview. */
++                        message: string;
++                    };
++                };
++            };
++        };
++    };
++    "guardian.ip-rules.destroy": {
++        parameters: {
++            query?: never;
++            header?: never;
++            path: {
++                rule: string;
++            };
++            cookie?: never;
++        };
++        requestBody?: never;
++        responses: {
++            /** @description No content */
++            204: {
++                headers: {
++                    [name: string]: unknown;
++                };
++                content?: never;
++            };
++            401: components["responses"]["AuthenticationException"];
++            403: components["responses"]["AuthorizationException"];
++            422: components["responses"]["ValidationException"];
++            /** @description Too many requests */
++            429: {
++                headers: {
++                    [name: string]: unknown;
++                };
++                content: {
++                    "application/json": {
++                        /** @description Error overview. */
++                        message: string;
++                    };
++                };
++            };
++        };
++    };
++    "guardian.lockouts.destroy": {
++        parameters: {
++            query: {
++                identifier: string;
++            };
++            header?: never;
++            path?: never;
++            cookie?: never;
++        };
++        requestBody?: never;
++        responses: {
++            /** @description No content */
++            204: {
++                headers: {
++                    [name: string]: unknown;
++                };
++                content?: never;
++            };
++            401: components["responses"]["AuthenticationException"];
++            403: components["responses"]["AuthorizationException"];
++            422: components["responses"]["ValidationException"];
++            /** @description Too many requests */
++            429: {
++                headers: {
++                    [name: string]: unknown;
++                };
++                content: {
++                    "application/json": {
++                        /** @description Error overview. */
++                        message: string;
++                    };
++                };
++            };
++        };
++    };
++    "guardian.me.approval-opt-outs.index": {
++        parameters: {
++            query?: never;
++            header?: never;
++            path?: never;
++            cookie?: never;
++        };
++        requestBody?: never;
++        responses: {
++            /** @description Array of `ApprovalOptOutResource` */
++            200: {
++                headers: {
++                    [name: string]: unknown;
++                };
++                content: {
++                    "application/json": {
++                        data: components["schemas"]["ApprovalOptOutResource"][];
++                    };
++                };
++            };
++            401: components["responses"]["AuthenticationException"];
++            403: components["responses"]["AuthorizationException"];
++            422: components["responses"]["ValidationException"];
++            /** @description Too many requests */
++            429: {
++                headers: {
++                    [name: string]: unknown;
++                };
++                content: {
++                    "application/json": {
++                        /** @description Error overview. */
++                        message: string;
++                    };
++                };
++            };
++        };
++    };
++    "guardian.me.approval-opt-outs.store": {
++        parameters: {
++            query?: never;
++            header?: never;
++            path?: never;
++            cookie?: never;
++        };
++        requestBody: {
++            content: {
++                "application/json": components["schemas"]["StoreApprovalOptOutRequest"];
++            };
++        };
++        responses: {
++            /** @description `ApprovalOptOutResource` */
++            201: {
++                headers: {
++                    [name: string]: unknown;
++                };
++                content: {
++                    "application/json": {
++                        data: components["schemas"]["ApprovalOptOutResource"];
++                    };
++                };
++            };
++            401: components["responses"]["AuthenticationException"];
++            403: components["responses"]["AuthorizationException"];
++            422: components["responses"]["ValidationException"];
++            /** @description Too many requests */
++            429: {
++                headers: {
++                    [name: string]: unknown;
++                };
++                content: {
++                    "application/json": {
++                        /** @description Error overview. */
++                        message: string;
++                    };
++                };
++            };
++        };
++    };
++    "guardian.me.approval-opt-outs.destroy": {
++        parameters: {
++            query?: never;
++            header?: never;
++            path: {
++                action: string;
++            };
++            cookie?: never;
++        };
++        requestBody?: never;
++        responses: {
++            /** @description No content */
++            204: {
++                headers: {
++                    [name: string]: unknown;
++                };
++                content?: never;
++            };
++            401: components["responses"]["AuthenticationException"];
++            403: components["responses"]["AuthorizationException"];
++            422: components["responses"]["ValidationException"];
++            /** @description Too many requests */
++            429: {
++                headers: {
++                    [name: string]: unknown;
++                };
++                content: {
++                    "application/json": {
++                        /** @description Error overview. */
++                        message: string;
++                    };
++                };
++            };
++        };
++    };
++    "guardian.me.approvals.index": {
++        parameters: {
++            query?: {
++                status?: components["schemas"]["ApprovalStatus"] | null;
++                per_page?: number | null;
++                page?: number | null;
++            };
++            header?: never;
++            path?: never;
++            cookie?: never;
++        };
++        requestBody?: never;
++        responses: {
++            /** @description Paginated set of `ApprovalResource` */
++            200: {
++                headers: {
++                    [name: string]: unknown;
++                };
++                content: {
++                    "application/json": {
++                        data: components["schemas"]["ApprovalResource"][];
++                        links: {
++                            first: string | null;
++                            last: string | null;
++                            next: string | null;
++                            prev: string | null;
++                        };
++                        meta: {
++                            current_page: number;
++                            from: number | null;
++                            last_page: number;
++                            /** @description Generated paginator links. */
++                            links: {
++                                active: boolean;
++                                label: string;
++                                url: string | null;
++                            }[];
++                            /** @description Base path for paginator generated URLs. */
++                            path: string | null;
++                            /** @description Number of items shown per page. */
++                            per_page: number;
++                            /** @description Number of the last item in the slice. */
++                            to: number | null;
++                            /** @description Total number of items being paginated. */
++                            total: number;
++                        };
++                    };
++                };
++            };
++            401: components["responses"]["AuthenticationException"];
++            403: components["responses"]["AuthorizationException"];
++            422: components["responses"]["ValidationException"];
++            /** @description Too many requests */
++            429: {
++                headers: {
++                    [name: string]: unknown;
++                };
++                content: {
++                    "application/json": {
++                        /** @description Error overview. */
++                        message: string;
++                    };
++                };
++            };
++        };
++    };
++    "guardian.me.destinations.index": {
++        parameters: {
++            query?: never;
++            header?: never;
++            path?: never;
++            cookie?: never;
++        };
++        requestBody?: never;
++        responses: {
++            /** @description Array of `VerifiedDestinationResource` */
++            200: {
++                headers: {
++                    [name: string]: unknown;
++                };
++                content: {
++                    "application/json": {
++                        data: components["schemas"]["VerifiedDestinationResource"][];
++                    };
++                };
++            };
++            401: components["responses"]["AuthenticationException"];
++            403: components["responses"]["AuthorizationException"];
++            422: components["responses"]["ValidationException"];
++            /** @description Too many requests */
++            429: {
++                headers: {
++                    [name: string]: unknown;
++                };
++                content: {
++                    "application/json": {
++                        /** @description Error overview. */
++                        message: string;
++                    };
++                };
++            };
++        };
++    };
++    "guardian.me.destinations.store": {
++        parameters: {
++            query?: never;
++            header?: never;
++            path?: never;
++            cookie?: never;
++        };
++        requestBody: {
++            content: {
++                "application/json": components["schemas"]["StoreDestinationRequest"];
++            };
++        };
++        responses: {
++            /** @description `VerifiedDestinationResource` */
++            202: {
++                headers: {
++                    [name: string]: unknown;
++                };
++                content: {
++                    "application/json": {
++                        data: components["schemas"]["VerifiedDestinationResource"];
++                    };
++                };
++            };
++            401: components["responses"]["AuthenticationException"];
++            403: components["responses"]["AuthorizationException"];
++            422: components["responses"]["ValidationException"];
++            /** @description Too many requests */
++            429: {
++                headers: {
++                    [name: string]: unknown;
++                };
++                content: {
++                    "application/json": {
++                        /** @description Error overview. */
++                        message: string;
++                    };
++                };
++            };
++        };
++    };
++    "guardian.me.destinations.destroy": {
++        parameters: {
++            query?: never;
++            header?: never;
++            path: {
++                destination: string;
++            };
++            cookie?: never;
++        };
++        requestBody?: never;
++        responses: {
++            /** @description No content */
++            204: {
++                headers: {
++                    [name: string]: unknown;
++                };
++                content?: never;
++            };
++            401: components["responses"]["AuthenticationException"];
++            403: components["responses"]["AuthorizationException"];
++            422: components["responses"]["ValidationException"];
++            /** @description Too many requests */
++            429: {
++                headers: {
++                    [name: string]: unknown;
++                };
++                content: {
++                    "application/json": {
++                        /** @description Error overview. */
++                        message: string;
++                    };
++                };
++            };
++        };
++    };
++    "guardian.me.destinations.verify": {
++        parameters: {
++            query?: never;
++            header?: never;
++            path: {
++                destination: string;
++            };
++            cookie?: never;
++        };
++        requestBody: {
++            content: {
++                "application/json": components["schemas"]["VerifyDestinationRequest"];
++            };
++        };
++        responses: {
++            /** @description `VerifiedDestinationResource` */
++            200: {
++                headers: {
++                    [name: string]: unknown;
++                };
++                content: {
++                    "application/json": {
++                        data: components["schemas"]["VerifiedDestinationResource"];
++                    };
++                };
++            };
++            401: components["responses"]["AuthenticationException"];
++            403: components["responses"]["AuthorizationException"];
++            422: components["responses"]["ValidationException"];
++            /** @description Too many requests */
++            429: {
++                headers: {
++                    [name: string]: unknown;
++                };
++                content: {
++                    "application/json": {
++                        /** @description Error overview. */
++                        message: string;
++                    };
++                };
++            };
++        };
++    };
+     "guardian.me.security-events.index": {
+         parameters: {
+             query?: {
+diff --git a/openapi.json b/openapi.json
+index 1a9bb48..7d9f301 100644
+--- a/openapi.json
++++ b/openapi.json
+@@ -71,6 +71,349 @@
+             }
+         },
+         "schemas": {
++            "ApprovalChallengeResource": {
++                "properties": {
++                    "approval": {
++                        "$ref": "#/components/schemas/ApprovalResource"
++                    },
++                    "methods": {
++                        "items": {
++                            "type": "string"
++                        },
++                        "type": "array"
++                    },
++                    "passkey_options": {
++                        "additionalProperties": {},
++                        "type": [
++                            "object",
++                            "null"
++                        ]
++                    }
++                },
++                "required": [
++                    "approval",
++                    "methods",
++                    "passkey_options"
++                ],
++                "title": "ApprovalChallengeResource",
++                "type": "object"
++            },
++            "ApprovalEventResource": {
++                "properties": {
++                    "actor_id": {
++                        "type": [
++                            "string",
++                            "null"
++                        ]
++                    },
++                    "context": {
++                        "additionalProperties": {},
++                        "type": "object"
++                    },
++                    "created_at": {
++                        "type": "string"
++                    },
++                    "id": {
++                        "type": "string"
++                    },
++                    "method": {
++                        "type": [
++                            "string",
++                            "null"
++                        ]
++                    },
++                    "type": {
++                        "enum": [
++                            "requested",
++                            "challenge_sent",
++                            "delivery_failed",
++                            "approved",
++                            "wrong_code",
++                            "denied",
++                            "expired",
++                            "cancelled",
++                            "bypassed",
++                            "skipped",
++                            "consumed",
++                            "rate_limited"
++                        ],
++                        "type": "string"
++                    }
++                },
++                "required": [
++                    "id",
++                    "type",
++                    "method",
++                    "actor_id",
++                    "context",
++                    "created_at"
++                ],
++                "title": "ApprovalEventResource",
++                "type": "object"
++            },
++            "ApprovalMode": {
++                "description": "What an approval policy asks of an action (D-002): `required` (always an approval, opt-outs ignored), `optional_opt_out` (an approval unless the holder opted out) or `off` (no approval).\n",
++                "enum": [
++                    "required",
++                    "optional_opt_out",
++                    "off"
++                ],
++                "title": "ApprovalMode",
++                "type": "string"
++            },
++            "ApprovalOptOutResource": {
++                "properties": {
++                    "accepted_at": {
++                        "type": "string"
++                    },
++                    "action": {
++                        "type": "string"
++                    },
++                    "id": {
++                        "type": "string"
++                    },
++                    "notice_version": {
++                        "type": "string"
++                    },
++                    "revoked_at": {
++                        "type": [
++                            "string",
++                            "null"
++                        ]
++                    },
++                    "source": {
++                        "type": "string"
++                    }
++                },
++                "required": [
++                    "id",
++                    "action",
++                    "notice_version",
++                    "source",
++                    "accepted_at",
++                    "revoked_at"
++                ],
++                "title": "ApprovalOptOutResource",
++                "type": "object"
++            },
++            "ApprovalPolicyResource": {
++                "properties": {
++                    "action": {
++                        "type": "string"
++                    },
++                    "created_at": {
++                        "type": "string"
++                    },
++                    "id": {
++                        "type": "string"
++                    },
++                    "min_method": {
++                        "type": [
++                            "string",
++                            "null"
++                        ]
++                    },
++                    "mode": {
++                        "enum": [
++                            "required",
++                            "optional_opt_out",
++                            "off"
++                        ],
++                        "type": "string"
++                    },
++                    "role": {
++                        "type": [
++                            "string",
++                            "null"
++                        ]
++                    },
++                    "scope_id": {
++                        "type": [
++                            "string",
++                            "null"
++                        ]
++                    },
++                    "scope_type": {
++                        "type": [
++                            "string",
++                            "null"
++                        ]
++                    },
++                    "updated_at": {
++                        "type": "string"
++                    }
++                },
++                "required": [
++                    "id",
++                    "action",
++                    "scope_type",
++                    "scope_id",
++                    "role",
++                    "mode",
++                    "min_method",
++                    "created_at",
++                    "updated_at"
++                ],
++                "title": "ApprovalPolicyResource",
++                "type": "object"
++            },
++            "ApprovalResource": {
++                "properties": {
++                    "action": {
++                        "type": "string"
++                    },
++                    "actor_id": {
++                        "type": [
++                            "string",
++                            "null"
++                        ]
++                    },
++                    "approved_at": {
++                        "type": [
++                            "string",
++                            "null"
++                        ]
++                    },
++                    "attempts": {
++                        "type": "integer"
++                    },
++                    "consumed_at": {
++                        "type": [
++                            "string",
++                            "null"
++                        ]
++                    },
++                    "created_at": {
++                        "type": "string"
++                    },
++                    "destination": {
++                        "type": [
++                            "string",
++                            "null"
++                        ]
++                    },
++                    "end_reason": {
++                        "type": [
++                            "string",
++                            "null"
++                        ]
++                    },
++                    "ended_at": {
++                        "type": [
++                            "string",
++                            "null"
++                        ]
++                    },
++                    "events": {
++                        "items": {
++                            "$ref": "#/components/schemas/ApprovalEventResource"
++                        },
++                        "type": [
++                            "array",
++                            "null"
++                        ]
++                    },
++                    "expires_at": {
++                        "type": "string"
++                    },
++                    "holder_id": {
++                        "type": "string"
++                    },
++                    "id": {
++                        "type": "string"
++                    },
++                    "max_attempts": {
++                        "type": "integer"
++                    },
++                    "method": {
++                        "type": [
++                            "string",
++                            "null"
++                        ]
++                    },
++                    "status": {
++                        "enum": [
++                            "pending",
++                            "approved",
++                            "consumed",
++                            "denied",
++                            "expired",
++                            "cancelled",
++                            "bypassed",
++                            "skipped"
++                        ],
++                        "type": "string"
++                    },
++                    "summary": {
++                        "additionalProperties": {
++                            "type": "string"
++                        },
++                        "type": "object"
++                    },
++                    "title": {
++                        "type": "string"
++                    }
++                },
++                "required": [
++                    "id",
++                    "action",
++                    "holder_id",
++                    "actor_id",
++                    "status",
++                    "title",
++                    "summary",
++                    "method",
++                    "destination",
++                    "expires_at",
++                    "attempts",
++                    "max_attempts",
++                    "approved_at",
++                    "consumed_at",
++                    "ended_at",
++                    "end_reason",
++                    "created_at",
++                    "events"
++                ],
++                "title": "ApprovalResource",
++                "type": "object"
++            },
++            "ApprovalStatus": {
++                "description": "Where an approval is in its lifecycle: `pending \u2192 approved \u2192 consumed`, or it ends `denied`, `expired` or `cancelled`. `bypassed` (staff ran it for the holder) and `skipped` (the holder opted out) are approvals that never needed a code; both end consumed with the work.\n",
++                "enum": [
++                    "pending",
++                    "approved",
++                    "consumed",
++                    "denied",
++                    "expired",
++                    "cancelled",
++                    "bypassed",
++                    "skipped"
++                ],
++                "title": "ApprovalStatus",
++                "type": "string"
++            },
++            "ApproveApprovalRequest": {
++                "properties": {
++                    "assertion": {
++                        "items": {
++                            "type": "string"
++                        },
++                        "type": [
++                            "array",
++                            "null"
++                        ]
++                    },
++                    "code": {
++                        "maxLength": 64,
++                        "type": [
++                            "string",
++                            "null"
++                        ]
++                    }
++                },
++                "title": "ApproveApprovalRequest",
++                "type": "object"
++            },
+             "CheckPasswordRequest": {
+                 "description": "Check a password against the policy, for anyone (a registration form),\nwith the history of a signed-in caller. Limited to\n`guardian.passwords.check_per_minute` per user, or per address for\nguests.",
+                 "properties": {
+@@ -692,7 +1035,16 @@
+                             "token.issued",
+                             "token.revoked",
+                             "ip.denied",
+-                            "lockout.cleared"
++                            "lockout.cleared",
++                            "approval.approved",
++                            "approval.denied",
++                            "approval.failed",
++                            "approval.bypassed",
++                            "approval.skipped",
++                            "approval.opt_out_recorded",
++                            "approval.opt_out_revoked",
++                            "destination.verified",
++                            "destination.removed"
+                         ],
+                         "type": "string"
+                     },
+@@ -746,21 +1098,43 @@
+                     "token.issued",
+                     "token.revoked",
+                     "ip.denied",
+-                    "lockout.cleared"
++                    "lockout.cleared",
++                    "approval.approved",
++                    "approval.denied",
++                    "approval.failed",
++                    "approval.bypassed",
++                    "approval.skipped",
++                    "approval.opt_out_recorded",
++                    "approval.opt_out_revoked",
++                    "destination.verified",
++                    "destination.removed"
+                 ],
+                 "title": "SecurityEventType",
+                 "type": "string"
+             },
+-            "SendChallengeCodeRequest": {
++            "SendApprovalChallengeRequest": {
+                 "properties": {
+                     "method": {
+-                        "enum": [
+-                            "email",
+-                            "sms"
+-                        ],
+-                        "type": "string"
+-                    }
+-                },
++                        "maxLength": 32,
++                        "type": [
++                            "string",
++                            "null"
++                        ]
++                    }
++                },
++                "title": "SendApprovalChallengeRequest",
++                "type": "object"
++            },
++            "SendChallengeCodeRequest": {
++                "properties": {
++                    "method": {
++                        "enum": [
++                            "email",
++                            "sms"
++                        ],
++                        "type": "string"
++                    }
++                },
+                 "required": [
+                     "method"
+                 ],
+@@ -968,6 +1342,100 @@
+                 "title": "SsoIdentityResource",
+                 "type": "object"
+             },
++            "StoreApprovalOptOutRequest": {
++                "properties": {
++                    "action": {
++                        "maxLength": 64,
++                        "type": "string"
++                    },
++                    "notice_version": {
++                        "maxLength": 32,
++                        "type": "string"
++                    }
++                },
++                "required": [
++                    "action",
++                    "notice_version"
++                ],
++                "title": "StoreApprovalOptOutRequest",
++                "type": "object"
++            },
++            "StoreApprovalPolicyRequest": {
++                "properties": {
++                    "action": {
++                        "maxLength": 64,
++                        "pattern": "^(\\*|[a-z0-9]+(?:[._-][a-z0-9]+)*)$",
++                        "type": "string"
++                    },
++                    "min_method": {
++                        "maxLength": 32,
++                        "type": [
++                            "string",
++                            "null"
++                        ]
++                    },
++                    "mode": {
++                        "$ref": "#/components/schemas/ApprovalMode"
++                    },
++                    "role": {
++                        "maxLength": 255,
++                        "type": [
++                            "string",
++                            "null"
++                        ]
++                    },
++                    "scope_id": {
++                        "pattern": "^[\\w\\-]{1,64}$",
++                        "type": [
++                            "string",
++                            "null"
++                        ]
++                    },
++                    "scope_type": {
++                        "maxLength": 255,
++                        "type": [
++                            "string",
++                            "null"
++                        ]
++                    }
++                },
++                "required": [
++                    "mode"
++                ],
++                "title": "StoreApprovalPolicyRequest",
++                "type": "object"
++            },
++            "StoreDestinationRequest": {
++                "properties": {
++                    "destination": {
++                        "anyOf": [
++                            {
++                                "maxLength": 255,
++                                "pattern": "^\\+[1-9]\\d{6,14}$",
++                                "type": "string"
++                            },
++                            {
++                                "format": "email",
++                                "maxLength": 255,
++                                "type": "string"
++                            }
++                        ]
++                    },
++                    "type": {
++                        "enum": [
++                            "email",
++                            "sms"
++                        ],
++                        "type": "string"
++                    }
++                },
++                "required": [
++                    "type",
++                    "destination"
++                ],
++                "title": "StoreDestinationRequest",
++                "type": "object"
++            },
+             "StoreIpRuleRequest": {
+                 "properties": {
+                     "action": {
+@@ -1797,6 +2265,54 @@
+                 ],
+                 "title": "UserSummaryResource",
+                 "type": "object"
++            },
++            "VerifiedDestinationResource": {
++                "properties": {
++                    "created_at": {
++                        "type": "string"
++                    },
++                    "destination": {
++                        "type": "string"
++                    },
++                    "id": {
++                        "type": "string"
++                    },
++                    "type": {
++                        "type": "string"
++                    },
++                    "verified": {
++                        "type": "boolean"
++                    },
++                    "verified_at": {
++                        "type": [
++                            "string",
++                            "null"
++                        ]
++                    }
++                },
++                "required": [
++                    "id",
++                    "type",
++                    "destination",
++                    "verified",
++                    "verified_at",
++                    "created_at"
++                ],
++                "title": "VerifiedDestinationResource",
++                "type": "object"
++            },
++            "VerifyDestinationRequest": {
++                "properties": {
++                    "code": {
++                        "maxLength": 16,
++                        "type": "string"
++                    }
++                },
++                "required": [
++                    "code"
++                ],
++                "title": "VerifyDestinationRequest",
++                "type": "object"
+             }
+         }
+     },
+@@ -1807,10 +2323,21 @@
+     },
+     "openapi": "3.1.2",
+     "paths": {
+-        "/devices": {
++        "/approval-policies": {
+             "get": {
+-                "operationId": "guardian.devices.index",
++                "operationId": "guardian.approval-policies.index",
+                 "parameters": [
++                    {
++                        "in": "query",
++                        "name": "action",
++                        "schema": {
++                            "maxLength": 64,
++                            "type": [
++                                "string",
++                                "null"
++                            ]
++                        }
++                    },
+                     {
+                         "in": "query",
+                         "name": "per_page",
+@@ -1843,7 +2370,7 @@
+                                     "properties": {
+                                         "data": {
+                                             "items": {
+-                                                "$ref": "#/components/schemas/DeviceResource"
++                                                "$ref": "#/components/schemas/ApprovalPolicyResource"
+                                             },
+                                             "type": "array"
+                                         },
+@@ -1973,7 +2500,7 @@
+                                 }
+                             }
+                         },
+-                        "description": "Paginated set of `DeviceResource`"
++                        "description": "Paginated set of `ApprovalPolicyResource`"
+                     },
+                     "401": {
+                         "$ref": "#/components/responses/AuthenticationException"
+@@ -2004,19 +2531,84 @@
+                         "description": "Too many requests"
+                     }
+                 },
+-                "summary": "List the caller's devices",
++                "summary": "List approval policies",
+                 "tags": [
+-                    "Device"
++                    "ApprovalPolicy"
++                ]
++            },
++            "post": {
++                "operationId": "guardian.approval-policies.store",
++                "requestBody": {
++                    "content": {
++                        "application/json": {
++                            "schema": {
++                                "$ref": "#/components/schemas/StoreApprovalPolicyRequest"
++                            }
++                        }
++                    },
++                    "required": true
++                },
++                "responses": {
++                    "201": {
++                        "content": {
++                            "application/json": {
++                                "schema": {
++                                    "properties": {
++                                        "data": {
++                                            "$ref": "#/components/schemas/ApprovalPolicyResource"
++                                        }
++                                    },
++                                    "required": [
++                                        "data"
++                                    ],
++                                    "type": "object"
++                                }
++                            }
++                        },
++                        "description": "`ApprovalPolicyResource`"
++                    },
++                    "401": {
++                        "$ref": "#/components/responses/AuthenticationException"
++                    },
++                    "403": {
++                        "$ref": "#/components/responses/AuthorizationException"
++                    },
++                    "422": {
++                        "$ref": "#/components/responses/ValidationException"
++                    },
++                    "429": {
++                        "content": {
++                            "application/json": {
++                                "schema": {
++                                    "properties": {
++                                        "message": {
++                                            "description": "Error overview.",
++                                            "type": "string"
++                                        }
++                                    },
++                                    "required": [
++                                        "message"
++                                    ],
++                                    "type": "object"
++                                }
++                            }
++                        },
++                        "description": "Too many requests"
++                    }
++                },
++                "summary": "Create an approval policy",
++                "tags": [
++                    "ApprovalPolicy"
+                 ]
+             }
+         },
+-        "/devices/{device}": {
++        "/approval-policies/{policy}": {
+             "delete": {
+-                "operationId": "guardian.devices.destroy",
++                "operationId": "guardian.approval-policies.destroy",
+                 "parameters": [
+                     {
+                         "in": "path",
+-                        "name": "device",
++                        "name": "policy",
+                         "required": true,
+                         "schema": {
+                             "type": "string"
+@@ -2056,16 +2648,52 @@
+                         "description": "Too many requests"
+                     }
+                 },
+-                "summary": "Forget one of the caller's devices",
++                "summary": "Delete an approval policy",
+                 "tags": [
+-                    "Device"
++                    "ApprovalPolicy"
+                 ]
+             }
+         },
+-        "/ip-rules": {
++        "/approvals": {
+             "get": {
+-                "operationId": "guardian.ip-rules.index",
++                "operationId": "guardian.approvals.index",
+                 "parameters": [
++                    {
++                        "in": "query",
++                        "name": "status",
++                        "schema": {
++                            "anyOf": [
++                                {
++                                    "$ref": "#/components/schemas/ApprovalStatus"
++                                },
++                                {
++                                    "type": "null"
++                                }
++                            ]
++                        }
++                    },
++                    {
++                        "in": "query",
++                        "name": "action",
++                        "schema": {
++                            "maxLength": 64,
++                            "type": [
++                                "string",
++                                "null"
++                            ]
++                        }
++                    },
++                    {
++                        "in": "query",
++                        "name": "holder",
++                        "schema": {
++                            "pattern": "^[\\w\\-]{1,64}$",
++                            "type": [
++                                "string",
++                                "null"
++                            ]
++                        }
++                    },
+                     {
+                         "in": "query",
+                         "name": "per_page",
+@@ -2098,7 +2726,7 @@
+                                     "properties": {
+                                         "data": {
+                                             "items": {
+-                                                "$ref": "#/components/schemas/IpRuleResource"
++                                                "$ref": "#/components/schemas/ApprovalResource"
+                                             },
+                                             "type": "array"
+                                         },
+@@ -2228,7 +2856,7 @@
+                                 }
+                             }
+                         },
+-                        "description": "Paginated set of `IpRuleResource`"
++                        "description": "Paginated set of `ApprovalResource`"
+                     },
+                     "401": {
+                         "$ref": "#/components/responses/AuthenticationException"
+@@ -2259,31 +2887,1466 @@
+                         "description": "Too many requests"
+                     }
+                 },
+-                "summary": "List the IP allow and deny rules",
++                "summary": "List approvals, newest first",
+                 "tags": [
+-                    "LoginProtection"
++                    "Approval"
+                 ]
+-            },
+-            "post": {
+-                "operationId": "guardian.ip-rules.store",
+-                "requestBody": {
+-                    "content": {
++            }
++        },
++        "/approvals/{approval}": {
++            "get": {
++                "operationId": "guardian.approvals.show",
++                "parameters": [
++                    {
++                        "in": "path",
++                        "name": "approval",
++                        "required": true,
++                        "schema": {
++                            "type": "string"
++                        }
++                    }
++                ],
++                "responses": {
++                    "200": {
++                        "content": {
++                            "application/json": {
++                                "schema": {
++                                    "properties": {
++                                        "data": {
++                                            "$ref": "#/components/schemas/ApprovalResource"
++                                        }
++                                    },
++                                    "required": [
++                                        "data"
++                                    ],
++                                    "type": "object"
++                                }
++                            }
++                        },
++                        "description": "`ApprovalResource`"
++                    },
++                    "401": {
++                        "$ref": "#/components/responses/AuthenticationException"
++                    },
++                    "403": {
++                        "$ref": "#/components/responses/AuthorizationException"
++                    },
++                    "422": {
++                        "$ref": "#/components/responses/ValidationException"
++                    },
++                    "429": {
++                        "content": {
++                            "application/json": {
++                                "schema": {
++                                    "properties": {
++                                        "message": {
++                                            "description": "Error overview.",
++                                            "type": "string"
++                                        }
++                                    },
++                                    "required": [
++                                        "message"
++                                    ],
++                                    "type": "object"
++                                }
++                            }
++                        },
++                        "description": "Too many requests"
++                    }
++                },
++                "summary": "Show an approval with its trail",
++                "tags": [
++                    "Approval"
++                ]
++            }
++        },
++        "/approvals/{approval}/approve": {
++            "post": {
++                "operationId": "guardian.approvals.approve",
++                "parameters": [
++                    {
++                        "in": "path",
++                        "name": "approval",
++                        "required": true,
++                        "schema": {
++                            "type": "string"
++                        }
++                    }
++                ],
++                "requestBody": {
++                    "content": {
++                        "application/json": {
++                            "schema": {
++                                "$ref": "#/components/schemas/ApproveApprovalRequest"
++                            }
++                        }
++                    }
++                },
++                "responses": {
++                    "200": {
++                        "content": {
++                            "application/json": {
++                                "schema": {
++                                    "properties": {
++                                        "data": {
++                                            "$ref": "#/components/schemas/ApprovalResource"
++                                        }
++                                    },
++                                    "required": [
++                                        "data"
++                                    ],
++                                    "type": "object"
++                                }
++                            }
++                        },
++                        "description": "`ApprovalResource`"
++                    },
++                    "401": {
++                        "$ref": "#/components/responses/AuthenticationException"
++                    },
++                    "403": {
++                        "$ref": "#/components/responses/AuthorizationException"
++                    },
++                    "422": {
++                        "$ref": "#/components/responses/ValidationException"
++                    },
++                    "429": {
++                        "content": {
++                            "application/json": {
++                                "schema": {
++                                    "properties": {
++                                        "message": {
++                                            "description": "Error overview.",
++                                            "type": "string"
++                                        }
++                                    },
++                                    "required": [
++                                        "message"
++                                    ],
++                                    "type": "object"
++                                }
++                            }
++                        },
++                        "description": "Too many requests"
++                    }
++                },
++                "summary": "Approve one of your approvals with its code or a passkey assertion",
++                "tags": [
++                    "Approval"
++                ]
++            }
++        },
++        "/approvals/{approval}/cancel": {
++            "post": {
++                "operationId": "guardian.approvals.cancel",
++                "parameters": [
++                    {
++                        "in": "path",
++                        "name": "approval",
++                        "required": true,
++                        "schema": {
++                            "type": "string"
++                        }
++                    }
++                ],
++                "responses": {
++                    "200": {
++                        "content": {
++                            "application/json": {
++                                "schema": {
++                                    "properties": {
++                                        "data": {
++                                            "$ref": "#/components/schemas/ApprovalResource"
++                                        }
++                                    },
++                                    "required": [
++                                        "data"
++                                    ],
++                                    "type": "object"
++                                }
++                            }
++                        },
++                        "description": "`ApprovalResource`"
++                    },
++                    "401": {
++                        "$ref": "#/components/responses/AuthenticationException"
++                    },
++                    "403": {
++                        "$ref": "#/components/responses/AuthorizationException"
++                    },
++                    "422": {
++                        "$ref": "#/components/responses/ValidationException"
++                    },
++                    "429": {
++                        "content": {
++                            "application/json": {
++                                "schema": {
++                                    "properties": {
++                                        "message": {
++                                            "description": "Error overview.",
++                                            "type": "string"
++                                        }
++                                    },
++                                    "required": [
++                                        "message"
++                                    ],
++                                    "type": "object"
++                                }
++                            }
++                        },
++                        "description": "Too many requests"
++                    }
++                },
++                "summary": "Cancel an approval you hold or asked for",
++                "tags": [
++                    "Approval"
++                ]
++            }
++        },
++        "/approvals/{approval}/challenge": {
++            "post": {
++                "operationId": "guardian.approvals.challenge",
++                "parameters": [
++                    {
++                        "in": "path",
++                        "name": "approval",
++                        "required": true,
++                        "schema": {
++                            "type": "string"
++                        }
++                    }
++                ],
++                "requestBody": {
++                    "content": {
++                        "application/json": {
++                            "schema": {
++                                "$ref": "#/components/schemas/SendApprovalChallengeRequest"
++                            }
++                        }
++                    }
++                },
++                "responses": {
++                    "200": {
++                        "content": {
++                            "application/json": {
++                                "schema": {
++                                    "properties": {
++                                        "data": {
++                                            "$ref": "#/components/schemas/ApprovalChallengeResource"
++                                        }
++                                    },
++                                    "required": [
++                                        "data"
++                                    ],
++                                    "type": "object"
++                                }
++                            }
++                        },
++                        "description": "`ApprovalChallengeResource`"
++                    },
++                    "401": {
++                        "$ref": "#/components/responses/AuthenticationException"
++                    },
++                    "403": {
++                        "$ref": "#/components/responses/AuthorizationException"
++                    },
++                    "422": {
++                        "$ref": "#/components/responses/ValidationException"
++                    },
++                    "429": {
++                        "content": {
++                            "application/json": {
++                                "schema": {
++                                    "properties": {
++                                        "message": {
++                                            "description": "Error overview.",
++                                            "type": "string"
++                                        }
++                                    },
++                                    "required": [
++                                        "message"
++                                    ],
++                                    "type": "object"
++                                }
++                            }
++                        },
++                        "description": "Too many requests"
++                    }
++                },
++                "summary": "Send an approval's code again, or switch its method",
++                "tags": [
++                    "Approval"
++                ]
++            }
++        },
++        "/approvals/{approval}/deny": {
++            "post": {
++                "operationId": "guardian.approvals.deny",
++                "parameters": [
++                    {
++                        "in": "path",
++                        "name": "approval",
++                        "required": true,
++                        "schema": {
++                            "type": "string"
++                        }
++                    }
++                ],
++                "responses": {
++                    "200": {
++                        "content": {
++                            "application/json": {
++                                "schema": {
++                                    "properties": {
++                                        "data": {
++                                            "$ref": "#/components/schemas/ApprovalResource"
++                                        }
++                                    },
++                                    "required": [
++                                        "data"
++                                    ],
++                                    "type": "object"
++                                }
++                            }
++                        },
++                        "description": "`ApprovalResource`"
++                    },
++                    "401": {
++                        "$ref": "#/components/responses/AuthenticationException"
++                    },
++                    "403": {
++                        "$ref": "#/components/responses/AuthorizationException"
++                    },
++                    "422": {
++                        "$ref": "#/components/responses/ValidationException"
++                    },
++                    "429": {
++                        "content": {
++                            "application/json": {
++                                "schema": {
++                                    "properties": {
++                                        "message": {
++                                            "description": "Error overview.",
++                                            "type": "string"
++                                        }
++                                    },
++                                    "required": [
++                                        "message"
++                                    ],
++                                    "type": "object"
++                                }
++                            }
++                        },
++                        "description": "Too many requests"
++                    }
++                },
++                "summary": "Refuse one of your approvals",
++                "tags": [
++                    "Approval"
++                ]
++            }
++        },
++        "/devices": {
++            "get": {
++                "operationId": "guardian.devices.index",
++                "parameters": [
++                    {
++                        "in": "query",
++                        "name": "per_page",
++                        "schema": {
++                            "maximum": 200,
++                            "minimum": 1,
++                            "type": [
++                                "integer",
++                                "null"
++                            ]
++                        }
++                    },
++                    {
++                        "in": "query",
++                        "name": "page",
++                        "schema": {
++                            "minimum": 1,
++                            "type": [
++                                "integer",
++                                "null"
++                            ]
++                        }
++                    }
++                ],
++                "responses": {
++                    "200": {
++                        "content": {
++                            "application/json": {
++                                "schema": {
++                                    "properties": {
++                                        "data": {
++                                            "items": {
++                                                "$ref": "#/components/schemas/DeviceResource"
++                                            },
++                                            "type": "array"
++                                        },
++                                        "links": {
++                                            "properties": {
++                                                "first": {
++                                                    "type": [
++                                                        "string",
++                                                        "null"
++                                                    ]
++                                                },
++                                                "last": {
++                                                    "type": [
++                                                        "string",
++                                                        "null"
++                                                    ]
++                                                },
++                                                "next": {
++                                                    "type": [
++                                                        "string",
++                                                        "null"
++                                                    ]
++                                                },
++                                                "prev": {
++                                                    "type": [
++                                                        "string",
++                                                        "null"
++                                                    ]
++                                                }
++                                            },
++                                            "required": [
++                                                "first",
++                                                "last",
++                                                "prev",
++                                                "next"
++                                            ],
++                                            "type": "object"
++                                        },
++                                        "meta": {
++                                            "properties": {
++                                                "current_page": {
++                                                    "minimum": 1,
++                                                    "type": "integer"
++                                                },
++                                                "from": {
++                                                    "minimum": 1,
++                                                    "type": [
++                                                        "integer",
++                                                        "null"
++                                                    ]
++                                                },
++                                                "last_page": {
++                                                    "minimum": 1,
++                                                    "type": "integer"
++                                                },
++                                                "links": {
++                                                    "description": "Generated paginator links.",
++                                                    "items": {
++                                                        "properties": {
++                                                            "active": {
++                                                                "type": "boolean"
++                                                            },
++                                                            "label": {
++                                                                "type": "string"
++                                                            },
++                                                            "url": {
++                                                                "type": [
++                                                                    "string",
++                                                                    "null"
++                                                                ]
++                                                            }
++                                                        },
++                                                        "required": [
++                                                            "url",
++                                                            "label",
++                                                            "active"
++                                                        ],
++                                                        "type": "object"
++                                                    },
++                                                    "type": "array"
++                                                },
++                                                "path": {
++                                                    "description": "Base path for paginator generated URLs.",
++                                                    "type": [
++                                                        "string",
++                                                        "null"
++                                                    ]
++                                                },
++                                                "per_page": {
++                                                    "description": "Number of items shown per page.",
++                                                    "minimum": 0,
++                                                    "type": "integer"
++                                                },
++                                                "to": {
++                                                    "description": "Number of the last item in the slice.",
++                                                    "minimum": 1,
++                                                    "type": [
++                                                        "integer",
++                                                        "null"
++                                                    ]
++                                                },
++                                                "total": {
++                                                    "description": "Total number of items being paginated.",
++                                                    "minimum": 0,
++                                                    "type": "integer"
++                                                }
++                                            },
++                                            "required": [
++                                                "current_page",
++                                                "from",
++                                                "last_page",
++                                                "links",
++                                                "path",
++                                                "per_page",
++                                                "to",
++                                                "total"
++                                            ],
++                                            "type": "object"
++                                        }
++                                    },
++                                    "required": [
++                                        "data",
++                                        "links",
++                                        "meta"
++                                    ],
++                                    "type": "object"
++                                }
++                            }
++                        },
++                        "description": "Paginated set of `DeviceResource`"
++                    },
++                    "401": {
++                        "$ref": "#/components/responses/AuthenticationException"
++                    },
++                    "403": {
++                        "$ref": "#/components/responses/AuthorizationException"
++                    },
++                    "422": {
++                        "$ref": "#/components/responses/ValidationException"
++                    },
++                    "429": {
++                        "content": {
++                            "application/json": {
++                                "schema": {
++                                    "properties": {
++                                        "message": {
++                                            "description": "Error overview.",
++                                            "type": "string"
++                                        }
++                                    },
++                                    "required": [
++                                        "message"
++                                    ],
++                                    "type": "object"
++                                }
++                            }
++                        },
++                        "description": "Too many requests"
++                    }
++                },
++                "summary": "List the caller's devices",
++                "tags": [
++                    "Device"
++                ]
++            }
++        },
++        "/devices/{device}": {
++            "delete": {
++                "operationId": "guardian.devices.destroy",
++                "parameters": [
++                    {
++                        "in": "path",
++                        "name": "device",
++                        "required": true,
++                        "schema": {
++                            "type": "string"
++                        }
++                    }
++                ],
++                "responses": {
++                    "204": {
++                        "description": "No content"
++                    },
++                    "401": {
++                        "$ref": "#/components/responses/AuthenticationException"
++                    },
++                    "403": {
++                        "$ref": "#/components/responses/AuthorizationException"
++                    },
++                    "422": {
++                        "$ref": "#/components/responses/ValidationException"
++                    },
++                    "429": {
++                        "content": {
++                            "application/json": {
++                                "schema": {
++                                    "properties": {
++                                        "message": {
++                                            "description": "Error overview.",
++                                            "type": "string"
++                                        }
++                                    },
++                                    "required": [
++                                        "message"
++                                    ],
++                                    "type": "object"
++                                }
++                            }
++                        },
++                        "description": "Too many requests"
++                    }
++                },
++                "summary": "Forget one of the caller's devices",
++                "tags": [
++                    "Device"
++                ]
++            }
++        },
++        "/ip-rules": {
++            "get": {
++                "operationId": "guardian.ip-rules.index",
++                "parameters": [
++                    {
++                        "in": "query",
++                        "name": "per_page",
++                        "schema": {
++                            "maximum": 200,
++                            "minimum": 1,
++                            "type": [
++                                "integer",
++                                "null"
++                            ]
++                        }
++                    },
++                    {
++                        "in": "query",
++                        "name": "page",
++                        "schema": {
++                            "minimum": 1,
++                            "type": [
++                                "integer",
++                                "null"
++                            ]
++                        }
++                    }
++                ],
++                "responses": {
++                    "200": {
++                        "content": {
++                            "application/json": {
++                                "schema": {
++                                    "properties": {
++                                        "data": {
++                                            "items": {
++                                                "$ref": "#/components/schemas/IpRuleResource"
++                                            },
++                                            "type": "array"
++                                        },
++                                        "links": {
++                                            "properties": {
++                                                "first": {
++                                                    "type": [
++                                                        "string",
++                                                        "null"
++                                                    ]
++                                                },
++                                                "last": {
++                                                    "type": [
++                                                        "string",
++                                                        "null"
++                                                    ]
++                                                },
++                                                "next": {
++                                                    "type": [
++                                                        "string",
++                                                        "null"
++                                                    ]
++                                                },
++                                                "prev": {
++                                                    "type": [
++                                                        "string",
++                                                        "null"
++                                                    ]
++                                                }
++                                            },
++                                            "required": [
++                                                "first",
++                                                "last",
++                                                "prev",
++                                                "next"
++                                            ],
++                                            "type": "object"
++                                        },
++                                        "meta": {
++                                            "properties": {
++                                                "current_page": {
++                                                    "minimum": 1,
++                                                    "type": "integer"
++                                                },
++                                                "from": {
++                                                    "minimum": 1,
++                                                    "type": [
++                                                        "integer",
++                                                        "null"
++                                                    ]
++                                                },
++                                                "last_page": {
++                                                    "minimum": 1,
++                                                    "type": "integer"
++                                                },
++                                                "links": {
++                                                    "description": "Generated paginator links.",
++                                                    "items": {
++                                                        "properties": {
++                                                            "active": {
++                                                                "type": "boolean"
++                                                            },
++                                                            "label": {
++                                                                "type": "string"
++                                                            },
++                                                            "url": {
++                                                                "type": [
++                                                                    "string",
++                                                                    "null"
++                                                                ]
++                                                            }
++                                                        },
++                                                        "required": [
++                                                            "url",
++                                                            "label",
++                                                            "active"
++                                                        ],
++                                                        "type": "object"
++                                                    },
++                                                    "type": "array"
++                                                },
++                                                "path": {
++                                                    "description": "Base path for paginator generated URLs.",
++                                                    "type": [
++                                                        "string",
++                                                        "null"
++                                                    ]
++                                                },
++                                                "per_page": {
++                                                    "description": "Number of items shown per page.",
++                                                    "minimum": 0,
++                                                    "type": "integer"
++                                                },
++                                                "to": {
++                                                    "description": "Number of the last item in the slice.",
++                                                    "minimum": 1,
++                                                    "type": [
++                                                        "integer",
++                                                        "null"
++                                                    ]
++                                                },
++                                                "total": {
++                                                    "description": "Total number of items being paginated.",
++                                                    "minimum": 0,
++                                                    "type": "integer"
++                                                }
++                                            },
++                                            "required": [
++                                                "current_page",
++                                                "from",
++                                                "last_page",
++                                                "links",
++                                                "path",
++                                                "per_page",
++                                                "to",
++                                                "total"
++                                            ],
++                                            "type": "object"
++                                        }
++                                    },
++                                    "required": [
++                                        "data",
++                                        "links",
++                                        "meta"
++                                    ],
++                                    "type": "object"
++                                }
++                            }
++                        },
++                        "description": "Paginated set of `IpRuleResource`"
++                    },
++                    "401": {
++                        "$ref": "#/components/responses/AuthenticationException"
++                    },
++                    "403": {
++                        "$ref": "#/components/responses/AuthorizationException"
++                    },
++                    "422": {
++                        "$ref": "#/components/responses/ValidationException"
++                    },
++                    "429": {
++                        "content": {
++                            "application/json": {
++                                "schema": {
++                                    "properties": {
++                                        "message": {
++                                            "description": "Error overview.",
++                                            "type": "string"
++                                        }
++                                    },
++                                    "required": [
++                                        "message"
++                                    ],
++                                    "type": "object"
++                                }
++                            }
++                        },
++                        "description": "Too many requests"
++                    }
++                },
++                "summary": "List the IP allow and deny rules",
++                "tags": [
++                    "LoginProtection"
++                ]
++            },
++            "post": {
++                "operationId": "guardian.ip-rules.store",
++                "requestBody": {
++                    "content": {
++                        "application/json": {
++                            "schema": {
++                                "$ref": "#/components/schemas/StoreIpRuleRequest"
++                            }
++                        }
++                    },
++                    "required": true
++                },
++                "responses": {
++                    "201": {
++                        "content": {
++                            "application/json": {
++                                "schema": {
++                                    "properties": {
++                                        "data": {
++                                            "$ref": "#/components/schemas/IpRuleResource"
++                                        }
++                                    },
++                                    "required": [
++                                        "data"
++                                    ],
++                                    "type": "object"
++                                }
++                            }
++                        },
++                        "description": "`IpRuleResource`"
++                    },
++                    "401": {
++                        "$ref": "#/components/responses/AuthenticationException"
++                    },
++                    "403": {
++                        "$ref": "#/components/responses/AuthorizationException"
++                    },
++                    "422": {
++                        "$ref": "#/components/responses/ValidationException"
++                    },
++                    "429": {
++                        "content": {
++                            "application/json": {
++                                "schema": {
++                                    "properties": {
++                                        "message": {
++                                            "description": "Error overview.",
++                                            "type": "string"
++                                        }
++                                    },
++                                    "required": [
++                                        "message"
++                                    ],
++                                    "type": "object"
++                                }
++                            }
++                        },
++                        "description": "Too many requests"
++                    }
++                },
++                "summary": "Add an IP allow or deny rule",
++                "tags": [
++                    "LoginProtection"
++                ]
++            }
++        },
++        "/ip-rules/{rule}": {
++            "delete": {
++                "operationId": "guardian.ip-rules.destroy",
++                "parameters": [
++                    {
++                        "in": "path",
++                        "name": "rule",
++                        "required": true,
++                        "schema": {
++                            "type": "string"
++                        }
++                    }
++                ],
++                "responses": {
++                    "204": {
++                        "description": "No content"
++                    },
++                    "401": {
++                        "$ref": "#/components/responses/AuthenticationException"
++                    },
++                    "403": {
++                        "$ref": "#/components/responses/AuthorizationException"
++                    },
++                    "422": {
++                        "$ref": "#/components/responses/ValidationException"
++                    },
++                    "429": {
++                        "content": {
++                            "application/json": {
++                                "schema": {
++                                    "properties": {
++                                        "message": {
++                                            "description": "Error overview.",
++                                            "type": "string"
++                                        }
++                                    },
++                                    "required": [
++                                        "message"
++                                    ],
++                                    "type": "object"
++                                }
++                            }
++                        },
++                        "description": "Too many requests"
++                    }
++                },
++                "summary": "Delete an IP rule",
++                "tags": [
++                    "LoginProtection"
++                ]
++            }
++        },
++        "/lockouts": {
++            "delete": {
++                "operationId": "guardian.lockouts.destroy",
++                "parameters": [
++                    {
++                        "in": "query",
++                        "name": "identifier",
++                        "required": true,
++                        "schema": {
++                            "maxLength": 255,
++                            "type": "string"
++                        }
++                    }
++                ],
++                "responses": {
++                    "204": {
++                        "description": "No content"
++                    },
++                    "401": {
++                        "$ref": "#/components/responses/AuthenticationException"
++                    },
++                    "403": {
++                        "$ref": "#/components/responses/AuthorizationException"
++                    },
++                    "422": {
++                        "$ref": "#/components/responses/ValidationException"
++                    },
++                    "429": {
++                        "content": {
++                            "application/json": {
++                                "schema": {
++                                    "properties": {
++                                        "message": {
++                                            "description": "Error overview.",
++                                            "type": "string"
++                                        }
++                                    },
++                                    "required": [
++                                        "message"
++                                    ],
++                                    "type": "object"
++                                }
++                            }
++                        },
++                        "description": "Too many requests"
++                    }
++                },
++                "summary": "Clear the login lockout of an identifier or address",
++                "tags": [
++                    "LoginProtection"
++                ]
++            }
++        },
++        "/me/approval-opt-outs": {
++            "get": {
++                "operationId": "guardian.me.approval-opt-outs.index",
++                "responses": {
++                    "200": {
++                        "content": {
++                            "application/json": {
++                                "schema": {
++                                    "properties": {
++                                        "data": {
++                                            "items": {
++                                                "$ref": "#/components/schemas/ApprovalOptOutResource"
++                                            },
++                                            "type": "array"
++                                        }
++                                    },
++                                    "required": [
++                                        "data"
++                                    ],
++                                    "type": "object"
++                                }
++                            }
++                        },
++                        "description": "Array of `ApprovalOptOutResource`"
++                    },
++                    "401": {
++                        "$ref": "#/components/responses/AuthenticationException"
++                    },
++                    "403": {
++                        "$ref": "#/components/responses/AuthorizationException"
++                    },
++                    "422": {
++                        "$ref": "#/components/responses/ValidationException"
++                    },
++                    "429": {
++                        "content": {
++                            "application/json": {
++                                "schema": {
++                                    "properties": {
++                                        "message": {
++                                            "description": "Error overview.",
++                                            "type": "string"
++                                        }
++                                    },
++                                    "required": [
++                                        "message"
++                                    ],
++                                    "type": "object"
++                                }
++                            }
++                        },
++                        "description": "Too many requests"
++                    }
++                },
++                "summary": "List the caller's approval opt-outs",
++                "tags": [
++                    "ApprovalOptOut"
++                ]
++            },
++            "post": {
++                "operationId": "guardian.me.approval-opt-outs.store",
++                "requestBody": {
++                    "content": {
++                        "application/json": {
++                            "schema": {
++                                "$ref": "#/components/schemas/StoreApprovalOptOutRequest"
++                            }
++                        }
++                    },
++                    "required": true
++                },
++                "responses": {
++                    "201": {
++                        "content": {
++                            "application/json": {
++                                "schema": {
++                                    "properties": {
++                                        "data": {
++                                            "$ref": "#/components/schemas/ApprovalOptOutResource"
++                                        }
++                                    },
++                                    "required": [
++                                        "data"
++                                    ],
++                                    "type": "object"
++                                }
++                            }
++                        },
++                        "description": "`ApprovalOptOutResource`"
++                    },
++                    "401": {
++                        "$ref": "#/components/responses/AuthenticationException"
++                    },
++                    "403": {
++                        "$ref": "#/components/responses/AuthorizationException"
++                    },
++                    "422": {
++                        "$ref": "#/components/responses/ValidationException"
++                    },
++                    "429": {
++                        "content": {
++                            "application/json": {
++                                "schema": {
++                                    "properties": {
++                                        "message": {
++                                            "description": "Error overview.",
++                                            "type": "string"
++                                        }
++                                    },
++                                    "required": [
++                                        "message"
++                                    ],
++                                    "type": "object"
++                                }
++                            }
++                        },
++                        "description": "Too many requests"
++                    }
++                },
++                "summary": "Opt out of approvals for an action, accepting its notice",
++                "tags": [
++                    "ApprovalOptOut"
++                ]
++            }
++        },
++        "/me/approval-opt-outs/{action}": {
++            "delete": {
++                "operationId": "guardian.me.approval-opt-outs.destroy",
++                "parameters": [
++                    {
++                        "in": "path",
++                        "name": "action",
++                        "required": true,
++                        "schema": {
++                            "type": "string"
++                        }
++                    }
++                ],
++                "responses": {
++                    "204": {
++                        "description": "No content"
++                    },
++                    "401": {
++                        "$ref": "#/components/responses/AuthenticationException"
++                    },
++                    "403": {
++                        "$ref": "#/components/responses/AuthorizationException"
++                    },
++                    "422": {
++                        "$ref": "#/components/responses/ValidationException"
++                    },
++                    "429": {
++                        "content": {
++                            "application/json": {
++                                "schema": {
++                                    "properties": {
++                                        "message": {
++                                            "description": "Error overview.",
++                                            "type": "string"
++                                        }
++                                    },
++                                    "required": [
++                                        "message"
++                                    ],
++                                    "type": "object"
++                                }
++                            }
++                        },
++                        "description": "Too many requests"
++                    }
++                },
++                "summary": "Revoke an opt-out: the action needs approval again",
++                "tags": [
++                    "ApprovalOptOut"
++                ]
++            }
++        },
++        "/me/approvals": {
++            "get": {
++                "operationId": "guardian.me.approvals.index",
++                "parameters": [
++                    {
++                        "in": "query",
++                        "name": "status",
++                        "schema": {
++                            "anyOf": [
++                                {
++                                    "$ref": "#/components/schemas/ApprovalStatus"
++                                },
++                                {
++                                    "type": "null"
++                                }
++                            ]
++                        }
++                    },
++                    {
++                        "in": "query",
++                        "name": "per_page",
++                        "schema": {
++                            "maximum": 200,
++                            "minimum": 1,
++                            "type": [
++                                "integer",
++                                "null"
++                            ]
++                        }
++                    },
++                    {
++                        "in": "query",
++                        "name": "page",
++                        "schema": {
++                            "minimum": 1,
++                            "type": [
++                                "integer",
++                                "null"
++                            ]
++                        }
++                    }
++                ],
++                "responses": {
++                    "200": {
++                        "content": {
++                            "application/json": {
++                                "schema": {
++                                    "properties": {
++                                        "data": {
++                                            "items": {
++                                                "$ref": "#/components/schemas/ApprovalResource"
++                                            },
++                                            "type": "array"
++                                        },
++                                        "links": {
++                                            "properties": {
++                                                "first": {
++                                                    "type": [
++                                                        "string",
++                                                        "null"
++                                                    ]
++                                                },
++                                                "last": {
++                                                    "type": [
++                                                        "string",
++                                                        "null"
++                                                    ]
++                                                },
++                                                "next": {
++                                                    "type": [
++                                                        "string",
++                                                        "null"
++                                                    ]
++                                                },
++                                                "prev": {
++                                                    "type": [
++                                                        "string",
++                                                        "null"
++                                                    ]
++                                                }
++                                            },
++                                            "required": [
++                                                "first",
++                                                "last",
++                                                "prev",
++                                                "next"
++                                            ],
++                                            "type": "object"
++                                        },
++                                        "meta": {
++                                            "properties": {
++                                                "current_page": {
++                                                    "minimum": 1,
++                                                    "type": "integer"
++                                                },
++                                                "from": {
++                                                    "minimum": 1,
++                                                    "type": [
++                                                        "integer",
++                                                        "null"
++                                                    ]
++                                                },
++                                                "last_page": {
++                                                    "minimum": 1,
++                                                    "type": "integer"
++                                                },
++                                                "links": {
++                                                    "description": "Generated paginator links.",
++                                                    "items": {
++                                                        "properties": {
++                                                            "active": {
++                                                                "type": "boolean"
++                                                            },
++                                                            "label": {
++                                                                "type": "string"
++                                                            },
++                                                            "url": {
++                                                                "type": [
++                                                                    "string",
++                                                                    "null"
++                                                                ]
++                                                            }
++                                                        },
++                                                        "required": [
++                                                            "url",
++                                                            "label",
++                                                            "active"
++                                                        ],
++                                                        "type": "object"
++                                                    },
++                                                    "type": "array"
++                                                },
++                                                "path": {
++                                                    "description": "Base path for paginator generated URLs.",
++                                                    "type": [
++                                                        "string",
++                                                        "null"
++                                                    ]
++                                                },
++                                                "per_page": {
++                                                    "description": "Number of items shown per page.",
++                                                    "minimum": 0,
++                                                    "type": "integer"
++                                                },
++                                                "to": {
++                                                    "description": "Number of the last item in the slice.",
++                                                    "minimum": 1,
++                                                    "type": [
++                                                        "integer",
++                                                        "null"
++                                                    ]
++                                                },
++                                                "total": {
++                                                    "description": "Total number of items being paginated.",
++                                                    "minimum": 0,
++                                                    "type": "integer"
++                                                }
++                                            },
++                                            "required": [
++                                                "current_page",
++                                                "from",
++                                                "last_page",
++                                                "links",
++                                                "path",
++                                                "per_page",
++                                                "to",
++                                                "total"
++                                            ],
++                                            "type": "object"
++                                        }
++                                    },
++                                    "required": [
++                                        "data",
++                                        "links",
++                                        "meta"
++                                    ],
++                                    "type": "object"
++                                }
++                            }
++                        },
++                        "description": "Paginated set of `ApprovalResource`"
++                    },
++                    "401": {
++                        "$ref": "#/components/responses/AuthenticationException"
++                    },
++                    "403": {
++                        "$ref": "#/components/responses/AuthorizationException"
++                    },
++                    "422": {
++                        "$ref": "#/components/responses/ValidationException"
++                    },
++                    "429": {
++                        "content": {
++                            "application/json": {
++                                "schema": {
++                                    "properties": {
++                                        "message": {
++                                            "description": "Error overview.",
++                                            "type": "string"
++                                        }
++                                    },
++                                    "required": [
++                                        "message"
++                                    ],
++                                    "type": "object"
++                                }
++                            }
++                        },
++                        "description": "Too many requests"
++                    }
++                },
++                "summary": "List the caller's own approvals, newest first",
++                "tags": [
++                    "Approval"
++                ]
++            }
++        },
++        "/me/destinations": {
++            "get": {
++                "operationId": "guardian.me.destinations.index",
++                "responses": {
++                    "200": {
++                        "content": {
++                            "application/json": {
++                                "schema": {
++                                    "properties": {
++                                        "data": {
++                                            "items": {
++                                                "$ref": "#/components/schemas/VerifiedDestinationResource"
++                                            },
++                                            "type": "array"
++                                        }
++                                    },
++                                    "required": [
++                                        "data"
++                                    ],
++                                    "type": "object"
++                                }
++                            }
++                        },
++                        "description": "Array of `VerifiedDestinationResource`"
++                    },
++                    "401": {
++                        "$ref": "#/components/responses/AuthenticationException"
++                    },
++                    "403": {
++                        "$ref": "#/components/responses/AuthorizationException"
++                    },
++                    "422": {
++                        "$ref": "#/components/responses/ValidationException"
++                    },
++                    "429": {
++                        "content": {
++                            "application/json": {
++                                "schema": {
++                                    "properties": {
++                                        "message": {
++                                            "description": "Error overview.",
++                                            "type": "string"
++                                        }
++                                    },
++                                    "required": [
++                                        "message"
++                                    ],
++                                    "type": "object"
++                                }
++                            }
++                        },
++                        "description": "Too many requests"
++                    }
++                },
++                "summary": "List the caller's destinations for approval codes",
++                "tags": [
++                    "VerifiedDestination"
++                ]
++            },
++            "post": {
++                "operationId": "guardian.me.destinations.store",
++                "requestBody": {
++                    "content": {
+                         "application/json": {
+                             "schema": {
+-                                "$ref": "#/components/schemas/StoreIpRuleRequest"
++                                "$ref": "#/components/schemas/StoreDestinationRequest"
+                             }
+                         }
+                     },
+                     "required": true
+                 },
+                 "responses": {
+-                    "201": {
++                    "202": {
+                         "content": {
+                             "application/json": {
+                                 "schema": {
+                                     "properties": {
+                                         "data": {
+-                                            "$ref": "#/components/schemas/IpRuleResource"
++                                            "$ref": "#/components/schemas/VerifiedDestinationResource"
+                                         }
+                                     },
+                                     "required": [
+@@ -2293,7 +4356,7 @@
+                                 }
+                             }
+                         },
+-                        "description": "`IpRuleResource`"
++                        "description": "`VerifiedDestinationResource`"
+                     },
+                     "401": {
+                         "$ref": "#/components/responses/AuthenticationException"
+@@ -2324,19 +4387,19 @@
+                         "description": "Too many requests"
+                     }
+                 },
+-                "summary": "Add an IP allow or deny rule",
++                "summary": "Send a code to prove an email address or phone number",
+                 "tags": [
+-                    "LoginProtection"
++                    "VerifiedDestination"
+                 ]
+             }
+         },
+-        "/ip-rules/{rule}": {
++        "/me/destinations/{destination}": {
+             "delete": {
+-                "operationId": "guardian.ip-rules.destroy",
++                "operationId": "guardian.me.destinations.destroy",
+                 "parameters": [
+                     {
+                         "in": "path",
+-                        "name": "rule",
++                        "name": "destination",
+                         "required": true,
+                         "schema": {
+                             "type": "string"
+@@ -2376,29 +4439,53 @@
+                         "description": "Too many requests"
+                     }
+                 },
+-                "summary": "Delete an IP rule",
++                "summary": "Remove a destination",
+                 "tags": [
+-                    "LoginProtection"
++                    "VerifiedDestination"
+                 ]
+             }
+         },
+-        "/lockouts": {
+-            "delete": {
+-                "operationId": "guardian.lockouts.destroy",
++        "/me/destinations/{destination}/verify": {
++            "post": {
++                "operationId": "guardian.me.destinations.verify",
+                 "parameters": [
+                     {
+-                        "in": "query",
+-                        "name": "identifier",
++                        "in": "path",
++                        "name": "destination",
+                         "required": true,
+                         "schema": {
+-                            "maxLength": 255,
+                             "type": "string"
+                         }
+                     }
+                 ],
++                "requestBody": {
++                    "content": {
++                        "application/json": {
++                            "schema": {
++                                "$ref": "#/components/schemas/VerifyDestinationRequest"
++                            }
++                        }
++                    },
++                    "required": true
++                },
+                 "responses": {
+-                    "204": {
+-                        "description": "No content"
++                    "200": {
++                        "content": {
++                            "application/json": {
++                                "schema": {
++                                    "properties": {
++                                        "data": {
++                                            "$ref": "#/components/schemas/VerifiedDestinationResource"
++                                        }
++                                    },
++                                    "required": [
++                                        "data"
++                                    ],
++                                    "type": "object"
++                                }
++                            }
++                        },
++                        "description": "`VerifiedDestinationResource`"
+                     },
+                     "401": {
+                         "$ref": "#/components/responses/AuthenticationException"
+@@ -2429,9 +4516,9 @@
+                         "description": "Too many requests"
+                     }
+                 },
+-                "summary": "Clear the login lockout of an identifier or address",
++                "summary": "Prove a destination with the code sent to it",
+                 "tags": [
+-                    "LoginProtection"
++                    "VerifiedDestination"
+                 ]
+             }
+         },

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import RolesPage from '../../src/pages/roles/index.vue'
 import RolePage from '../../src/pages/roles/[role].vue'
-import { settle } from '@refactor-circus/atrium/testing'
+import { expectAccessible, settle } from '@refactor-circus/atrium/testing'
 import { mockPackageApi, reply, resetPackageApis, type PackageRoutes } from '@refactor-circus/atrium/testing'
 import { confirmWith, guardianCalls, guardianScreensApi, mountGuardianPage, page, resetGuardianPages, screenOptions } from '../support'
 import { editor, ESCALATION, postsEdit, rolesView, SCOPE_TYPES, superAdmin } from './support'
@@ -54,6 +54,8 @@ describe('guardian.roles', () => {
     expect(tableRow(wrapper, 'guardian-role-row-editor').text()).toContain('Any scope')
     expect(tableRow(wrapper, 'guardian-role-row-super-admin').text()).toContain('Everything')
     expect(wrapper.find('[data-testid="guardian-role-row-editor"] a').attributes('href')).toBe('/guardian/roles/editor')
+
+    await expectAccessible(wrapper)
   })
 
   it('offers global, any and each scope type, and creates a role, then opens it', async () => {
@@ -73,6 +75,8 @@ describe('guardian.roles', () => {
 
     expect(guardianCalls('POST', '/roles')[0]?.body).toEqual({ name: 'Reviewer', slug: 'reviewer', scope: 'org', description: 'Reviews posts.', permissions: ['posts.edit'] })
     await vi.waitFor(() => expect(useRouter().currentRoute.value.path).toBe('/guardian/roles/reviewer'))
+
+    await expectAccessible(wrapper)
   })
 
   it('sends a blank slug and description as null', async () => {
@@ -84,6 +88,8 @@ describe('guardian.roles', () => {
     await settle()
 
     expect(guardianCalls('POST', '/roles')[0]?.body).toEqual({ name: 'Editor', slug: null, scope: 'global', description: null, permissions: [] })
+
+    await expectAccessible(wrapper)
   })
 
   it('lists the permissions the escalation guard names on a 422', async () => {
@@ -96,6 +102,8 @@ describe('guardian.roles', () => {
 
     expect(wrapper.find('[data-testid="guardian-role-new-errors"]').text()).toContain('posts.publish and posts.delete')
     expect(useRouter().currentRoute.value.path).toBe('/guardian/roles')
+
+    await expectAccessible(wrapper)
   })
 
   it('shows no access on a 403', async () => {
@@ -104,6 +112,8 @@ describe('guardian.roles', () => {
     const wrapper = await mountGuardianPage(RolesPage, '/guardian/roles')
 
     expect(wrapper.find('[data-testid="atrium-no-access"]').exists()).toBe(true)
+
+    await expectAccessible(wrapper)
   })
 })
 
@@ -132,6 +142,8 @@ describe('guardian.role', () => {
     expect(wrapper.find('[data-testid="guardian-role-slug"]').text()).toBe('editor')
     expect((wrapper.find('[data-testid="guardian-role-name"]').element as HTMLInputElement).value).toBe('Editor')
     expect(isChecked(wrapper, 'guardian-role-permission-posts.edit')).toBe(true)
+
+    await expectAccessible(wrapper)
   })
 
   it('updates its name, description and permissions through the picker', async () => {
@@ -147,6 +159,8 @@ describe('guardian.role', () => {
     expect(call?.path).toBe('/roles/editor')
     expect(call?.body).toEqual({ name: 'Senior editor', description: 'Edits content.', permissions: ['posts.edit', 'guardian.roles.view'] })
     expect(wrapper.find('[data-testid="guardian-role-saved"]').exists()).toBe(true)
+
+    await expectAccessible(wrapper)
   })
 
   it('sends no permission list for a super role', async () => {
@@ -157,6 +171,8 @@ describe('guardian.role', () => {
     await settle()
 
     expect(guardianCalls('PATCH', '/roles/{role}')[0]?.body).toEqual({ name: 'Super admin', description: null })
+
+    await expectAccessible(wrapper)
   })
 
   it('lists the permissions the escalation guard names on a 422', async () => {
@@ -167,6 +183,8 @@ describe('guardian.role', () => {
     await settle()
 
     expect(wrapper.find('[data-testid="guardian-role-save-errors"]').text()).toContain('posts.publish')
+
+    await expectAccessible(wrapper)
   })
 
   it('deletes only once confirmed, then opens the roles list', async () => {
@@ -185,6 +203,8 @@ describe('guardian.role', () => {
     expect(confirm.mock.calls[1]?.[0]).toContain('Editor')
     expect(guardianCalls('DELETE', '/roles/{role}')[0]?.path).toBe('/roles/editor')
     await vi.waitFor(() => expect(useRouter().currentRoute.value.path).toBe('/guardian/roles'))
+
+    await expectAccessible(wrapper)
   })
 
   it.each([

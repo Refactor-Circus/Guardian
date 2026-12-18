@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import Page from '../../src/pages/ip-rules/index.vue'
-import { settle } from '@refactor-circus/atrium/testing'
+import { expectAccessible, settle } from '@refactor-circus/atrium/testing'
 import { mockPackageApi, reply, resetPackageApis, type PackageRoutes } from '@refactor-circus/atrium/testing'
 import { confirmWith, guardianCalls, guardianScreensApi, mountGuardianPage, page, resetGuardianPages, screenOptions } from '../support'
 import { allowRule, denyRule } from './support'
@@ -50,6 +50,8 @@ describe('guardian.ip-rules', () => {
     expect(tableRow(wrapper, 'guardian-ip-rule-rule-2').text()).toContain('Office')
     expect(wrapper.find('[data-testid="guardian-ip-rules-mode"]').text()).toContain('denylist')
     expect(wrapper.find('[data-testid="guardian-ip-rules-allowlist"]').exists()).toBe(false)
+
+    await expectAccessible(wrapper)
   })
 
   it('creates a rule with every field', async () => {
@@ -70,6 +72,8 @@ describe('guardian.ip-rules', () => {
       expires_at: new Date('2026-12-31T23:59:59.999').toISOString()
     })
     expect(guardianCalls('GET', '/ip-rules')).toHaveLength(2)
+
+    await expectAccessible(wrapper)
   })
 
   it('sends no expiry or description when left blank', async () => {
@@ -81,6 +85,8 @@ describe('guardian.ip-rules', () => {
     await settle()
 
     expect(guardianCalls('POST', '/ip-rules')[0]?.body).toEqual({ cidr: '198.51.100.7', action: 'deny', description: null, expires_at: null })
+
+    await expectAccessible(wrapper)
   })
 
   it('shows the 422 of an invalid CIDR', async () => {
@@ -93,6 +99,8 @@ describe('guardian.ip-rules', () => {
 
     expect(wrapper.text()).toContain('The cidr must be a valid IP address or CIDR range.')
     expect(guardianCalls('GET', '/ip-rules')).toHaveLength(1)
+
+    await expectAccessible(wrapper)
   })
 
   it('deletes a rule once confirmed, and not when declined', async () => {
@@ -110,6 +118,8 @@ describe('guardian.ip-rules', () => {
 
     expect(confirm.mock.calls[1]?.[0]).toContain('198.51.100.0/24')
     expect(guardianCalls('DELETE', '/ip-rules/{rule}')[0]?.path).toBe('/ip-rules/rule-1')
+
+    await expectAccessible(wrapper)
   })
 
   it('asks once only to delete an allow rule in denylist mode', async () => {
@@ -122,6 +132,8 @@ describe('guardian.ip-rules', () => {
 
     expect(confirm).toHaveBeenCalledTimes(1)
     expect(guardianCalls('DELETE', '/ip-rules/{rule}')).toHaveLength(1)
+
+    await expectAccessible(wrapper)
   })
 
   describe('in allowlist mode', () => {
@@ -134,6 +146,8 @@ describe('guardian.ip-rules', () => {
 
       expect(wrapper.find('[data-testid="guardian-ip-rules-mode"]').text()).toContain('allowlist')
       expect(wrapper.find('[data-testid="guardian-ip-rules-allowlist"]').text()).toContain('a request matching no allow rule is refused')
+
+      await expectAccessible(wrapper)
     })
 
     it('asks a second time, naming the risk, before deleting an allow rule', async () => {
@@ -154,6 +168,8 @@ describe('guardian.ip-rules', () => {
       await settle()
 
       expect(guardianCalls('DELETE', '/ip-rules/{rule}')[0]?.path).toBe('/ip-rules/rule-2')
+
+      await expectAccessible(wrapper)
     })
 
     it('asks once only to delete a deny rule', async () => {
@@ -166,6 +182,8 @@ describe('guardian.ip-rules', () => {
 
       expect(confirm).toHaveBeenCalledTimes(1)
       expect(guardianCalls('DELETE', '/ip-rules/{rule}')).toHaveLength(1)
+
+      await expectAccessible(wrapper)
     })
   })
 
@@ -175,5 +193,7 @@ describe('guardian.ip-rules', () => {
     const wrapper = await mountGuardianPage(Page, '/guardian/ip-rules')
 
     expect(wrapper.find('[data-testid="atrium-no-access"]').exists()).toBe(true)
+
+    await expectAccessible(wrapper)
   })
 })

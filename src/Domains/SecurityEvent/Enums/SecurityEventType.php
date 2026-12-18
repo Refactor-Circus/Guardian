@@ -31,6 +31,23 @@ enum SecurityEventType: string
     case TokenRevoked = 'token.revoked';
     case IpDenied = 'ip.denied';
     case LockoutCleared = 'lockout.cleared';
+    case ApprovalApproved = 'approval.approved';
+    case ApprovalDenied = 'approval.denied';
+    case ApprovalFailed = 'approval.failed';
+    case ApprovalBypassed = 'approval.bypassed';
+    case ApprovalSkipped = 'approval.skipped';
+    case ApprovalOptOutRecorded = 'approval.opt_out_recorded';
+    case ApprovalOptOutRevoked = 'approval.opt_out_revoked';
+    case DestinationVerified = 'destination.verified';
+    case DestinationRemoved = 'destination.removed';
+    case OAuthClientRegistered = 'oauth.client_registered';
+    case OAuthClientUpdated = 'oauth.client_updated';
+    case OAuthClientRevoked = 'oauth.client_revoked';
+    case OAuthGrantApproved = 'oauth.grant_approved';
+    case OAuthGrantRevoked = 'oauth.grant_revoked';
+    case OAuthTokenIssued = 'oauth.token_issued';
+    case OAuthTokenRevoked = 'oauth.token_revoked';
+    case OAuthRefreshTokenReused = 'oauth.refresh_token_reused';
 
     /**
      * Every type's value, for validation and schemas.

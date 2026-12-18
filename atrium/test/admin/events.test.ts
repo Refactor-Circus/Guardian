@@ -3,7 +3,7 @@ import openapi from '../../../openapi.json'
 import { SECURITY_EVENT_TYPES } from '../../src/components/admin/admin'
 import EventPage from '../../src/pages/security-events/[event].vue'
 import Page from '../../src/pages/security-events/index.vue'
-import { settle } from '@refactor-circus/atrium/testing'
+import { expectAccessible, settle } from '@refactor-circus/atrium/testing'
 import { mockPackageApi, reply, resetPackageApis, type PackageRoutes } from '@refactor-circus/atrium/testing'
 import { cursorPage, guardianCalls, guardianScreensApi, mountGuardianPage, resetGuardianPages } from '../support'
 import { failedLogin, lockedOut } from './support'
@@ -58,6 +58,8 @@ describe('guardian.security-events', () => {
     expect(wrapper.find('[data-testid="guardian-event-evt-1"] a').attributes('href')).toBe('/guardian/security-events/evt-1')
     expect(selectValues(wrapper, 'guardian-events-filter-type'))
       .toEqual(['', ...SECURITY_EVENT_TYPES])
+
+    await expectAccessible(wrapper)
   })
 
   it('filters by type, user, from and to', async () => {
@@ -83,6 +85,8 @@ describe('guardian.security-events', () => {
     await settle()
 
     expect(guardianCalls('GET', '/security-events').at(-1)?.query).toEqual({ per_page: '50' })
+
+    await expectAccessible(wrapper)
   })
 
   it('pages older and newer by cursor', async () => {
@@ -101,6 +105,8 @@ describe('guardian.security-events', () => {
 
     expect(guardianCalls('GET', '/security-events').at(-1)?.query).toEqual({ per_page: '50' })
     expect(wrapper.find('[data-testid="guardian-event-evt-1"]').exists()).toBe(true)
+
+    await expectAccessible(wrapper)
   })
 
   it('shows no access on a 403', async () => {
@@ -109,6 +115,8 @@ describe('guardian.security-events', () => {
     const wrapper = await mountGuardianPage(Page, '/guardian/security-events')
 
     expect(wrapper.find('[data-testid="atrium-no-access"]').exists()).toBe(true)
+
+    await expectAccessible(wrapper)
   })
 })
 
@@ -137,6 +145,8 @@ describe('guardian.security-event', () => {
     expect(wrapper.find('[data-testid="guardian-event-context-guard"]').text()).toBe('web')
     expect(wrapper.find('[data-testid="guardian-event-context-attempts"]').text()).toBe('3')
     expect(wrapper.find('[data-testid="guardian-event-context-reasons"]').text()).toBe('["password"]')
+
+    await expectAccessible(wrapper)
   })
 
   it('says when the event has no context', async () => {
@@ -145,6 +155,8 @@ describe('guardian.security-event', () => {
     const wrapper = await mountGuardianPage(EventPage, '/guardian/security-events/evt-2')
 
     expect(wrapper.find('[data-testid="guardian-event-context-empty"]').exists()).toBe(true)
+
+    await expectAccessible(wrapper)
   })
 
   it('shows no access on a 403 and not found on a 404', async () => {
@@ -152,6 +164,7 @@ describe('guardian.security-event', () => {
 
     const denied = await mountGuardianPage(EventPage, '/guardian/security-events/evt-1')
     expect(denied.find('[data-testid="atrium-no-access"]').exists()).toBe(true)
+    await expectAccessible(denied)
     resetGuardianPages()
     clearAtriumData()
 
@@ -159,5 +172,7 @@ describe('guardian.security-event', () => {
 
     const missing = await mountGuardianPage(EventPage, '/guardian/security-events/nope')
     expect(missing.find('[data-testid="guardian-not-found"]').exists()).toBe(true)
+
+    await expectAccessible(missing)
   })
 })

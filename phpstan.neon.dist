@@ -4,6 +4,9 @@ parameters:
         - src
         - config
         - database
+        # A host's tool using RequiresApproval, so PHPStan analyses the trait
+        # (a trait is analysed only where it is used; Guardian itself does not).
+        - tests/Fixtures/Approvals
     # The package's own config, where env() belongs (GUARDIAN_FORCE_ROLLBACK).
     configDirectories:
         - %currentWorkingDirectory%/config

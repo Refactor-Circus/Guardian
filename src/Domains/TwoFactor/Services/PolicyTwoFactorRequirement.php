@@ -8,16 +8,12 @@ use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\Cache\Repository as Cache;
 use Illuminate\Contracts\Config\Repository;
-use Illuminate\Database\Eloquent\Model;
-use RefactorCircus\Guardian\Domains\Role\Models\RoleAssignmentModel;
 use RefactorCircus\Guardian\Domains\SecurityEvent\Enums\SecurityEventType;
 use RefactorCircus\Guardian\Domains\TwoFactor\Contracts\TwoFactorRequirement;
 use RefactorCircus\Guardian\Domains\TwoFactor\Data\Requirement;
 use RefactorCircus\Guardian\Domains\TwoFactor\Models\TwoFactorPolicyModel;
 use RefactorCircus\Guardian\Domains\TwoFactor\Support\UserKeys;
-use RefactorCircus\Guardian\Support\Scopes;
-use RefactorCircus\Keystone\Authorization\Contracts\Scope;
-use RefactorCircus\Keystone\Authorization\ScopeChain;
+use RefactorCircus\Guardian\Support\PolicyScopes;
 
 /**
  * Guardian's default `TwoFactorRequirement` (criterion 34, D-013): required
@@ -41,7 +37,7 @@ final class PolicyTwoFactorRequirement implements TwoFactorRequirement
 
     public function __construct(
         private readonly Repository $config,
-        private readonly Scopes $scopes,
+        private readonly PolicyScopes $policyScopes,
         private readonly Cache $cache,
         private readonly SecurityLog $log,
     ) {}
@@ -77,83 +73,9 @@ final class PolicyTwoFactorRequirement implements TwoFactorRequirement
             return [];
         }
 
-        $assignments = $this->assignments($user);
+        $assignments = $this->policyScopes->assignments($user);
 
-        return array_values($policies->filter(fn (TwoFactorPolicyModel $policy): bool => $this->matches($policy, $assignments))->all());
-    }
-
-    /**
-     * @param  list<array{role: string, chain: list<string>}>  $assignments
-     */
-    private function matches(TwoFactorPolicyModel $policy, array $assignments): bool
-    {
-        $scope = $policy->scope_type === null || $policy->scope_id === null ? null : $policy->scope_type.'|'.$policy->scope_id;
-
-        if ($policy->role === null && $scope === null) {
-            return true;
-        }
-
-        foreach ($assignments as $assignment) {
-            $roleMatches = $policy->role === null || $assignment['role'] === $policy->role;
-            $scopeMatches = $scope === null || in_array($scope, $assignment['chain'], true);
-
-            if ($roleMatches && $scopeMatches) {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    /**
-     * The user's role assignments: the role's slug, and the assignment's
-     * scope with the scopes above it (`type|id`; none for a global one).
-     *
-     * @return list<array{role: string, chain: list<string>}>
-     */
-    private function assignments(Authenticatable $user): array
-    {
-        $assignments = [];
-
-        foreach (RoleAssignmentModel::query()->with('role')->where('user_id', UserKeys::of($user))->get() as $assignment) {
-            $role = $assignment->role;
-
-            if ($role === null) {
-                continue;
-            }
-
-            $assignments[] = ['role' => $role->slug, 'chain' => $this->chain($assignment->scope_type, $assignment->scope_id)];
-        }
-
-        return $assignments;
-    }
-
-    /**
-     * A scope and the scopes above it, as `type|id`.
-     *
-     * @return list<string>
-     */
-    private function chain(?string $type, ?string $id): array
-    {
-        if ($type === null || $id === null) {
-            return [];
-        }
-
-        $scope = $this->scopes->find($type, $id);
-
-        if (! $scope instanceof Scope) {
-            return [$type.'|'.$id];
-        }
-
-        $chain = [];
-
-        foreach (ScopeChain::of($scope) as $link) {
-            if ($link instanceof Model) {
-                $chain[] = $link->getMorphClass().'|'.Scopes::key($link);
-            }
-        }
-
-        return $chain === [] ? [$type.'|'.$id] : $chain;
+        return array_values($policies->filter(fn (TwoFactorPolicyModel $policy): bool => $this->policyScopes->covers($policy->scope_type, $policy->scope_id, $policy->role, $assignments))->all());
     }
 
     /**

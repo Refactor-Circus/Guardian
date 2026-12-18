@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import Page from '../../src/pages/lockouts/index.vue'
-import { settle } from '@refactor-circus/atrium/testing'
+import { expectAccessible, settle } from '@refactor-circus/atrium/testing'
 import { mockPackageApi, reply, resetPackageApis, type PackageRoutes } from '@refactor-circus/atrium/testing'
 import { confirmWith, cursorPage, guardianCalls, guardianScreensApi, mountGuardianPage, resetGuardianPages } from '../support'
 import { lockedOut } from './support'
@@ -51,6 +51,8 @@ describe('guardian.lockouts', () => {
 
     expect(guardianCalls('GET', '/security-events')[0]?.query).toEqual({ type: 'login.locked_out', per_page: '50' })
     expect(wrapper.find('[data-testid="guardian-event-evt-2"]').exists()).toBe(true)
+
+    await expectAccessible(wrapper)
   })
 
   it('clears an identifier once confirmed, with the identifier in the body only', async () => {
@@ -66,6 +68,8 @@ describe('guardian.lockouts', () => {
     expect(call?.query).toEqual({})
     expect(wrapper.find('[data-testid="guardian-lockout-cleared"]').text()).toContain('jane@example.test')
     expect((wrapper.find('[data-testid="guardian-lockout-identifier"]').element as HTMLInputElement).value).toBe('')
+
+    await expectAccessible(wrapper)
   })
 
   it('does nothing when the confirmation is declined', async () => {
@@ -76,6 +80,8 @@ describe('guardian.lockouts', () => {
     await clear(wrapper, 'jane@example.test')
 
     expect(guardianCalls('DELETE', '/lockouts')).toHaveLength(0)
+
+    await expectAccessible(wrapper)
   })
 
   it('shows the field error of a 422', async () => {
@@ -87,6 +93,8 @@ describe('guardian.lockouts', () => {
 
     expect(wrapper.text()).toContain('The identifier field is too long.')
     expect(wrapper.find('[data-testid="guardian-lockout-cleared"]').exists()).toBe(false)
+
+    await expectAccessible(wrapper)
   })
 
   it('shows no access when clearing answers 403, and on the events list', async () => {
@@ -99,5 +107,7 @@ describe('guardian.lockouts', () => {
     await clear(wrapper, 'jane@example.test')
 
     expect(wrapper.findAll('[data-testid="atrium-no-access"]').length).toBeGreaterThanOrEqual(2)
+
+    await expectAccessible(wrapper)
   })
 })

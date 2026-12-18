@@ -822,6 +822,32 @@ var _e = {
 			expires_at: "Expires"
 		}
 	},
+	oauth_clients: {
+		title: "OAuth clients",
+		empty: "No OAuth clients.",
+		unprofiled: "Unprofiled",
+		unprofiled_hint: "No Guardian profile: granted guardian.oauth.clients.unprofiled_scopes.",
+		no_scopes: "No scopes",
+		revoked: "Revoked",
+		public: "Public",
+		confidential: "Confidential",
+		revoke: "Revoke",
+		confirm_revoke: "Revoke {name}? Every token it holds and every user's grant to it are revoked.",
+		registration: {
+			staff: "Staff",
+			dynamic: "Registered itself",
+			metadata_document: "Metadata document",
+			adopted: "Adopted",
+			none: "Passport"
+		},
+		fields: {
+			name: "Name",
+			id: "Client ID",
+			scopes: "Scopes",
+			registration: "Registered by",
+			status: "Status"
+		}
+	},
 	password_policy: {
 		title: "Password policy",
 		read_only: "Set in Guardian's configuration; read-only here.",
@@ -864,9 +890,43 @@ var _e = {
 			methods: "Methods",
 			grace_days: "Grace days"
 		}
+	},
+	approvals: {
+		title: "Action approvals",
+		empty: "No approvals found.",
+		any_status: "Any status",
+		asked_by: "asked by {actor}",
+		statuses: {
+			pending: "Pending",
+			approved: "Approved",
+			consumed: "Consumed",
+			denied: "Denied",
+			expired: "Expired",
+			cancelled: "Cancelled",
+			bypassed: "Bypassed",
+			skipped: "Skipped"
+		},
+		fields: {
+			title: "Action",
+			holder: "Holder",
+			method: "Method",
+			status: "Status",
+			created_at: "Asked"
+		}
 	}
 } } }, Xe = { guardian: { security: {
 	title: "My security",
+	approvals: {
+		title: "Waiting for your approval",
+		none: "Nothing is waiting for your approval.",
+		sent_to: "Code sent to {destination}",
+		by_method: "Approve with {method}",
+		expires: "expires {date}",
+		code: "Code",
+		approve: "Approve",
+		deny: "Refuse",
+		confirm_deny: "Refuse \"{title}\"? It will not go ahead."
+	},
 	two_factor: {
 		title: "Two-factor authentication",
 		on: "On",
@@ -918,6 +978,16 @@ var _e = {
 		none: "No security events yet.",
 		older: "Older",
 		newer: "Newer"
+	},
+	connected_apps: {
+		title: "Connected apps",
+		none: "No apps are connected to your account.",
+		unnamed: "Unnamed app",
+		scopes: "Can: {scopes}",
+		no_scopes: "No scopes",
+		approved: "approved {date}",
+		disconnect: "Disconnect",
+		confirm_disconnect: "Disconnect {name}? It loses access to your account and must ask you again."
 	}
 } } }, Ze = { guardian: { sso: {
 	save: "Save",
@@ -1063,6 +1133,7 @@ var _e = {
 		load_failed: "Your two-factor methods could not be loaded.",
 		try_later: "Wait a minute, then try again.",
 		no_methods: "You have no two-factor method to use here.",
+		method_choice: "Sign-in method",
 		methods: {
 			totp: "Authenticator app",
 			email: "Email code",
@@ -1083,14 +1154,24 @@ var _e = {
 	load_failed: "Guardian could not be loaded."
 } } }, et = [
 	{
+		path: "/guardian/approvals",
+		name: "guardian-approvals",
+		component: () => import("./chunks/approvals-b0x_MuN-.js")
+	},
+	{
 		path: "/guardian/ip-rules",
 		name: "guardian-ip-rules",
-		component: () => import("./chunks/ip-rules-BbrdN6j6.js")
+		component: () => import("./chunks/ip-rules-vt9mOf2j.js")
 	},
 	{
 		path: "/guardian/lockouts",
 		name: "guardian-lockouts",
-		component: () => import("./chunks/lockouts-lmdyHHFR.js")
+		component: () => import("./chunks/lockouts-BB4Q3yzw.js")
+	},
+	{
+		path: "/guardian/oauth-clients",
+		name: "guardian-oauth-clients",
+		component: () => import("./chunks/oauth-clients-CZJhbk-O.js")
 	},
 	{
 		path: "/guardian/password-policy",
@@ -1100,7 +1181,7 @@ var _e = {
 	{
 		path: "/guardian/permissions",
 		name: "guardian-permissions",
-		component: () => import("./chunks/permissions-CD9yjGhP.js")
+		component: () => import("./chunks/permissions-CdlZMKFD.js")
 	},
 	{
 		path: "/guardian/role-assignments",
@@ -1120,17 +1201,17 @@ var _e = {
 	{
 		path: "/guardian/security-events/:event",
 		name: "guardian-security-events-event",
-		component: () => import("./chunks/_event_-DTTyFljN.js")
+		component: () => import("./chunks/_event_-VYvT_LYL.js")
 	},
 	{
 		path: "/guardian/security-events",
 		name: "guardian-security-events",
-		component: () => import("./chunks/security-events-BR5FHCE0.js")
+		component: () => import("./chunks/security-events-KTwIvaJ4.js")
 	},
 	{
 		path: "/guardian/security",
 		name: "guardian-security",
-		component: () => import("./chunks/security-DmfgYlme.js")
+		component: () => import("./chunks/security-DCpFTcdk.js")
 	},
 	{
 		path: "/guardian/sso-connections/:connection",
@@ -1140,12 +1221,12 @@ var _e = {
 	{
 		path: "/guardian/two-factor-policies",
 		name: "guardian-two-factor-policies",
-		component: () => import("./chunks/two-factor-policies-C-ZvtGHs.js")
+		component: () => import("./chunks/two-factor-policies-CGbwtC6d.js")
 	},
 	{
 		path: "/guardian/two-factor/challenge",
 		name: "guardian-two-factor-challenge",
-		component: () => import("./chunks/challenge-B-RTsGkv.js"),
+		component: () => import("./chunks/challenge-DGhwU7NB.js"),
 		meta: { atrium: { public: !0 } }
 	},
 	{
@@ -1172,6 +1253,8 @@ var _e = {
 	"guardian.security-event": "guardian-security-events-event",
 	"guardian.lockouts": "guardian-lockouts",
 	"guardian.ip-rules": "guardian-ip-rules",
+	"guardian.oauth-clients": "guardian-oauth-clients",
+	"guardian.approvals": "guardian-approvals",
 	"guardian.two-factor-policies": "guardian-two-factor-policies",
 	"guardian.password-policy": "guardian-password-policy",
 	"guardian.sso-connection": "guardian-sso-connections-connection"

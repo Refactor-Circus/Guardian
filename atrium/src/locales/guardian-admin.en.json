@@ -65,6 +65,32 @@
           "expires_at": "Expires"
         }
       },
+      "oauth_clients": {
+        "title": "OAuth clients",
+        "empty": "No OAuth clients.",
+        "unprofiled": "Unprofiled",
+        "unprofiled_hint": "No Guardian profile: granted guardian.oauth.clients.unprofiled_scopes.",
+        "no_scopes": "No scopes",
+        "revoked": "Revoked",
+        "public": "Public",
+        "confidential": "Confidential",
+        "revoke": "Revoke",
+        "confirm_revoke": "Revoke {name}? Every token it holds and every user's grant to it are revoked.",
+        "registration": {
+          "staff": "Staff",
+          "dynamic": "Registered itself",
+          "metadata_document": "Metadata document",
+          "adopted": "Adopted",
+          "none": "Passport"
+        },
+        "fields": {
+          "name": "Name",
+          "id": "Client ID",
+          "scopes": "Scopes",
+          "registration": "Registered by",
+          "status": "Status"
+        }
+      },
       "password_policy": {
         "title": "Password policy",
         "read_only": "Set in Guardian's configuration; read-only here.",
@@ -106,6 +132,29 @@
           "required": "Required",
           "methods": "Methods",
           "grace_days": "Grace days"
+        }
+      },
+      "approvals": {
+        "title": "Action approvals",
+        "empty": "No approvals found.",
+        "any_status": "Any status",
+        "asked_by": "asked by {actor}",
+        "statuses": {
+          "pending": "Pending",
+          "approved": "Approved",
+          "consumed": "Consumed",
+          "denied": "Denied",
+          "expired": "Expired",
+          "cancelled": "Cancelled",
+          "bypassed": "Bypassed",
+          "skipped": "Skipped"
+        },
+        "fields": {
+          "title": "Action",
+          "holder": "Holder",
+          "method": "Method",
+          "status": "Status",
+          "created_at": "Asked"
         }
       }
     }

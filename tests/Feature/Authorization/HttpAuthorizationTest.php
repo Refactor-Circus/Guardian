@@ -14,11 +14,13 @@ beforeEach(fn () => authorizationOn());
 
 // A route is Guardian's when its controller is (D-004): Keen's
 // `guardian.history.index`, in Guardian's group, is covered by KeenTest.
+// The OAuth protocol endpoints (`guardian.protocol.*`) answer OAuth
+// clients, not users, and are covered in tests/Modes/OAuth.
 it('covers every guardian API route', function (): void {
     $names = collect(Route::getRoutes()->getRoutesByName())
         ->filter(fn (RoutingRoute $route): bool => str_starts_with((string) $route->getControllerClass(), 'RefactorCircus\\Guardian\\'))
         ->keys()
-        ->filter(fn (string $name): bool => str_starts_with($name, 'guardian.') && ! str_starts_with($name, 'guardian.sso.') && ! str_starts_with($name, 'guardian.scim.'))
+        ->filter(fn (string $name): bool => str_starts_with($name, 'guardian.') && ! str_starts_with($name, 'guardian.sso.') && ! str_starts_with($name, 'guardian.scim.') && ! str_starts_with($name, 'guardian.protocol.'))
         ->map(fn (string $name): string => substr($name, 9))
         ->sort()
         ->values()

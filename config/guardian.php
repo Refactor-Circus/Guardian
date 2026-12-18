@@ -2,6 +2,16 @@
 
 declare(strict_types=1);
 
+use RefactorCircus\Guardian\Domains\Approval\Models\ApprovalCodeModel;
+use RefactorCircus\Guardian\Domains\Approval\Models\ApprovalConsentModel;
+use RefactorCircus\Guardian\Domains\Approval\Models\ApprovalEventModel;
+use RefactorCircus\Guardian\Domains\Approval\Models\ApprovalModel;
+use RefactorCircus\Guardian\Domains\Approval\Models\ApprovalPolicyModel;
+use RefactorCircus\Guardian\Domains\Approval\Models\VerifiedDestinationModel;
+use RefactorCircus\Guardian\Domains\Approval\Policies\ApprovalConsentPolicy;
+use RefactorCircus\Guardian\Domains\Approval\Policies\ApprovalPolicy;
+use RefactorCircus\Guardian\Domains\Approval\Policies\ApprovalPolicyPolicy;
+use RefactorCircus\Guardian\Domains\Approval\Policies\VerifiedDestinationPolicy;
 use RefactorCircus\Guardian\Domains\LoginProtection\Models\IpRuleModel;
 use RefactorCircus\Guardian\Domains\LoginProtection\Policies\IpRulePolicy;
 use RefactorCircus\Guardian\Domains\Password\Models\PasswordHistoryModel;
@@ -399,6 +409,90 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Action Approvals
+    |--------------------------------------------------------------------------
+    |
+    | Transaction authorization: before an action you protect runs (a
+    | payment, a payout change, an API token), its holder approves exactly
+    | that action with a factor the caller cannot reach. Register each
+    | action with `Approvals::define()` and run it through
+    | `Approvals::run()`; the approval is bound to an HMAC of the action's
+    | canonical content (RFC 8785), checked again when it is used, and used
+    | once. Staff read approvals and their trail through the
+    | `guardian.approvals.*` routes and MCP tools (`guardian.approvals.view`)
+    | and set policies (`guardian.approval-policies.manage`).
+    |
+    | enabled:      Off only when strictly false (GUARDIAN_APPROVALS_ENABLED):
+    |               every protected action then runs without approval.
+    | default_mode: For an action no policy covers: `required`,
+    |               `optional_opt_out` (unless the holder opted out) or
+    |               `off`.
+    | methods.order: The preference among `passkey` (bound to the
+    |               transaction, phishing-resistant), `totp`, `email` and
+    |               `sms`; a definition may reorder or narrow it.
+    | methods.sms.enabled: SMS approvals, only when strictly true
+    |               (GUARDIAN_APPROVALS_SMS_ENABLED). SMS also needs a
+    |               driver under Code Delivery; NIST treats it as restricted.
+    | methods.account_email: Let a holder with no enrolled method approve
+    |               by a code to their verified account email.
+    | code:         Email and SMS codes: digits (6 to 10), minutes valid (at
+    |               most 10) and wrong answers allowed (at most 5). Values
+    |               past these NIST SP 800-63B-4 floors are held to them.
+    | resend:       Seconds between sends of one approval's code, and how
+    |               many sends it gets.
+    | caps:         Sends per holder and per destination per hour, texts
+    |               per day across the app (past it, email is used, or the
+    |               approval is refused), and wrong answers per holder per
+    |               hour. Null turns a cap off.
+    | opt_outs.enabled: Honour holders' opt-outs for actions under an
+    |               `optional_opt_out` policy whose definition offers a
+    |               notice. Off unless strictly true
+    |               (GUARDIAN_APPROVALS_OPT_OUTS_ENABLED).
+    | retention_days: Ended approvals older than this are pruned with their
+    |               trail by `php artisan model:prune`. Null keeps them.
+    |
+    | SECURITY: codes are kept only as HMACs bound to their approval and
+    | compared in constant time; destinations are stored encrypted and
+    | shown masked; the trail, events, security log and audit never hold a
+    | code or challenge. Delivery failures fail closed. Staff bypass needs
+    | `guardian.approvals.bypass`, read from the role store even when
+    | Authorization is off, and is always recorded.
+    |
+    */
+
+    'approvals' => [
+        'enabled' => filter_var(env('GUARDIAN_APPROVALS_ENABLED', true), FILTER_VALIDATE_BOOLEAN),
+        'default_mode' => 'required',
+        'methods' => [
+            'order' => ['passkey', 'totp', 'email', 'sms'],
+            'sms' => [
+                'enabled' => filter_var(env('GUARDIAN_APPROVALS_SMS_ENABLED', true), FILTER_VALIDATE_BOOLEAN),
+            ],
+            'account_email' => true,
+        ],
+        'code' => [
+            'length' => 6,
+            'ttl_minutes' => 10,
+            'max_attempts' => 5,
+        ],
+        'resend' => [
+            'interval_seconds' => 60,
+            'limit' => 3,
+        ],
+        'caps' => [
+            'per_user_hourly' => 10,
+            'per_destination_hourly' => 5,
+            'sms_daily' => 500,
+            'failed_attempts_hourly' => 10,
+        ],
+        'opt_outs' => [
+            'enabled' => filter_var(env('GUARDIAN_APPROVALS_OPT_OUTS_ENABLED', false), FILTER_VALIDATE_BOOLEAN),
+        ],
+        'retention_days' => 365,
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Sessions
     |--------------------------------------------------------------------------
     |
@@ -596,6 +690,12 @@ return [
         'sessions' => 'guardian_sessions',
         'password_histories' => 'guardian_password_histories',
         'ip_rules' => 'guardian_ip_rules',
+        'approvals' => 'guardian_approvals',
+        'approval_events' => 'guardian_approval_events',
+        'approval_codes' => 'guardian_approval_codes',
+        'approval_policies' => 'guardian_approval_policies',
+        'approval_consents' => 'guardian_approval_consents',
+        'verified_destinations' => 'guardian_verified_destinations',
     ],
 
     /*
@@ -768,6 +868,12 @@ return [
         SessionModel::class => SessionPolicy::class,
         PasswordHistoryModel::class => PasswordHistoryPolicy::class,
         IpRuleModel::class => IpRulePolicy::class,
+        ApprovalModel::class => ApprovalPolicy::class,
+        ApprovalEventModel::class => ApprovalPolicy::class,
+        ApprovalCodeModel::class => ApprovalPolicy::class,
+        ApprovalPolicyModel::class => ApprovalPolicyPolicy::class,
+        ApprovalConsentModel::class => ApprovalConsentPolicy::class,
+        VerifiedDestinationModel::class => VerifiedDestinationPolicy::class,
     ],
 
     /*

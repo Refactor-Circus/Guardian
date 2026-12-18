@@ -3,6 +3,16 @@
 declare(strict_types=1);
 
 use Illuminate\Support\Facades\Route;
+use RefactorCircus\Guardian\Domains\Approval\Models\ApprovalCodeModel;
+use RefactorCircus\Guardian\Domains\Approval\Models\ApprovalConsentModel;
+use RefactorCircus\Guardian\Domains\Approval\Models\ApprovalEventModel;
+use RefactorCircus\Guardian\Domains\Approval\Models\ApprovalModel;
+use RefactorCircus\Guardian\Domains\Approval\Models\ApprovalPolicyModel;
+use RefactorCircus\Guardian\Domains\Approval\Models\VerifiedDestinationModel;
+use RefactorCircus\Guardian\Domains\Approval\Policies\ApprovalConsentPolicy;
+use RefactorCircus\Guardian\Domains\Approval\Policies\ApprovalPolicy;
+use RefactorCircus\Guardian\Domains\Approval\Policies\ApprovalPolicyPolicy;
+use RefactorCircus\Guardian\Domains\Approval\Policies\VerifiedDestinationPolicy;
 use RefactorCircus\Guardian\Domains\LoginProtection\Models\IpRuleModel;
 use RefactorCircus\Guardian\Domains\LoginProtection\Policies\IpRulePolicy;
 use RefactorCircus\Guardian\Domains\Password\Models\PasswordHistoryModel;
@@ -194,6 +204,12 @@ it('maps every model to its policy and every table to its default name', functio
         SessionModel::class => SessionPolicy::class,
         PasswordHistoryModel::class => PasswordHistoryPolicy::class,
         IpRuleModel::class => IpRulePolicy::class,
+        ApprovalModel::class => ApprovalPolicy::class,
+        ApprovalEventModel::class => ApprovalPolicy::class,
+        ApprovalCodeModel::class => ApprovalPolicy::class,
+        ApprovalPolicyModel::class => ApprovalPolicyPolicy::class,
+        ApprovalConsentModel::class => ApprovalConsentPolicy::class,
+        VerifiedDestinationModel::class => VerifiedDestinationPolicy::class,
     ])->and($config['tables'])->toBe([
         'sso_connections' => 'guardian_sso_connections',
         'sso_identities' => 'guardian_sso_identities',
@@ -214,6 +230,12 @@ it('maps every model to its policy and every table to its default name', functio
         'sessions' => 'guardian_sessions',
         'password_histories' => 'guardian_password_histories',
         'ip_rules' => 'guardian_ip_rules',
+        'approvals' => 'guardian_approvals',
+        'approval_events' => 'guardian_approval_events',
+        'approval_codes' => 'guardian_approval_codes',
+        'approval_policies' => 'guardian_approval_policies',
+        'approval_consents' => 'guardian_approval_consents',
+        'verified_destinations' => 'guardian_verified_destinations',
     ]);
 });
 
@@ -293,6 +315,23 @@ it('has the password defaults', function (): void {
     ]);
 });
 
+it('has the action approval defaults: on, required, opt-outs off', function (): void {
+    expect(shippedGuardianConfig()['approvals'])->toBe([
+        'enabled' => true,
+        'default_mode' => 'required',
+        'methods' => [
+            'order' => ['passkey', 'totp', 'email', 'sms'],
+            'sms' => ['enabled' => true],
+            'account_email' => true,
+        ],
+        'code' => ['length' => 6, 'ttl_minutes' => 10, 'max_attempts' => 5],
+        'resend' => ['interval_seconds' => 60, 'limit' => 3],
+        'caps' => ['per_user_hourly' => 10, 'per_destination_hourly' => 5, 'sms_daily' => 500, 'failed_attempts_hourly' => 10],
+        'opt_outs' => ['enabled' => false],
+        'retention_days' => 365,
+    ]);
+});
+
 it('has the token defaults: no driver', function (): void {
     expect(shippedGuardianConfig()['tokens'])->toBe(['driver' => null, 'abilities' => ['*'], 'max_lifetime_days' => 365]);
 });
@@ -314,7 +353,7 @@ it('has exactly the documented sections, each under a banner', function (): void
     $source = (string) file_get_contents(dirname(__DIR__, 2).'/config/guardian.php');
 
     expect(array_keys(shippedGuardianConfig()))->toBe([
-        'sso', 'scim', 'super_admins', 'permission_cache', 'rate_limit', 'users', 'labels', 'roles', 'adopt', 'security_log', 'two_factor', 'delivery', 'sessions', 'devices', 'passwords', 'tokens', 'login', 'ip_rules', 'tables', 'routes', 'mcp', 'authorization', 'role_store', 'policies', 'audit', 'cortex', 'migrations',
+        'sso', 'scim', 'super_admins', 'permission_cache', 'rate_limit', 'users', 'labels', 'roles', 'adopt', 'security_log', 'two_factor', 'delivery', 'approvals', 'sessions', 'devices', 'passwords', 'tokens', 'login', 'ip_rules', 'tables', 'routes', 'mcp', 'authorization', 'role_store', 'policies', 'audit', 'cortex', 'migrations',
     ])->and(substr_count($source, '|--------------------------------------------------------------------------'))
         ->toBe(2 * count(shippedGuardianConfig()));
 });
@@ -324,7 +363,7 @@ it('puts a banner over each section criterion 56 names', function (string $secti
     $rule = '    \|-{74}\n';
 
     expect(preg_match('/'.$rule.'    \| [^\n]+\n'.$rule.'(?:    \|[^\n]*\n)+    \*\/\n\n    \''.preg_quote($section, '/').'\' =>/', $source))->toBe(1, "config/guardian.php has no banner over '{$section}'");
-})->with(['authorization', 'role_store', 'users', 'labels', 'roles', 'super_admins', 'permission_cache', 'adopt', 'two_factor', 'delivery', 'sessions', 'devices', 'passwords', 'tokens', 'login', 'ip_rules', 'security_log']);
+})->with(['authorization', 'role_store', 'users', 'labels', 'roles', 'super_admins', 'permission_cache', 'adopt', 'two_factor', 'delivery', 'sessions', 'devices', 'passwords', 'tokens', 'login', 'ip_rules', 'approvals', 'security_log']);
 
 /**
  * The comment banner right above a section of the shipped file.

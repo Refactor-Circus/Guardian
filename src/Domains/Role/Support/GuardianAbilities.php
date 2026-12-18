@@ -30,6 +30,9 @@ final class GuardianAbilities
         'guardian.tokens.manage' => ["List and revoke other users' API tokens.", []],
         'guardian.security.view' => ['Read the security event log.', []],
         'guardian.security.manage' => ['Manage IP rules and clear lockouts.', []],
+        'guardian.approvals.view' => ['View action approvals and their trail.', []],
+        'guardian.approvals.bypass' => ['Run an approval-protected action for another user without their approval (always recorded).', []],
+        'guardian.approval-policies.manage' => ['Set which actions need approval, from whom and how strongly.', []],
     ];
 
     /**

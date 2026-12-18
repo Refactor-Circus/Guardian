@@ -206,6 +206,18 @@ const PARITY_EXCEPTIONS = [
     // Issuing answers a usable API token: an agent must never receive one
     // (D-017, D-021).
     'IssueTokenAction' => ['mcp'],
+    // The approval gate runs these inside `Approvals::run()`, around the
+    // host's own protected action: asking for an approval, using one, and
+    // running without one (bypass, opt-out) only ever happen there.
+    'RequestApprovalAction' => ['http', 'mcp'],
+    'ConsumeApprovalAction' => ['http', 'mcp'],
+    'CompleteWithoutApprovalAction' => ['http', 'mcp'],
+    // Opting out is the holder's own informed choice in front of the
+    // notice, and checking a destination sends a code an agent would read
+    // back (D-009, D-010, D-021).
+    'RecordApprovalOptOutAction' => ['mcp'],
+    'StartDestinationVerificationAction' => ['mcp'],
+    'VerifyDestinationAction' => ['mcp'],
 ];
 
 /**

@@ -867,6 +867,17 @@ var _e = {
 	}
 } } }, Xe = { guardian: { security: {
 	title: "My security",
+	approvals: {
+		title: "Waiting for your approval",
+		none: "Nothing is waiting for your approval.",
+		sent_to: "Code sent to {destination}",
+		by_method: "Approve with {method}",
+		expires: "expires {date}",
+		code: "Code",
+		approve: "Approve",
+		deny: "Refuse",
+		confirm_deny: "Refuse \"{title}\"? It will not go ahead."
+	},
 	two_factor: {
 		title: "Two-factor authentication",
 		on: "On",
@@ -1085,12 +1096,12 @@ var _e = {
 	{
 		path: "/guardian/ip-rules",
 		name: "guardian-ip-rules",
-		component: () => import("./chunks/ip-rules-BbrdN6j6.js")
+		component: () => import("./chunks/ip-rules-fNe91LbT.js")
 	},
 	{
 		path: "/guardian/lockouts",
 		name: "guardian-lockouts",
-		component: () => import("./chunks/lockouts-lmdyHHFR.js")
+		component: () => import("./chunks/lockouts-Du8RgyZR.js")
 	},
 	{
 		path: "/guardian/password-policy",
@@ -1120,17 +1131,17 @@ var _e = {
 	{
 		path: "/guardian/security-events/:event",
 		name: "guardian-security-events-event",
-		component: () => import("./chunks/_event_-DTTyFljN.js")
+		component: () => import("./chunks/_event_-CMfreJLC.js")
 	},
 	{
 		path: "/guardian/security-events",
 		name: "guardian-security-events",
-		component: () => import("./chunks/security-events-BR5FHCE0.js")
+		component: () => import("./chunks/security-events-C7Z0g19E.js")
 	},
 	{
 		path: "/guardian/security",
 		name: "guardian-security",
-		component: () => import("./chunks/security-DmfgYlme.js")
+		component: () => import("./chunks/security-tBL9Vb8d.js")
 	},
 	{
 		path: "/guardian/sso-connections/:connection",
@@ -1140,7 +1151,7 @@ var _e = {
 	{
 		path: "/guardian/two-factor-policies",
 		name: "guardian-two-factor-policies",
-		component: () => import("./chunks/two-factor-policies-C-ZvtGHs.js")
+		component: () => import("./chunks/two-factor-policies-D8shQ-A1.js")
 	},
 	{
 		path: "/guardian/two-factor/challenge",

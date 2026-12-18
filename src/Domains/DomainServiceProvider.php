@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace RefactorCircus\Guardian\Domains;
 
 use Illuminate\Support\ServiceProvider;
+use RefactorCircus\Guardian\Domains\Approval\ApprovalServiceProvider;
 use RefactorCircus\Guardian\Domains\LoginProtection\LoginProtectionServiceProvider;
 use RefactorCircus\Guardian\Domains\Password\PasswordServiceProvider;
 use RefactorCircus\Guardian\Domains\Permission\PermissionServiceProvider;
@@ -39,6 +40,7 @@ final class DomainServiceProvider extends ServiceProvider
         PasswordServiceProvider::class,
         TokenServiceProvider::class,
         LoginProtectionServiceProvider::class,
+        ApprovalServiceProvider::class,
     ];
 
     public function register(): void

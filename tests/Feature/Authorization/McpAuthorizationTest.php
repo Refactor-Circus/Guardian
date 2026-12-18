@@ -4,6 +4,15 @@ declare(strict_types=1);
 
 require_once __DIR__.'/fixtures.php';
 
+use RefactorCircus\Guardian\Domains\Approval\Mcp\Tools\ApproveApprovalTool;
+use RefactorCircus\Guardian\Domains\Approval\Mcp\Tools\CancelApprovalTool;
+use RefactorCircus\Guardian\Domains\Approval\Mcp\Tools\DenyApprovalTool;
+use RefactorCircus\Guardian\Domains\Approval\Mcp\Tools\ListApprovalOptOutsTool;
+use RefactorCircus\Guardian\Domains\Approval\Mcp\Tools\ListMyApprovalsTool;
+use RefactorCircus\Guardian\Domains\Approval\Mcp\Tools\ListVerifiedDestinationsTool;
+use RefactorCircus\Guardian\Domains\Approval\Mcp\Tools\RemoveVerifiedDestinationTool;
+use RefactorCircus\Guardian\Domains\Approval\Mcp\Tools\RevokeApprovalOptOutTool;
+use RefactorCircus\Guardian\Domains\Approval\Mcp\Tools\SendApprovalChallengeTool;
 use RefactorCircus\Guardian\Domains\Password\Mcp\Tools\ShowPasswordPolicyTool;
 use RefactorCircus\Guardian\Domains\SecurityEvent\Mcp\Tools\ListMySecurityEventsTool;
 use RefactorCircus\Guardian\Domains\Session\Mcp\Tools\ForgetDeviceTool;
@@ -22,7 +31,7 @@ use RefactorCircus\Guardian\Mcp\GuardianServer;
 /**
  * Tools every signed-in user may use on themselves.
  */
-const SELF_SERVICE_TOOLS = [ListMySecurityEventsTool::class, ShowTwoFactorTool::class, RemoveTwoFactorMethodTool::class, ListPasskeysTool::class, RemovePasskeyTool::class, ListSessionsTool::class, RevokeSessionTool::class, RevokeOtherSessionsTool::class, ListDevicesTool::class, ForgetDeviceTool::class, ShowPasswordPolicyTool::class, ListTokensTool::class, RevokeTokenTool::class];
+const SELF_SERVICE_TOOLS = [ListMySecurityEventsTool::class, ShowTwoFactorTool::class, RemoveTwoFactorMethodTool::class, ListPasskeysTool::class, RemovePasskeyTool::class, ListSessionsTool::class, RevokeSessionTool::class, RevokeOtherSessionsTool::class, ListDevicesTool::class, ForgetDeviceTool::class, ShowPasswordPolicyTool::class, ListTokensTool::class, RevokeTokenTool::class, ListMyApprovalsTool::class, ApproveApprovalTool::class, DenyApprovalTool::class, SendApprovalChallengeTool::class, CancelApprovalTool::class, ListApprovalOptOutsTool::class, RevokeApprovalOptOutTool::class, ListVerifiedDestinationsTool::class, RemoveVerifiedDestinationTool::class];
 
 // The SSO and SCIM cases of Roster's tests/Authorization/McpAuthorizationTest.php at
 // the pinned SHA, against GuardianServer.
@@ -66,6 +75,12 @@ function toolArguments(): array
             'CreateIpRuleTool' => fn (): array => ['cidr' => '198.51.100.0/24', 'action' => 'deny'],
             'DeleteIpRuleTool' => fn (array $w): array => ['rule' => $w['ipRule']->id],
             'RevokeScimTokenTool' => fn (array $w): array => ['token' => $w['scimToken']->id],
+            'ShowApprovalTool', 'DenyApprovalTool', 'SendApprovalChallengeTool', 'CancelApprovalTool' => fn (array $w): array => ['approval' => $w['approval']->id],
+            'ApproveApprovalTool' => fn (array $w): array => ['approval' => $w['approval']->id, 'code' => '123456'],
+            'CreateApprovalPolicyTool' => fn (): array => ['mode' => 'required'],
+            'DeleteApprovalPolicyTool' => fn (array $w): array => ['policy' => $w['approvalPolicy']->id],
+            'RevokeApprovalOptOutTool' => fn (): array => ['action' => 'payouts.account.change'],
+            'RemoveVerifiedDestinationTool' => fn (array $w): array => ['destination' => $w['destination']->id],
             default => fn (): array => [],
         }])
         ->all();

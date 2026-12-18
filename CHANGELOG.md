@@ -2,6 +2,16 @@
 
 ## [Unreleased](https://github.com/Refactor-Circus/Guardian/compare/v3.1.0...HEAD)
 
+### Added
+
+- Action approvals (transaction authorization): `Approvals::define()` and `Approvals::run()` gate an action on its holder's approval, bound to an HMAC of the action's RFC 8785 canonical content and used once. Passkey (transaction-bound challenge), authenticator app, email and SMS methods; approval policies by action, role and scope; staff bypass (`guardian.approvals.bypass`) and holder opt-outs, both recorded; send and failure caps; an append-only trail and security log entries; RFC 9457 problem responses. Routes `guardian.approvals.*`, `guardian.approval-policies.*`, `guardian.me.approvals.index`, `guardian.me.approval-opt-outs.*` and `guardian.me.destinations.*`; 14 MCP tools and the `RequiresApproval` concern for host tools; abilities `guardian.approvals.view`, `guardian.approvals.bypass` and `guardian.approval-policies.manage`; the `approvals` config section and six tables.
+- Verified destinations: a user proves an email address or phone number for approval codes without enabling two-factor (`me/destinations`), with `DestinationVerifiedActionEvent` and `DestinationRemovedActionEvent` for mirrors.
+- SMS delivery: the default `OneTimeCodeChannel` texts codes through `delivery.sms.driver` (`twilio`, over Twilio's REST API with Laravel's HTTP client, or a class implementing `SmsTransport`), rerouted to `delivery.sms.debug_to` outside production. `DescribedOneTimeCodeChannel` sends a code with what it approves.
+
+### Changed
+
+- In production, the default channel refuses to send codes through a `log` or `array` mailer (`delivery.email.refuse_mailers`).
+- Run `php artisan migrate` and `php artisan guardian:sync-permissions` after upgrading. The three new abilities are granted to no role.
 ### Changed
 
 - **Guardian no longer loads its migrations; applications publish them.** The service provider registers no migration path, the Roster-backed ones (`database/migrations/roster`) included. `php artisan vendor:publish --tag="guardian-migrations"` copies them flat into `database/migrations` (with Roster installed, the SSO, SCIM and upgrade migrations too, and never as a `roster/` subfolder), then `php artisan migrate`. The new `guardian-roster-migrations` tag publishes only the Roster-backed ones, while Roster is installed.
@@ -45,7 +55,7 @@
 
 ### Removed
 
-- `socialiteproviders/saml2` is no longer a dev dependency. Every release of it needs `robrichards/xmlseclibs` 3.x, which has seven security advisories (signature forgery, XXE, verification bypass) and which Composer refuses to install. It is still suggested, and Guardian still enables SAML connections when an app installs it. It comes back once the patched chain works with `laravel/socialite` ^5.31 (NEX-9).
+- `socialiteproviders/saml2` is no longer a dev dependency. Every release of it needs `robrichards/xmlseclibs` 3.x, which has seven security advisories (signature forgery, XXE, verification bypass) and which Composer refuses to install. It is still suggested, and Guardian still enables SAML connections when an app installs it. It comes back once the patched chain works with `laravel/socialite` ^5.31 (ticket).
 
 ## [v3.0.0](https://github.com/Refactor-Circus/Guardian/compare/v2.1.0...v3.0.0) - 2026-12-09
 

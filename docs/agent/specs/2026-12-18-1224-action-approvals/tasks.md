@@ -33,9 +33,9 @@ depends on: 3
 files: src/Domains/Approval/Actions/{List*,Show*,Create*,Delete*,Record*,Revoke*,Start*,Verify*,Remove*}.php, src/Domains/Approval/Http/**, src/Domains/Approval/Mcp/**, src/Domains/Approval/Resources/*, src/Domains/Approval/Concerns/*, src/Domains/Approval/routes.php, src/Mcp/GuardianServer.php, tests/Pest.php, tests/Fixtures/Approvals/ApprovalFixtureServer.php, tests/Feature/Approval/ApprovalRoutesTest.php, tests/Feature/Approval/PoliciesTest.php, tests/Feature/Approval/OptOutsTest.php, tests/Feature/Approval/DestinationsTest.php, tests/Feature/Mcp/ApprovalToolsTest.php, tests/Feature/Approval/PruneTest.php
 criteria: 8, 20, 23, 24, 26, 28, 29
 
-- [ ] 4.1 Write tests: staff and own lists, show with trail, approve/deny/challenge/cancel over HTTP and MCP, policy CRUD, opt-out record/list/revoke (none over MCP), destination verify/list/remove and its events, the MCP concern on a fixture tool, pruning
-- [ ] 4.2 Implement the remaining actions, requests, controllers, tools, resources, routes, the `RequiresApproval` concern, parity exceptions and server tools
-- [ ] 4.3 Run composer test:unit; all green
+- [x] 4.1 Write tests: staff and own lists, show with trail, approve/deny/challenge/cancel over HTTP and MCP, policy CRUD, opt-out record/list/revoke (none over MCP), destination verify/list/remove and its events, the MCP concern on a fixture tool, pruning
+- [x] 4.2 Implement the remaining actions, requests, controllers, tools, resources, routes, the `RequiresApproval` concern, parity exceptions and server tools
+- [x] 4.3 Run composer test:unit; all green
 
 ## Group 5: Package wiring, OpenAPI, client, Atrium, docs
 depends on: 4

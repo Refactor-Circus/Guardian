@@ -1,11 +1,23 @@
 # Release Notes
 
-## [Unreleased](https://github.com/Refactor-Circus/Guardian/compare/v3.0.2...HEAD)
+## [Unreleased](https://github.com/Refactor-Circus/Guardian/compare/v3.1.0...HEAD)
 
 ### Changed
 
 - **Guardian no longer loads its migrations; applications publish them.** The service provider registers no migration path, the Roster-backed ones (`database/migrations/roster`) included. `php artisan vendor:publish --tag="guardian-migrations"` copies them flat into `database/migrations` (with Roster installed, the SSO, SCIM and upgrade migrations too, and never as a `roster/` subfolder), then `php artisan migrate`. The new `guardian-roster-migrations` tag publishes only the Roster-backed ones, while Roster is installed.
 - Require `refactor-circus/keen` `^3.1`, up from `^3.0`. Keen 3.1 no longer loads its migrations either: publish them with `php artisan vendor:publish --tag="keen-migrations"` before Guardian's, then `php artisan migrate`.
+
+### Upgrading to v3.1.0
+
+- An application that already ran Guardian's migrations from the package must **not** run `vendor:publish` for `guardian-migrations` or `guardian-roster-migrations`: publishing re-dates every file and `php artisan migrate` would try to create tables that already exist. Copy them with their original names instead, so the `migrations` table already lists them: `cp vendor/refactor-circus/guardian/database/migrations/*.php database/migrations/`, plus `cp vendor/refactor-circus/guardian/database/migrations/roster/*.php database/migrations/` if Roster was installed when you migrated. Keen 3.1's migrations likewise: an application that already ran them copies `vendor/refactor-circus/keen/database/migrations/*.php` the same way instead of publishing `keen-migrations`. New applications publish `keen-migrations`, then `guardian-migrations`, and migrate. See UPGRADE.md.
+
+## [v3.1.0](https://github.com/Refactor-Circus/Guardian/compare/v3.0.2...v3.1.0) - 2026-12-18
+
+### Changed
+
+- **Guardian no longer loads its migrations; applications publish them.** The service provider registers no migration path, the Roster-backed ones (`database/migrations/roster`) included. `php artisan vendor:publish --tag="guardian-migrations"` copies them flat into `database/migrations` (with Roster installed, the SSO, SCIM and upgrade migrations too, and never as a `roster/` subfolder), then `php artisan migrate`. The new `guardian-roster-migrations` tag publishes only the Roster-backed ones, while Roster is installed.
+- Require `refactor-circus/keen` `^3.1`, up from `^3.0`. Keen 3.1 no longer loads its migrations either: publish them with `php artisan vendor:publish --tag="keen-migrations"` before Guardian's, then `php artisan migrate`.
+- `main` is aliased as `3.1.x-dev`.
 
 ### Upgrading to v3.1.0
 

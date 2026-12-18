@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\ServiceProvider;
 use Laravel\Mcp\Request;
 use Laravel\Mcp\Server\Testing\TestResponse;
 use Laravel\Mcp\Server\Tool;
 use Laravel\Mcp\Server\Tools\SearchTools;
 use Laravel\Mcp\Server\Transport\FakeTransporter;
+use RefactorCircus\Guardian\GuardianServiceProvider;
 use RefactorCircus\Guardian\Mcp\GuardianServer;
 use RefactorCircus\Guardian\Tests\HandoverPendingTestCase;
 use RefactorCircus\Guardian\Tests\Modes\SsoUnavailable\SsoUnavailableTestCase;
@@ -226,6 +228,75 @@ function phpFiles(string $directory): array
     }
 
     sort($files);
+
+    return $files;
+}
+
+/**
+ * A path with forward slashes, so paths compare the same on Windows.
+ */
+function guardianPath(string $path): string
+{
+    return str_replace('\\', '/', $path);
+}
+
+/**
+ * The migrator paths that lie in Guardian's own `database/migrations`.
+ * Guardian loads none of them: a host publishes them and migrates.
+ *
+ * @return list<string>
+ */
+function guardianLoadedMigrationPaths(): array
+{
+    $root = guardianPath((string) realpath(dirname(__DIR__).'/database/migrations'));
+
+    return array_values(array_filter(
+        array_map(fn (string $path): string => guardianPath((string) realpath($path)), app('migrator')->paths()),
+        fn (string $path): bool => $path !== '' && str_starts_with($path, $root),
+    ));
+}
+
+/**
+ * What a publish tag copies of Guardian's migrations: each file, relative to
+ * the package, and where it lands.
+ *
+ * @return array<string, string>
+ */
+function guardianPublishedMigrations(string $tag): array
+{
+    $root = guardianPath((string) realpath(dirname(__DIR__)));
+    $published = [];
+
+    foreach (ServiceProvider::pathsToPublish(GuardianServiceProvider::class, $tag) as $from => $to) {
+        $from = guardianPath((string) realpath($from));
+
+        if (str_starts_with($from, $root.'/database/migrations')) {
+            $published[substr($from, strlen($root) + 1)] = guardianPath($to);
+        }
+    }
+
+    ksort($published);
+
+    return $published;
+}
+
+/**
+ * The migrations directly in one of Guardian's migration directories, as a
+ * publish tag copies them: flat into the host's `database/migrations`.
+ *
+ * @return array<string, string>
+ */
+function guardianMigrationsIn(string $directory): array
+{
+    $files = [];
+
+    foreach ((array) glob(dirname(__DIR__).'/'.$directory.'/*.php') as $file) {
+        if (is_string($file)) {
+            $files[$directory.'/'.basename($file)] = guardianPath(database_path('migrations/'.basename($file)));
+        }
+    }
+
+    ksort($files);
 
     return $files;
 }

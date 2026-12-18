@@ -61,15 +61,14 @@ function assertOnlySsoAndScimSkipped(): void
         ->map(fn (object $tool): string => $tool::class)
         ->all();
 
-    $migrationPaths = array_map(fn (string $path): string|false => realpath($path), app('migrator')->paths());
-
     expect($routes)->toBe([])
         ->and(app()->getProviders(DomainServiceProvider::class))->not->toBe([])
         ->and(app()->getProviders(SsoServiceProvider::class))->toBe([])
         ->and(app()->getProviders(ScimServiceProvider::class))->toBe([])
         ->and(array_filter($tools, fn (string $tool): bool => str_contains($tool, '\\Domains\\Sso\\') || str_contains($tool, '\\Domains\\Scim\\')))->toBe([])
-        ->and($migrationPaths)->toContain(realpath(dirname(__DIR__, 3).'/database/migrations'))
-        ->and($migrationPaths)->not->toContain(realpath(dirname(__DIR__, 3).'/database/migrations/roster'))
+        ->and(guardianLoadedMigrationPaths())->toBe([])
+        ->and(guardianPublishedMigrations('guardian-migrations'))->toBe(guardianMigrationsIn('database/migrations'))
+        ->and(guardianPublishedMigrations('guardian-roster-migrations'))->toBe([])
         ->and(array_keys(Artisan::all()))->not->toContain('guardian:upgrade-from-roster')
         ->and(Gate::policies())->not->toBe([]);
 }
@@ -86,12 +85,16 @@ it('is active, and says in php artisan about that SSO and SCIM need Roster', fun
     ]);
 });
 
-it('skips only the SSO and SCIM providers, routes, tools, migrations and upgrade command', function (): void {
+it('skips only the SSO and SCIM providers, routes, tools, migrations\' publish tag and upgrade command', function (): void {
     assertOnlySsoAndScimSkipped();
 });
 
+// Guardian loads no migrations: the host publishes `guardian-migrations`,
+// which without Roster holds no SSO or SCIM migration, and migrates them.
 it('migrates without Roster: the role tables and built-in roles, but no SSO or SCIM table', function (): void {
-    expect(Artisan::call('migrate', ['--force' => true]))->toBe(0)
+    $published = array_map(realpath(...), array_keys(ServiceProvider::pathsToPublish(GuardianServiceProvider::class, 'guardian-migrations')));
+
+    expect(Artisan::call('migrate', ['--path' => $published, '--realpath' => true, '--force' => true]))->toBe(0)
         ->and(Schema::hasTable('guardian_roles'))->toBeTrue()
         ->and(Schema::hasTable('guardian_role_assignments'))->toBeTrue()
         ->and(DB::table('guardian_roles')->orderBy('slug')->pluck('slug')->all())->toBe(['admin', 'member', 'super-admin'])

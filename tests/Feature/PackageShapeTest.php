@@ -122,13 +122,18 @@ it('shows Guardian as active in php artisan about', function (): void {
     expect(json_decode(Artisan::output(), true)['guardian'] ?? null)->toMatchArray(['status' => 'Active', 'sso_and_scim' => 'Active']);
 });
 
-it('loads and publishes its migrations, with the Roster-backed ones while Roster is installed', function (): void {
-    foreach (['/database/migrations', '/database/migrations/roster'] as $directory) {
-        $path = realpath(dirname(__DIR__, 2).$directory);
+it('loads none of its migrations, the Roster-backed ones included: a host publishes them', function (): void {
+    expect(guardianLoadedMigrationPaths())->toBe([]);
+});
 
-        expect(array_map(realpath(...), app('migrator')->paths()))->toContain($path)
-            ->and(array_map(realpath(...), array_keys(ServiceProvider::pathsToPublish(GuardianServiceProvider::class, 'guardian-migrations'))))->toContain($path);
-    }
+it('publishes its migrations flat into the host, with the Roster-backed ones while Roster is installed', function (): void {
+    $all = [...guardianMigrationsIn('database/migrations'), ...guardianMigrationsIn('database/migrations/roster')];
+    ksort($all);
+
+    expect(guardianMigrationsIn('database/migrations/roster'))->toHaveCount(3)
+        ->and(guardianPublishedMigrations('guardian-migrations'))->toBe($all)
+        ->and(guardianPublishedMigrations('guardian'))->toBe($all)
+        ->and(guardianPublishedMigrations('guardian-roster-migrations'))->toBe(guardianMigrationsIn('database/migrations/roster'));
 });
 
 it('publishes its config and translations', function (): void {

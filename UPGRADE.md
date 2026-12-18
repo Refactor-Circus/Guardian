@@ -1,5 +1,31 @@
 # Upgrade guide
 
+## Upgrading to 3.1 from 3.0
+
+Guardian 3.1 no longer loads its migrations from the package: an application publishes them and migrates, as it does any other package's. It requires `refactor-circus/keen` `^3.1`, which stops loading its own migrations too: hosts publish `keen-migrations`.
+
+**A new application** publishes Keen's, then Guardian's, then migrates:
+
+```bash
+php artisan vendor:publish --tag="keen-migrations"
+php artisan vendor:publish --tag="guardian-migrations"
+php artisan migrate
+```
+
+With Roster installed, `guardian-migrations` also copies the SSO and SCIM migrations and the upgrade from Roster (the package's `database/migrations/roster`); `guardian-roster-migrations` publishes only those.
+
+**An application that already ran Guardian's migrations from the package must not run `vendor:publish` for these tags.** Publishing re-dates every file, so `php artisan migrate` would take them for new migrations and try to create tables that already exist. Copy the files with their original names instead, so the `migrations` table already lists them and `migrate` has nothing to do:
+
+```bash
+cp vendor/refactor-circus/guardian/database/migrations/*.php database/migrations/
+# Only if Roster was installed when you migrated:
+cp vendor/refactor-circus/guardian/database/migrations/roster/*.php database/migrations/
+```
+
+Keen's migrations need the same care: an application that already ran them from the package copies them by name too (`cp vendor/refactor-circus/keen/database/migrations/*.php database/migrations/`) rather than publishing `keen-migrations`, as Keen's own upgrade notes for 3.1 say.
+
+Run `php artisan migrate:status` afterwards: every Guardian and Keen migration should show as ran. Do the same with each Guardian release that adds a migration, or publish only the new ones.
+
 ## Upgrading to 3.0 from 2.x
 
 Guardian 3.0 runs on Keystone 3.0, Keen 3.0 and Cortex 3.0. Keystone 3 keeps only generic helpers: the audit seams Guardian used (audit hooks, the audit trail) now live in Keen, Keen is installed with Guardian and serves Guardian's history route and MCP tool, and Cortex picks Guardian up by itself. Guardian's JSON API, MCP tools, abilities, config keys and role store are unchanged.

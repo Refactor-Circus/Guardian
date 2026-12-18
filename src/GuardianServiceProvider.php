@@ -43,9 +43,10 @@ use Throwable;
  *
  * Guardian's domains need nothing from refactor-circus/roster except SSO and
  * SCIM, which work on Roster's users and organizations: their providers,
- * their (Roster-backed) migrations, the upgrade from Roster and the stranded
- * tables warning wait on `Integration::rosterInstalled()` (criterion 3,
- * D-027). Whether Roster is there is asked once the application boots, not
+ * their (Roster-backed) migrations' publish tag, the upgrade from Roster and
+ * the stranded tables warning wait on `Integration::rosterInstalled()`
+ * (criterion 3, D-027). Guardian loads none of its migrations: a host
+ * publishes them (`guardian-migrations`) and migrates. Whether Roster is there is asked once the application boots, not
  * while providers register, so a bound Integration (tests, or an app) is the
  * one asked.
  */
@@ -109,12 +110,11 @@ class GuardianServiceProvider extends PackageServiceProvider
         $this->registerMcpServer();
         $this->registerHistoryRule();
 
-        $this->loadMigrationsFrom(__DIR__.'/../database/migrations');
-
         if ($this->app->runningInConsole()) {
-            $this->publishesMigrations([
-                __DIR__.'/../database/migrations' => database_path('migrations'),
-            ], ['guardian', 'guardian-migrations']);
+            $this->publishesMigrations(
+                $this->migrationFiles(__DIR__.'/../database/migrations'),
+                ['guardian', 'guardian-migrations'],
+            );
         }
 
         $this->bootWithRoster();
@@ -224,8 +224,29 @@ class GuardianServiceProvider extends PackageServiceProvider
     }
 
     /**
+     * The migration files directly in a directory, each published into the
+     * host's `database/migrations`. Guardian never loads them itself: a host
+     * publishes them and migrates. Listed file by file, so publishing
+     * `database/migrations` leaves out its `roster/` subfolder.
+     *
+     * @return array<string, string>
+     */
+    private function migrationFiles(string $directory): array
+    {
+        $files = [];
+
+        foreach (glob($directory.'/*.php') ?: [] as $file) {
+            $files[$file] = database_path('migrations/'.basename($file));
+        }
+
+        return $files;
+    }
+
+    /**
      * SSO and SCIM's migrations (their tables point at Roster's), the
-     * upgrade from Roster and its stranded tables warning.
+     * upgrade from Roster and its stranded tables warning. The migrations
+     * publish with `guardian-migrations` too, and on their own with
+     * `guardian-roster-migrations`.
      */
     private function bootWithRoster(): void
     {
@@ -233,12 +254,11 @@ class GuardianServiceProvider extends PackageServiceProvider
             return;
         }
 
-        $this->loadMigrationsFrom(__DIR__.'/../database/migrations/roster');
-
         if ($this->app->runningInConsole()) {
-            $this->publishesMigrations([
-                __DIR__.'/../database/migrations/roster' => database_path('migrations'),
-            ], ['guardian', 'guardian-migrations']);
+            $this->publishesMigrations(
+                $this->migrationFiles(__DIR__.'/../database/migrations/roster'),
+                ['guardian', 'guardian-migrations', 'guardian-roster-migrations'],
+            );
 
             $this->commands([UpgradeFromRosterCommand::class]);
         }

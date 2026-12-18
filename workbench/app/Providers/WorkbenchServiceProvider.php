@@ -12,12 +12,14 @@ use Illuminate\Routing\Route;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\ServiceProvider;
+use RefactorCircus\Guardian\Support\Integration;
 use stdClass;
 use Workbench\App\Models\User;
 
 /**
  * Turns the workbench into a demo app: Guardian on the workbench User, with
- * its JSON API mounted, the Sanctum token driver and passkeys available.
+ * its JSON API mounted, its migrations loaded as a host's published ones
+ * would be, the Sanctum token driver and passkeys available.
  *
  * It also holds the one Scramble configuration `workbench:openapi` exports
  * openapi.json with (`composer client:generate`). Scramble is a dev
@@ -43,12 +45,31 @@ class WorkbenchServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        $this->loadHostMigrations();
+
         // After every provider booted, so Scramble's own boot, which loads
         // config('scramble'), cannot overwrite it.
         $this->app->booted(fn () => $this->documentApi());
 
         if ($this->app->runningInConsole()) {
             $this->registerOpenApiCommand();
+        }
+    }
+
+    /**
+     * Guardian (and Keen) load none of their migrations: a host publishes
+     * them. The workbench is the host here, so it loads them from the
+     * package, the Roster-backed ones while Roster is installed.
+     */
+    private function loadHostMigrations(): void
+    {
+        $root = dirname(__DIR__, 3);
+
+        $this->loadMigrationsFrom($root.'/vendor/refactor-circus/keen/database/migrations');
+        $this->loadMigrationsFrom($root.'/database/migrations');
+
+        if ($this->app->make(Integration::class)->rosterInstalled()) {
+            $this->loadMigrationsFrom($root.'/database/migrations/roster');
         }
     }
 

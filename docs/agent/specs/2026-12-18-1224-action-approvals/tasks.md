@@ -5,10 +5,10 @@ depends on: none
 files: src/Domains/TwoFactor/Support/Digits.php, src/Domains/TwoFactor/Services/OneTimeCodes.php, src/Domains/TwoFactor/Contracts/DescribedOneTimeCodeChannel.php, src/Domains/TwoFactor/Contracts/SmsTransport.php, src/Domains/TwoFactor/Data/OneTimeCodeMessage.php, src/Domains/TwoFactor/Channels/*, src/Domains/TwoFactor/Services/SmsTransports.php, src/Domains/TwoFactor/Exceptions/OneTimeCodeDeliveryException.php, src/Domains/TwoFactor/Notifications/OneTimeCodeNotification.php, src/Domains/TwoFactor/TwoFactorServiceProvider.php, src/Domains/TwoFactor/Passkeys/PasskeyCeremony.php, src/Domains/TwoFactor/Services/Factors.php, src/Domains/TwoFactor/Services/PolicyTwoFactorRequirement.php, src/Support/PolicyScopes.php, config/guardian.php (delivery), tests/Fixtures/FakeOneTimeCodeChannel.php, tests/Feature/TwoFactor/DeliveryTest.php, tests/Unit/TwilioSmsTransportTest.php
 criteria: 12, 30, 31, 32
 
-- [ ] 1.1 Write tests: Twilio request shape and failure wrapping (HTTP faked), driver selection, debug_to rerouting and silence outside production, production mailer refusal, described email/SMS text
-- [ ] 1.2 Implement `Digits`, `DescribedOneTimeCodeChannel`, `OneTimeCodeMessage`, `SmsTransport`, `TwilioSmsTransport`, `SmsTransports`, `DefaultOneTimeCodeChannel`, mailer refusal, the `delivery` config section, and bind the default channel
-- [ ] 1.3 Add `PasskeyCeremony::approvalOptions()` / `verifyApprovalAssertion()` and `Factors::verifyApprovalAssertion()`; move policy role/scope matching to `Support\PolicyScopes`
-- [ ] 1.4 Run composer test:unit; all green
+- [x] 1.1 Write tests: Twilio request shape and failure wrapping (HTTP faked), driver selection, debug_to rerouting and silence outside production, production mailer refusal, described email/SMS text
+- [x] 1.2 Implement `Digits`, `DescribedOneTimeCodeChannel`, `OneTimeCodeMessage`, `SmsTransport`, `TwilioSmsTransport`, `SmsTransports`, `DefaultOneTimeCodeChannel`, mailer refusal, the `delivery` config section, and bind the default channel
+- [x] 1.3 Add `PasskeyCeremony::approvalOptions()` / `verifyApprovalAssertion()` and `Factors::verifyApprovalAssertion()`; move policy role/scope matching to `Support\PolicyScopes`
+- [x] 1.4 Run composer test:unit; all green
 
 ## Group 2: Approval foundation (data, config, registry, binding)
 depends on: 1

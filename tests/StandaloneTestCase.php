@@ -32,7 +32,8 @@ abstract class StandaloneTestCase extends Orchestra
 
     /**
      * Publish paths are static, so forget what earlier suites' boots left:
-     * this suite asserts Guardian publishes no migrations of its own.
+     * this suite asserts Guardian publishes none of its Roster-backed
+     * migrations.
      */
     protected function setUp(): void
     {
@@ -50,8 +51,9 @@ abstract class StandaloneTestCase extends Orchestra
     }
 
     /**
-     * Keen's log, which records Guardian's changes. Guardian's own tables are
-     * left for the tests to migrate.
+     * Keen's log, which records Guardian's changes. Guardian loads none of
+     * its migrations; its tables are left for the tests to migrate from what
+     * `guardian-migrations` publishes, as a host would.
      */
     protected function defineDatabaseMigrations(): void
     {

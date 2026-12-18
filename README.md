@@ -21,10 +21,13 @@ Guardian requires refactor-circus/keystone, refactor-circus/keen and Laravel Pas
 ```bash
 composer require refactor-circus/guardian
 php artisan passport:install
+php artisan vendor:publish --tag="guardian-migrations"
 php artisan migrate
 ```
 
-Keen is installed with Guardian: it records every change Guardian makes as package `guardian` and serves Guardian's history (see [Audit history](#audit-history)). `php artisan migrate` runs its migrations too. Set `guardian.audit.enabled` (`GUARDIAN_AUDIT_ENABLED`) to false to keep Guardian out of the audit log.
+Guardian does not load its migrations from the package: publish them into your app, then migrate. `guardian-migrations` copies every migration flat into `database/migrations`, with new dates. With Roster installed it also copies the SSO and SCIM migrations and the upgrade from Roster (the package's `database/migrations/roster`); `php artisan vendor:publish --tag="guardian-roster-migrations"` publishes only those, for an app that installs Roster after publishing Guardian's migrations or that is upgrading from Roster (see [Upgrading from Roster](#upgrading-from-roster)). An app that already ran Guardian's migrations from the package, before v3.1, must not publish them: see [UPGRADE.md](UPGRADE.md).
+
+Keen is installed with Guardian: it records every change Guardian makes as package `guardian` and serves Guardian's history (see [Audit history](#audit-history)). Publish and run its migrations as Keen's README says. Set `guardian.audit.enabled` (`GUARDIAN_AUDIT_ENABLED`) to false to keep Guardian out of the audit log.
 
 Guardian's JSON API and MCP endpoint sign callers in through Passport (`auth:api`), as Atrium 2.1 does. Finish Passport's install as its docs say: give the `api` guard the `passport` driver in `config/auth.php`, and add `HasApiTokens` (with the `OAuthenticatable` contract) to your user model:
 
@@ -43,13 +46,12 @@ The migrations create Guardian's tables and the built-in roles (`super-admin`, `
 php artisan guardian:grant-super-admin you@example.com
 ```
 
-Only SSO and SCIM need Roster (`composer require refactor-circus/roster`). Without it they are skipped: `php artisan about` shows them as "Inactive: install refactor-circus/roster" (or "Inactive: needs a newer refactor-circus/roster" for a Roster without the sign-in and provisioning seams), and their routes, tools, migrations and the upgrade command are not registered. Everything else works.
+Only SSO and SCIM need Roster (`composer require refactor-circus/roster`). Without it they are skipped: `php artisan about` shows them as "Inactive: install refactor-circus/roster" (or "Inactive: needs a newer refactor-circus/roster" for a Roster without the sign-in and provisioning seams), and their routes, tools and the upgrade command are not registered, nor their migrations published. Everything else works.
 
-You may publish the config, migrations and translations:
+You may publish the config and translations:
 
 ```bash
 php artisan vendor:publish --tag="guardian-config"
-php artisan vendor:publish --tag="guardian-migrations"
 php artisan vendor:publish --tag="guardian-lang"
 ```
 
@@ -328,7 +330,7 @@ Roster v2 no longer stores roles. Guardian v2 adopts Roster v0.1's role tables o
 
 1. Install Guardian with Roster (`composer require refactor-circus/roster:^3.0 refactor-circus/guardian:^3.0`).
 2. If you map Roster's organization or team models to morph aliases, set `adopt.scope_types` to those aliases first.
-3. Run `php artisan migrate`. The `adopt_roster_role_tables` migration copies `roster_permissions`, `roster_roles`, `roster_permission_role` and `roster_role_assignments` into Guardian's tables, keeping every ULID, while Guardian holds nothing but its seeded built-in roles. Organization and team scopes become those models' morph types, a custom role's organization becomes its owner, and `roster.roles.*`, `roster.sso.*` and `roster.scim.manage` become their `guardian.*` names. Every user keeps the answers Roster gave.
+3. Publish Guardian's migrations (`php artisan vendor:publish --tag="guardian-migrations"`) and run `php artisan migrate`. The `adopt_roster_role_tables` migration copies `roster_permissions`, `roster_roles`, `roster_permission_role` and `roster_role_assignments` into Guardian's tables, keeping every ULID, while Guardian holds nothing but its seeded built-in roles. Organization and team scopes become those models' morph types, a custom role's organization becomes its owner, and `roster.roles.*`, `roster.sso.*` and `roster.scim.manage` become their `guardian.*` names. Every user keeps the answers Roster gave.
 4. Check the adoption report in your log (or run `php artisan guardian:adopt-roster-roles`, which prints it; a second run says "already adopted").
 5. Drop the four `roster_*` role tables by hand once you are satisfied: Guardian never alters or drops them.
 
@@ -339,7 +341,7 @@ SSO and SCIM used to ship with Roster. Guardian takes them over; your connection
 
 1. **Install order.** Install Guardian, then upgrade Roster to the release that removes SSO and SCIM. Guardian can be installed first: while Roster still ships SSO and SCIM, Guardian serves neither the sign-in routes nor the SCIM server routes, so it never shadows Roster's identical URLs. Upgrading Roster first leaves nothing to enforce single sign-on: SSO enforcement fails open until Guardian is installed after Roster's removal and the upgrade has run: enforced domains can sign in with a password in between.
 2. **The handover rule.** Guardian moves the data only once Roster no longer declares SSO and SCIM. Until then the upgrade changes nothing and says "Roster still owns SSO and SCIM; run `php artisan guardian:upgrade-from-roster` after upgrading Roster."
-3. **Run the upgrade.** `php artisan migrate` runs Guardian's upgrade migration. If Roster was still on the old release then, the migration is recorded but skipped; run `php artisan guardian:upgrade-from-roster` once Roster is upgraded. The command is safe to run again and from a deploy script, never deletes a table that holds rows, and prints what it did:
+3. **Run the upgrade.** With Roster installed, publish the Roster-backed migrations (`guardian-migrations` includes them; if you published Guardian's migrations before installing Roster, run `php artisan vendor:publish --tag="guardian-roster-migrations"`), then `php artisan migrate` runs Guardian's upgrade migration. If Roster was still on the old release then, the migration is recorded but skipped; run `php artisan guardian:upgrade-from-roster` once Roster is upgraded. The command is safe to run again and from a deploy script, never deletes a table that holds rows, and prints what it did:
    - renames `roster_sso_connections`, `roster_sso_identities`, `roster_scim_tokens`, `roster_scim_users` and `roster_scim_groups` to their `guardian_*` names (dropping an empty `guardian_*` table in the way first). Where a `guardian_*` table already holds rows, it changes neither table and tells you.
    - renames the permissions `roster.sso.view`, `roster.sso.manage` and `roster.scim.manage` to `guardian.*`, keeping every role's grant.
    - lists leftover config (below).

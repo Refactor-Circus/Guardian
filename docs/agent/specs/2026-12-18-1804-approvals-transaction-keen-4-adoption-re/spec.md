@@ -35,7 +35,7 @@ Make `Approvals::run()` safe around external side effects (an approval is used o
 ### Housekeeping
 
 18. Every test case base prevents stray HTTP requests (`Http::preventStrayRequests()`), in every suite.
-19. `php artisan guardian:prune-oauth-resources` deletes `oauth_token_resources` rows whose code or token expired; it is scheduled daily while `guardian.oauth.enabled` is strictly true and `guardian.oauth.prune.schedule` is not false.
+19. `php artisan guardian:prune-oauth-resources` deletes `oauth_token_resources` rows whose code or token expired; it is scheduled daily while `guardian.oauth.enabled` and `guardian.oauth.prune.schedule` (default true) are strictly true.
 20. The README notes how Passport's authorize controller's constructor-injected guard behaves under Octane.
 
 ### Gate

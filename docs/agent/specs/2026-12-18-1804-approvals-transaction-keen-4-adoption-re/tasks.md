@@ -23,6 +23,6 @@ depends on: 2
 files: tests/TestCase.php, tests/StandaloneTestCase.php, tests/Pest.php, tests/Feature/PackageWiringTest.php, src/Domains/OAuth/Console/PruneOAuthResourcesCommand.php, src/Domains/OAuth/OAuthServiceProvider.php, config/guardian.php, tests/Feature/OAuth/PruneOAuthResourcesTest.php, README.md, CHANGELOG.md, UPGRADE.md, AGENTS.md, resources/boost/skills/guardian/SKILL.md, openapi.json, client/, dist/atrium/, docs/agent/standards-feedback.md
 criteria: 10, 18, 19, 20, 21
 
-- [ ] 3.1 Write tests: stray requests refused in every suite; prune command and schedule
-- [ ] 3.2 Move the stray-request guard into the test bases; add the prune command and schedule; docs; regenerate OpenAPI, client and Atrium build
-- [ ] 3.3 Run composer test; all green
+- [x] 3.1 Write tests: stray requests refused in every suite; prune command and schedule
+- [x] 3.2 Move the stray-request guard into the test bases; add the prune command and schedule; docs; regenerate OpenAPI, client and Atrium build
+- [x] 3.3 Run composer test; all green

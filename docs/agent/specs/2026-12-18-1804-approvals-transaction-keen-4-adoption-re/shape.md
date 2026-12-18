@@ -21,7 +21,7 @@ All decided during build, pending owner review:
 - **D-3 No transaction guard.** `run()` does not refuse to run inside a caller's transaction (test suites wrap every test in one); the README states the guarantee instead: Guardian runs no transaction around the work, so call `run()` outside your transactions and wrap your own DB work in yours.
 - **D-4 Bypass and skip follow the same three steps** (record the bypassed/skipped approval, run, record the outcome).
 - **D-5 Redaction follows `$hidden`.** Each model's redacted fields are the secret columns it already hides, plus `credential_id` on passkeys; nothing needs `redactEverywhere()`.
-- **D-6 Pruning.** A `guardian:prune-oauth-resources` command, scheduled daily while `guardian.oauth.enabled` is strictly true and `guardian.oauth.prune.schedule` is not false.
+- **D-6 Pruning.** A `guardian:prune-oauth-resources` command, scheduled daily while `guardian.oauth.enabled` and `guardian.oauth.prune.schedule` (default true) are strictly true.
 - **D-7 Local dependency linking.** Keen 4 and Keystone's latest are linked from their job worktrees through a gitignored local manifest; `bin/composer-local.php` must stay byte-for-byte Keen's (`PackageWiringTest`), so it is not changed here.
 
 ## Context

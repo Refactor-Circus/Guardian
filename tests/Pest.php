@@ -233,6 +233,14 @@ function phpFiles(string $directory): array
 }
 
 /**
+ * A path with forward slashes, so paths compare the same on Windows.
+ */
+function guardianPath(string $path): string
+{
+    return str_replace('\\', '/', $path);
+}
+
+/**
  * The migrator paths that lie in Guardian's own `database/migrations`.
  * Guardian loads none of them: a host publishes them and migrates.
  *
@@ -240,10 +248,10 @@ function phpFiles(string $directory): array
  */
 function guardianLoadedMigrationPaths(): array
 {
-    $root = (string) realpath(dirname(__DIR__).'/database/migrations');
+    $root = guardianPath((string) realpath(dirname(__DIR__).'/database/migrations'));
 
     return array_values(array_filter(
-        array_map(fn (string $path): string => (string) realpath($path), app('migrator')->paths()),
+        array_map(fn (string $path): string => guardianPath((string) realpath($path)), app('migrator')->paths()),
         fn (string $path): bool => $path !== '' && str_starts_with($path, $root),
     ));
 }
@@ -256,14 +264,14 @@ function guardianLoadedMigrationPaths(): array
  */
 function guardianPublishedMigrations(string $tag): array
 {
-    $root = (string) realpath(dirname(__DIR__));
+    $root = guardianPath((string) realpath(dirname(__DIR__)));
     $published = [];
 
     foreach (ServiceProvider::pathsToPublish(GuardianServiceProvider::class, $tag) as $from => $to) {
-        $from = (string) realpath($from);
+        $from = guardianPath((string) realpath($from));
 
         if (str_starts_with($from, $root.'/database/migrations')) {
-            $published[substr($from, strlen($root) + 1)] = $to;
+            $published[substr($from, strlen($root) + 1)] = guardianPath($to);
         }
     }
 
@@ -284,7 +292,7 @@ function guardianMigrationsIn(string $directory): array
 
     foreach ((array) glob(dirname(__DIR__).'/'.$directory.'/*.php') as $file) {
         if (is_string($file)) {
-            $files[$directory.'/'.basename($file)] = database_path('migrations/'.basename($file));
+            $files[$directory.'/'.basename($file)] = guardianPath(database_path('migrations/'.basename($file)));
         }
     }
 

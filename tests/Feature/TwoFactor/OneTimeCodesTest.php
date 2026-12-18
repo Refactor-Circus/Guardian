@@ -12,7 +12,7 @@ use Illuminate\Validation\ValidationException;
 use RefactorCircus\Guardian\Domains\TwoFactor\Actions\ConfirmOneTimeCodeAction;
 use RefactorCircus\Guardian\Domains\TwoFactor\Actions\RemoveTwoFactorMethodAction;
 use RefactorCircus\Guardian\Domains\TwoFactor\Actions\StartOneTimeCodeEnrolmentAction;
-use RefactorCircus\Guardian\Domains\TwoFactor\Channels\MailOneTimeCodeChannel;
+use RefactorCircus\Guardian\Domains\TwoFactor\Channels\DefaultOneTimeCodeChannel;
 use RefactorCircus\Guardian\Domains\TwoFactor\Contracts\OneTimeCodeChannel;
 use RefactorCircus\Guardian\Domains\TwoFactor\Data\ConfirmOneTimeCodeData;
 use RefactorCircus\Guardian\Domains\TwoFactor\Data\RemoveTwoFactorMethodData;
@@ -36,10 +36,10 @@ function startOneTimeCode(User $user, string $type = 'email', string $destinatio
     return app(StartOneTimeCodeEnrolmentAction::class)->execute($user, new StartOneTimeCodeEnrolmentData(type: $type, destination: $destination));
 }
 
-it('binds the mail channel, which sends email and no SMS', function (): void {
+it('binds the default channel, which sends email and, with no SMS driver, no SMS', function (): void {
     $channel = app(OneTimeCodeChannel::class);
 
-    expect($channel)->toBeInstanceOf(MailOneTimeCodeChannel::class)
+    expect($channel)->toBeInstanceOf(DefaultOneTimeCodeChannel::class)
         ->and($channel->supports('email'))->toBeTrue()
         ->and($channel->supports('sms'))->toBeFalse()
         ->and(app(Factors::class)->available())->toBe(['totp', 'email', 'passkey']);

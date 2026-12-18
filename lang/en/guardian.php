@@ -62,6 +62,13 @@ return [
     'one_time_code_line' => 'Your sign-in code is :code.',
     'one_time_code_expiry' => 'It expires in :minutes minutes and works once.',
     'one_time_code_ignore' => 'If you did not ask for it, someone may know your password: change it.',
+    'one_time_code_sms' => 'Your :app sign-in code is :code. It expires in :minutes minutes.',
+    'described_code_subject' => 'Your code to approve: :title',
+    'described_code_intro' => 'Someone asked to do this on your account:',
+    'described_code_line' => 'Your code to approve it is :code.',
+    'described_code_expiry' => 'It expires in :minutes minutes and works once. Never share it with anyone.',
+    'described_code_ignore' => 'If you did not ask for this, do not use the code and change your password.',
+    'described_code_sms' => ':app: :code is your code to approve :title. :summary. Expires in :minutes min. Never share it.',
 
     // Sessions and devices
     'session_revoked' => 'This session was signed out. Sign in again.',

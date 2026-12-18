@@ -319,9 +319,9 @@ return [
     | issuer:   The name authenticator apps show; null uses `app.name`.
     | one_time_codes.ttl_minutes: How long an email or SMS code is valid.
     |           Each code is six digits, single use, with five attempts;
-    |           at most one is sent per minute per user. Email codes go out
-    |           as a mail notification; bind your own `OneTimeCodeChannel`
-    |           to send SMS.
+    |           at most one is sent per minute per user. Codes go out
+    |           through Code Delivery below (SMS needs a driver there), or
+    |           your own bound `OneTimeCodeChannel`.
     | passkeys: Need web-auth/webauthn-lib (without it every passkey
     |           endpoint answers 501). `rp_id` is the relying party id
     |           (null: the host of `app.url`), `rp_name` the name shown
@@ -344,6 +344,56 @@ return [
             'rp_id' => null,
             'rp_name' => null,
             'origins' => null,
+        ],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Code Delivery
+    |--------------------------------------------------------------------------
+    |
+    | How one-time codes reach people: two-factor sign-in codes, approval
+    | codes and destination checks all go through the bound
+    | `OneTimeCodeChannel` (Guardian's default sends email as a mail
+    | notification and SMS through the transport below).
+    |
+    | email.refuse_mailers: In production, a code is never sent through a
+    |           mailer whose transport is one of these (`log` and `array`
+    |           would write the code to a log or drop it): the send fails
+    |           closed instead. Outside production they work, for local
+    |           development.
+    | sms.driver: null (no SMS: SMS methods are not offered), 'twilio'
+    |           (Twilio's Messages REST API through Laravel's HTTP client,
+    |           no SDK), or the class name of your own `SmsTransport`.
+    | sms.debug_to: Outside production every text goes to this number
+    |           instead (GUARDIAN_SMS_DEBUG_TO); with none set, nothing is
+    |           sent. Ignored in production.
+    | sms.twilio: The account SID and auth token (TWILIO_ACCOUNT_SID,
+    |           TWILIO_AUTH_TOKEN), the sender (`from`, an E.164 number or
+    |           alphanumeric id) or a Messaging Service SID (which wins),
+    |           the request timeout and the API base URL.
+    |
+    | SECURITY: keep the Twilio auth token in the environment, never in the
+    | file. Guardian never logs a code, a message body or a full number; a
+    | failed send fails closed (the code is not usable).
+    |
+    */
+
+    'delivery' => [
+        'email' => [
+            'refuse_mailers' => ['log', 'array'],
+        ],
+        'sms' => [
+            'driver' => env('GUARDIAN_SMS_DRIVER'),
+            'debug_to' => env('GUARDIAN_SMS_DEBUG_TO'),
+            'twilio' => [
+                'account_sid' => env('TWILIO_ACCOUNT_SID'),
+                'auth_token' => env('TWILIO_AUTH_TOKEN'),
+                'from' => env('TWILIO_FROM'),
+                'messaging_service_sid' => env('TWILIO_MESSAGING_SERVICE_SID'),
+                'timeout_seconds' => 10,
+                'base_url' => 'https://api.twilio.com',
+            ],
         ],
     ],
 

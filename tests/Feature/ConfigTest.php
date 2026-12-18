@@ -253,6 +253,24 @@ it('has the two-factor defaults', function (): void {
     ]);
 });
 
+it('has the delivery defaults: no SMS driver, no debug number, log and array mailers refused in production', function (): void {
+    expect(shippedGuardianConfig()['delivery'])->toBe([
+        'email' => ['refuse_mailers' => ['log', 'array']],
+        'sms' => [
+            'driver' => null,
+            'debug_to' => null,
+            'twilio' => [
+                'account_sid' => null,
+                'auth_token' => null,
+                'from' => null,
+                'messaging_service_sid' => null,
+                'timeout_seconds' => 10,
+                'base_url' => 'https://api.twilio.com',
+            ],
+        ],
+    ]);
+});
+
 it('has the session and device defaults', function (): void {
     expect(shippedGuardianConfig()['sessions'])->toBe(['touch_seconds' => 60])
         ->and(shippedGuardianConfig()['devices'])->toBe(['notify' => true, 'notify_via' => ['mail']]);
@@ -296,7 +314,7 @@ it('has exactly the documented sections, each under a banner', function (): void
     $source = (string) file_get_contents(dirname(__DIR__, 2).'/config/guardian.php');
 
     expect(array_keys(shippedGuardianConfig()))->toBe([
-        'sso', 'scim', 'super_admins', 'permission_cache', 'rate_limit', 'users', 'labels', 'roles', 'adopt', 'security_log', 'two_factor', 'sessions', 'devices', 'passwords', 'tokens', 'login', 'ip_rules', 'tables', 'routes', 'mcp', 'authorization', 'role_store', 'policies', 'audit', 'cortex', 'migrations',
+        'sso', 'scim', 'super_admins', 'permission_cache', 'rate_limit', 'users', 'labels', 'roles', 'adopt', 'security_log', 'two_factor', 'delivery', 'sessions', 'devices', 'passwords', 'tokens', 'login', 'ip_rules', 'tables', 'routes', 'mcp', 'authorization', 'role_store', 'policies', 'audit', 'cortex', 'migrations',
     ])->and(substr_count($source, '|--------------------------------------------------------------------------'))
         ->toBe(2 * count(shippedGuardianConfig()));
 });
@@ -306,7 +324,7 @@ it('puts a banner over each section criterion 56 names', function (string $secti
     $rule = '    \|-{74}\n';
 
     expect(preg_match('/'.$rule.'    \| [^\n]+\n'.$rule.'(?:    \|[^\n]*\n)+    \*\/\n\n    \''.preg_quote($section, '/').'\' =>/', $source))->toBe(1, "config/guardian.php has no banner over '{$section}'");
-})->with(['authorization', 'role_store', 'users', 'labels', 'roles', 'super_admins', 'permission_cache', 'adopt', 'two_factor', 'sessions', 'devices', 'passwords', 'tokens', 'login', 'ip_rules', 'security_log']);
+})->with(['authorization', 'role_store', 'users', 'labels', 'roles', 'super_admins', 'permission_cache', 'adopt', 'two_factor', 'delivery', 'sessions', 'devices', 'passwords', 'tokens', 'login', 'ip_rules', 'security_log']);
 
 /**
  * The comment banner right above a section of the shipped file.

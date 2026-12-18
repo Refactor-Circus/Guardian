@@ -1,4 +1,9 @@
 id: 2026-12-18-1804-approvals-transaction-keen-4-adoption-re
 title: 'Approvals transaction, Keen 4 adoption, redaction'
-status: shaping
+status: approved
 created: '2026-12-18 18:04'
+standards:
+  refactor-circus/standards:
+    version: dev-main
+    reference: d295e8d37ff0
+approval: 'Scope approved by the owner in the job brief (2026-12-18); open choices decided during build, pending owner review (shape.md D-1 to D-7).'

@@ -2,11 +2,12 @@
 
 ## Upgrading to 3.1 from 3.0
 
-Guardian 3.1 no longer loads its migrations from the package: an application publishes them and migrates, as it does any other package's.
+Guardian 3.1 no longer loads its migrations from the package: an application publishes them and migrates, as it does any other package's. It requires `refactor-circus/keen` `^3.1`, which stops loading its own migrations too: hosts publish `keen-migrations`.
 
-**A new application** publishes them, then migrates:
+**A new application** publishes Keen's, then Guardian's, then migrates:
 
 ```bash
+php artisan vendor:publish --tag="keen-migrations"
 php artisan vendor:publish --tag="guardian-migrations"
 php artisan migrate
 ```
@@ -21,7 +22,9 @@ cp vendor/refactor-circus/guardian/database/migrations/*.php database/migrations
 cp vendor/refactor-circus/guardian/database/migrations/roster/*.php database/migrations/
 ```
 
-Run `php artisan migrate:status` afterwards: every Guardian migration should show as ran. Do the same with each Guardian release that adds a migration, or publish only the new ones.
+Keen's migrations need the same care: an application that already ran them from the package copies them by name too (`cp vendor/refactor-circus/keen/database/migrations/*.php database/migrations/`) rather than publishing `keen-migrations`, as Keen's own upgrade notes for 3.1 say.
+
+Run `php artisan migrate:status` afterwards: every Guardian and Keen migration should show as ran. Do the same with each Guardian release that adds a migration, or publish only the new ones.
 
 ## Upgrading to 3.0 from 2.x
 

@@ -21,13 +21,14 @@ Guardian requires refactor-circus/keystone, refactor-circus/keen and Laravel Pas
 ```bash
 composer require refactor-circus/guardian
 php artisan passport:install
+php artisan vendor:publish --tag="keen-migrations"
 php artisan vendor:publish --tag="guardian-migrations"
 php artisan migrate
 ```
 
 Guardian does not load its migrations from the package: publish them into your app, then migrate. `guardian-migrations` copies every migration flat into `database/migrations`, with new dates. With Roster installed it also copies the SSO and SCIM migrations and the upgrade from Roster (the package's `database/migrations/roster`); `php artisan vendor:publish --tag="guardian-roster-migrations"` publishes only those, for an app that installs Roster after publishing Guardian's migrations or that is upgrading from Roster (see [Upgrading from Roster](#upgrading-from-roster)). An app that already ran Guardian's migrations from the package, before v3.1, must not publish them: see [UPGRADE.md](UPGRADE.md).
 
-Keen is installed with Guardian: it records every change Guardian makes as package `guardian` and serves Guardian's history (see [Audit history](#audit-history)). Publish and run its migrations as Keen's README says. Set `guardian.audit.enabled` (`GUARDIAN_AUDIT_ENABLED`) to false to keep Guardian out of the audit log.
+Keen is installed with Guardian: it records every change Guardian makes as package `guardian` and serves Guardian's history (see [Audit history](#audit-history)). Keen 3.1, which Guardian requires, does not load its migrations from the package either: publish `keen-migrations` before `guardian-migrations`, as above, so Keen's tables exist before Guardian's migrations run. Set `guardian.audit.enabled` (`GUARDIAN_AUDIT_ENABLED`) to false to keep Guardian out of the audit log.
 
 Guardian's JSON API and MCP endpoint sign callers in through Passport (`auth:api`), as Atrium 2.1 does. Finish Passport's install as its docs say: give the `api` guard the `passport` driver in `config/auth.php`, and add `HasApiTokens` (with the `OAuthenticatable` contract) to your user model:
 

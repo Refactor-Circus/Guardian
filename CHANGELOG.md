@@ -14,7 +14,7 @@
 
 ### Upgrading to v3.1.0
 
-- An application that already ran Guardian's migrations from the package must **not** run `vendor:publish` for `guardian-migrations` or `guardian-roster-migrations`: publishing re-dates every file and `php artisan migrate` would try to create tables that already exist. Copy them with their original names instead, so the `migrations` table already lists them: `cp vendor/refactor-circus/guardian/database/migrations/*.php database/migrations/`, plus `cp vendor/refactor-circus/guardian/database/migrations/roster/*.php database/migrations/` if Roster was installed when you migrated. New applications publish `guardian-migrations` and migrate. See UPGRADE.md.
+- An application that already ran Guardian's migrations from the package must **not** run `vendor:publish` for `guardian-migrations` or `guardian-roster-migrations`: publishing re-dates every file and `php artisan migrate` would try to create tables that already exist. Copy them with their original names instead, so the `migrations` table already lists them: `cp vendor/refactor-circus/guardian/database/migrations/*.php database/migrations/`, plus `cp vendor/refactor-circus/guardian/database/migrations/roster/*.php database/migrations/` if Roster was installed when you migrated. Keen 3.1's migrations likewise: an application that already ran them copies `vendor/refactor-circus/keen/database/migrations/*.php` the same way instead of publishing `keen-migrations`. New applications publish `keen-migrations`, then `guardian-migrations`, and migrate. See UPGRADE.md.
 
 ## [v3.0.2](https://github.com/Refactor-Circus/Guardian/compare/v3.0.1...v3.0.2) - 2026-12-10
 

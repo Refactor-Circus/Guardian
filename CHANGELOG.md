@@ -32,7 +32,7 @@
 
 ### Removed
 
-- `socialiteproviders/saml2` is no longer a dev dependency. Every release of it needs `robrichards/xmlseclibs` 3.x, which has seven security advisories (signature forgery, XXE, verification bypass) and which Composer refuses to install. It is still suggested, and Guardian still enables SAML connections when an app installs it. It comes back once the patched chain works with `laravel/socialite` ^5.31 (NEX-9).
+- `socialiteproviders/saml2` is no longer a dev dependency. Every release of it needs `robrichards/xmlseclibs` 3.x, which has seven security advisories (signature forgery, XXE, verification bypass) and which Composer refuses to install. It is still suggested, and Guardian still enables SAML connections when an app installs it. It comes back once the patched chain works with `laravel/socialite` ^5.31 (ticket).
 
 ## [v3.0.0](https://github.com/Refactor-Circus/Guardian/compare/v2.1.0...v3.0.0) - 2026-12-09
 

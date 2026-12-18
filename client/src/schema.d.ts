@@ -107,6 +107,93 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/oauth/clients": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List OAuth clients */
+        get: operations["guardian.oauth.clients.index"];
+        put?: never;
+        /** Register an OAuth client; a confidential client's secret is answered once */
+        post: operations["guardian.oauth.clients.store"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/oauth/clients/{client}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Revoke an OAuth client with its tokens and grants */
+        delete: operations["guardian.oauth.clients.destroy"];
+        options?: never;
+        head?: never;
+        /** Change an OAuth client */
+        patch: operations["guardian.oauth.clients.update"];
+        trace?: never;
+    };
+    "/oauth/clients/{client}/adopt": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Give an existing OAuth client a Guardian profile */
+        post: operations["guardian.oauth.clients.adopt"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/oauth/grants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the caller's connected apps */
+        get: operations["guardian.oauth.grants.index"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/oauth/grants/{grant}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Disconnect one of the caller's apps */
+        delete: operations["guardian.oauth.grants.destroy"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/organizations/{organization}/scim-tokens": {
         parameters: {
             query?: never;
@@ -733,6 +820,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/users/{user}/oauth-grants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List a user's connected apps */
+        get: operations["guardian.users.oauth-grants.index"];
+        put?: never;
+        post?: never;
+        /** Disconnect every app of a user */
+        delete: operations["guardian.users.oauth-grants.destroy"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/users/{user}/sessions": {
         parameters: {
             query?: never;
@@ -808,6 +913,15 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         /**
+         * AdoptOAuthClientRequest
+         * @description Give an existing client Guardian's profile with explicit scopes:
+         *     `guardian.oauth.manage`.
+         */
+        AdoptOAuthClientRequest: {
+            can_introspect?: boolean;
+            scopes: ""[];
+        };
+        /**
          * CheckPasswordRequest
          * @description Check a password against the policy, for anyone (a registration form),
          *     with the history of a signed-in caller. Limited to
@@ -853,6 +967,31 @@ export interface components {
             expires_at: string | null;
             id: string;
             updated_at: string;
+        };
+        /** OAuthClientResource */
+        OAuthClientResource: {
+            can_introspect: boolean;
+            confidential: boolean;
+            created_at: string | null;
+            grant_types: string[];
+            id: string;
+            metadata_document_url: string | null;
+            name: string;
+            redirect_uris: string[];
+            /** @enum {string|null} */
+            registration_method: "staff" | "dynamic" | "metadata_document" | "adopted" | null;
+            revoked: boolean;
+            scopes: string[] | null;
+        };
+        /** OAuthGrantResource */
+        OAuthGrantResource: {
+            client_id: string;
+            client_name: unknown;
+            first_approved_at: string;
+            id: string;
+            last_approved_at: string;
+            resources: string[];
+            scopes: string[];
         };
         /**
          * PassChallengeRequest
@@ -951,7 +1090,7 @@ export interface components {
             ip: string | null;
             occurred_at: string;
             /** @enum {string} */
-            type: "login.succeeded" | "login.failed" | "login.locked_out" | "login.suspicious" | "logout" | "password.reset" | "password.changed" | "password.breach_check_unavailable" | "two_factor.enabled" | "two_factor.disabled" | "two_factor.challenge_passed" | "two_factor.challenge_failed" | "two_factor.recovery_code_used" | "two_factor.recovery_codes_regenerated" | "two_factor.policy_conflict" | "passkey.sign_count_mismatch" | "session.revoked" | "device.new" | "token.issued" | "token.revoked" | "ip.denied" | "lockout.cleared";
+            type: "login.succeeded" | "login.failed" | "login.locked_out" | "login.suspicious" | "logout" | "password.reset" | "password.changed" | "password.breach_check_unavailable" | "two_factor.enabled" | "two_factor.disabled" | "two_factor.challenge_passed" | "two_factor.challenge_failed" | "two_factor.recovery_code_used" | "two_factor.recovery_codes_regenerated" | "two_factor.policy_conflict" | "passkey.sign_count_mismatch" | "session.revoked" | "device.new" | "token.issued" | "token.revoked" | "ip.denied" | "lockout.cleared" | "oauth.client_registered" | "oauth.client_updated" | "oauth.client_revoked" | "oauth.grant_approved" | "oauth.grant_revoked" | "oauth.token_issued" | "oauth.token_revoked" | "oauth.refresh_token_reused";
             user_agent: string | null;
             user_id: string | null;
         };
@@ -960,7 +1099,7 @@ export interface components {
          * @description Every kind of security event Guardian records (criterion 23).
          * @enum {string}
          */
-        SecurityEventType: "login.succeeded" | "login.failed" | "login.locked_out" | "login.suspicious" | "logout" | "password.reset" | "password.changed" | "password.breach_check_unavailable" | "two_factor.enabled" | "two_factor.disabled" | "two_factor.challenge_passed" | "two_factor.challenge_failed" | "two_factor.recovery_code_used" | "two_factor.recovery_codes_regenerated" | "two_factor.policy_conflict" | "passkey.sign_count_mismatch" | "session.revoked" | "device.new" | "token.issued" | "token.revoked" | "ip.denied" | "lockout.cleared";
+        SecurityEventType: "login.succeeded" | "login.failed" | "login.locked_out" | "login.suspicious" | "logout" | "password.reset" | "password.changed" | "password.breach_check_unavailable" | "two_factor.enabled" | "two_factor.disabled" | "two_factor.challenge_passed" | "two_factor.challenge_failed" | "two_factor.recovery_code_used" | "two_factor.recovery_codes_regenerated" | "two_factor.policy_conflict" | "passkey.sign_count_mismatch" | "session.revoked" | "device.new" | "token.issued" | "token.revoked" | "ip.denied" | "lockout.cleared" | "oauth.client_registered" | "oauth.client_updated" | "oauth.client_revoked" | "oauth.grant_approved" | "oauth.grant_revoked" | "oauth.token_issued" | "oauth.token_revoked" | "oauth.refresh_token_reused";
         /** SendChallengeCodeRequest */
         SendChallengeCodeRequest: {
             /** @enum {string} */
@@ -1016,6 +1155,18 @@ export interface components {
             description?: string | null;
             /** Format: date-time */
             expires_at?: string | null;
+        };
+        /**
+         * StoreOAuthClientRequest
+         * @description Register a client for staff: `guardian.oauth.manage`. A confidential
+         *     client's secret is in this answer only.
+         */
+        StoreOAuthClientRequest: {
+            can_introspect?: boolean;
+            confidential?: boolean;
+            name: string;
+            redirect_uris: string[];
+            scopes?: ""[];
         };
         /** StoreOneTimeCodeRequest */
         StoreOneTimeCodeRequest: {
@@ -1160,6 +1311,16 @@ export interface components {
             passkeys_available: boolean;
             recovery_codes_remaining: number;
             required: boolean;
+        };
+        /**
+         * UpdateOAuthClientRequest
+         * @description Change a client: `guardian.oauth.manage`.
+         */
+        UpdateOAuthClientRequest: {
+            can_introspect?: boolean;
+            name?: string;
+            redirect_uris?: string[];
+            scopes?: ""[];
         };
         /** UpdatePermissionRequest */
         UpdatePermissionRequest: {
@@ -1562,6 +1723,275 @@ export interface operations {
                         };
                     };
                 };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "guardian.oauth.clients.index": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Array of `OAuthClientResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["OAuthClientResource"][];
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "guardian.oauth.clients.store": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StoreOAuthClientRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        client_secret: string | null;
+                        data: components["schemas"]["OAuthClientResource"];
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "guardian.oauth.clients.destroy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                client: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "guardian.oauth.clients.update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                client: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["UpdateOAuthClientRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["OAuthClientResource"];
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "guardian.oauth.clients.adopt": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                client: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdoptOAuthClientRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["OAuthClientResource"];
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "guardian.oauth.grants.index": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Array of `OAuthGrantResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["OAuthGrantResource"][];
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "guardian.oauth.grants.destroy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                grant: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             401: components["responses"]["AuthenticationException"];
             403: components["responses"]["AuthorizationException"];
@@ -3725,6 +4155,83 @@ export interface operations {
                 content: {
                     "application/json": {
                         data: components["schemas"]["UserAbilitiesResource"];
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "guardian.users.oauth-grants.index": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Array of `OAuthGrantResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["OAuthGrantResource"][];
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "guardian.users.oauth-grants.destroy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        revoked: number;
                     };
                 };
             };

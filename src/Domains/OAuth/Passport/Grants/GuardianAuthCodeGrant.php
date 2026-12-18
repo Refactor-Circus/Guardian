@@ -8,6 +8,7 @@ use DateInterval;
 use DateTimeImmutable;
 use League\OAuth2\Server\Entities\AuthCodeEntityInterface;
 use League\OAuth2\Server\Entities\ClientEntityInterface;
+use League\OAuth2\Server\Entities\ScopeEntityInterface;
 use League\OAuth2\Server\Exception\OAuthServerException;
 use League\OAuth2\Server\Grant\AuthCodeGrant;
 use League\OAuth2\Server\Repositories\AuthCodeRepositoryInterface;
@@ -107,7 +108,7 @@ final class GuardianAuthCodeGrant extends AuthCodeGrant
             $this->ledger->approved(
                 $user,
                 $authorizationRequest->getClient()->getIdentifier(),
-                array_values(array_map(fn ($scope): string => $scope->getIdentifier(), $authorizationRequest->getScopes())),
+                array_values(array_map(fn (ScopeEntityInterface $scope): string => $scope->getIdentifier(), $authorizationRequest->getScopes())),
                 $resources,
             );
         }

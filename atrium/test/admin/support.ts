@@ -57,3 +57,19 @@ export const orgPolicy = {
   created_at: '2026-11-01T10:00:00+00:00',
   updated_at: '2026-11-01T10:00:00+00:00'
 } satisfies Schemas['TwoFactorPolicyResource']
+
+export const profiledClient = {
+  id: 'client-1',
+  name: 'Claude',
+  redirect_uris: ['https://claude.example.com/callback'],
+  grant_types: ['authorization_code', 'refresh_token'],
+  confidential: false,
+  revoked: false,
+  scopes: ['mcp:use'],
+  registration_method: 'dynamic',
+  can_introspect: false,
+  metadata_document_url: null,
+  created_at: '2026-11-01T10:00:00+00:00'
+} satisfies Schemas['OAuthClientResource']
+
+export const legacyClient = { ...profiledClient, id: 'client-2', name: 'Old CLI', confidential: true, scopes: null, registration_method: null } satisfies Schemas['OAuthClientResource']

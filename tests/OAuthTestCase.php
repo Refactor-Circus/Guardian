@@ -20,11 +20,20 @@ abstract class OAuthTestCase extends TestCase
         parent::resolveApplicationConfiguration($app);
 
         $app['config']->set('app.url', 'https://app.test');
-        $app['config']->set('guardian.oauth.enabled', true);
-        $app['config']->set('guardian.oauth.scopes', ['orders.read' => 'Read orders', 'orders.write' => 'Change orders', 'mcp:use' => 'Use MCP servers']);
-        $app['config']->set('guardian.resource_server.resources', [
-            'orders-api' => ['uri' => '/api/orders', 'name' => 'Orders API', 'scopes' => ['orders.read'], 'paths' => ['api/orders']],
-        ]);
+        // Whole sections, as a host's published config holds them: a dotted
+        // key set before Guardian merges its config would replace the
+        // section it names.
+        $shipped = require dirname(__DIR__).'/config/guardian.php';
+
+        $app['config']->set('guardian.oauth', array_replace_recursive($shipped['oauth'], [
+            'enabled' => true,
+            'scopes' => ['orders.read' => 'Read orders', 'orders.write' => 'Change orders', 'mcp:use' => 'Use MCP servers'],
+        ]));
+        $app['config']->set('guardian.resource_server', array_replace_recursive($shipped['resource_server'], [
+            'resources' => [
+                'orders-api' => ['uri' => '/api/orders', 'name' => 'Orders API', 'scopes' => ['orders.read'], 'paths' => ['api/orders']],
+            ],
+        ]));
     }
 
     protected function defineDatabaseMigrations(): void

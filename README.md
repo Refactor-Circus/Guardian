@@ -142,6 +142,7 @@ Guardian's abilities, defined in Keystone's `Abilities`:
 | `guardian.tokens.manage` | Listing and revoking other users' API tokens | |
 | `guardian.security.view` | Reading the security log | |
 | `guardian.security.manage` | IP rules and clearing lockouts | |
+| `guardian.oauth.manage` | Managing OAuth clients and other users' connected apps | |
 
 `php artisan guardian:sync-permissions` (also run by the migration) creates a permission for every ability any package defines and any missing built-in role (`roles.built_in`). A role is granted its packages' `grantTo` abilities only when it is created, so your edits survive: grant new abilities to existing roles by hand. `php artisan guardian:grant-super-admin {email}` assigns `super-admin` to an existing user.
 
@@ -241,6 +242,41 @@ SSO and SCIM work on Roster's users and organizations: they are an existing cros
 
 Each organization has a SCIM 2.0 server at `/scim/v2/{organization}` (`Users`, `Groups`, `Bulk`, `ServiceProviderConfig`, `ResourceTypes`, `Schemas`; routes `guardian.scim.*`). Requests need one of the organization's SCIM tokens, issued through `guardian.organizations.scim-tokens.store` or MCP with `guardian.scim.manage`, and shown once. Members SCIM provisions join with the membership source `scim`.
 
+## OAuth
+
+Guardian has both halves of OAuth for the suite's APIs and MCP servers. The resource server works with any authorization server; the authorization server is Passport's, run the OAuth 2.1 way.
+
+### Resource server
+
+Every API that takes OAuth access tokens is a *protected resource* with a URI (its resource indicator, RFC 8707) and RFC 9728 metadata at `/.well-known/oauth-protected-resource/{its path}`, public and cacheable. Guardian registers its JSON API (`guardian-api`) and web MCP server (`guardian-mcp`) while they are on; add yours in `guardian.resource_server.resources` or from a service provider:
+
+```php
+use RefactorCircus\Guardian\Domains\ResourceServer\Support\ProtectedResource;
+use RefactorCircus\Guardian\Facades\Guardian;
+
+Guardian::protectResource(ProtectedResource::make('orders-api', '/api/orders')->name('Orders API')->scopes(['orders.read'])->covers('api/orders'));
+```
+
+Put `guardian.resource:{key}[,{scope}...]` on the routes (without a key it takes the resource covering the path). It checks the bearer token's signature, expiry, issuer (the resource's `authorization_servers`, else `resource_server.authorization_servers`, else Guardian's own issuer), audience (`aud` must name the resource) and scopes. A missing token answers 401 with `WWW-Authenticate: Bearer resource_metadata="…"`, so a client (an MCP client, say) can discover where to get one; a bad token answers 401 `invalid_token`, a missing scope 403 `insufficient_scope` with the `scope` to ask for. The claims are on the request as `guardian.access_token` (`AccessTokenClaims`). Tokens are checked locally (`verifier` `jwt`: RFC 9068 JWTs, `typ` `at+jwt`, RS/ES algorithms only, keys from `jwt.jwks_uri` or Guardian's own while its authorization server is on) or by asking the authorization server (`introspection`, RFC 7662, with this resource server's client credentials); bind your own `AccessTokenVerifier` by naming its class.
+
+### Authorization server
+
+`guardian.oauth.enabled` (off by default) turns Passport into an OAuth 2.1 authorization server; off, Passport keeps its own behaviour and none of these routes exist. On:
+
+- Grants: authorization code with PKCE `S256` required of every client, refresh tokens (rotated; a rotated token presented again revokes every token of that user and client and the grant, recorded as `oauth.refresh_token_reused`), client credentials and, if Passport enables it, device code. Implicit and password are never offered.
+- `resource` (RFC 8707) at `/oauth/authorize` and `/oauth/token`: unknown or relative resources are `invalid_target`, a token request may narrow the approved resources, never widen them, and refresh keeps them. `resource_indicators.required` refuses requests without one.
+- Access tokens are RFC 9068 JWTs (`typ` `at+jwt`, `iss`, `aud` = the resources or `tokens.default_audience`, `sub`, `client_id`, `jti`, `scope`), still accepted by Passport's `auth:api` guard. Authorization responses carry `iss` (RFC 9207).
+- Endpoints: `/.well-known/oauth-authorization-server` (RFC 8414, `scopes_supported` from the scope catalog), `{oauth.prefix}/jwks`, `/revoke` (RFC 7009) and `/introspect` (RFC 7662, for confidential clients whose profile has `can_introspect`), and `/register` (RFC 7591) while `registration.enabled`. They are named `guardian.protocol.*`.
+- The scope catalog is `oauth.scopes`, plus `Guardian::oauthScopes([...])` from other packages, plus every ability while `scopes_from_abilities` is on; it is merged into `Passport::tokensCan()`.
+- Each client has a Guardian profile listing the scopes it may be granted. A client Passport made before Guardian has none: `clients.unprofiled_scopes` decides what it gets (null keeps Passport's rule, every scope; set `[]` to close that, and adopt clients with explicit scopes).
+- Dynamic registration (RFC 7591, off by default) makes public clients only unless `registration.confidential`; redirect URIs must be HTTPS on a `registration.redirect_hosts` host (`*.example.com` works, `*` alone is refused at boot), loopback `http`, or a `custom_schemes` scheme; a client asking no scope gets `default_scopes`, never more than `allowed_scopes`, and never every scope; `per_minute` per address; `initial_access_token` when set.
+- Client ID Metadata Documents (MCP's preferred registration, off by default): an HTTPS `client_id` is fetched (5 s, 5 KB, no redirects, public addresses only, `allowed_hosts` when set), must name itself and use auth method `none`, and is profiled with `default_scopes`.
+- Users list and disconnect their connected apps (`guardian.oauth.grants.*`, `list-oauth-grants-tool`, `revoke-oauth-grant-tool`); each approval is recorded as a grant (consent) and `oauth.grant_approved`. Staff with `guardian.oauth.manage` list and revoke a user's (`guardian.users.oauth-grants.*`), and list, create (HTTP only: it answers the secret once), update, adopt and revoke clients (`guardian.oauth.clients.*` and the MCP tools). Token issue, revocation and client registration are in the security log, and the actions in Keen's history.
+
+### Beside laravel/mcp
+
+laravel/mcp's `Mcp::oauthRoutes()` registers its own `/.well-known/oauth-*` metadata (with only `mcp:use`) and an open registration endpoint that makes clients with every scope and any redirect host. Guardian's well-known routes are registered first and laravel/mcp skips a well-known route that already exists, but its registration endpoint would still be live: with Guardian's authorization server on, call `Mcp::oauthRoutes(registration: false)` or not at all, and protect MCP routes with `guardian.resource` in front of `auth:api`.
+
 ## Configuration
 
 `config/guardian.php` has a section per feature, each explained in its banner: `sso`, `scim`, `super_admins`, `permission_cache`, `rate_limit` (the `guardian` limiter, 120 a minute), `users` (`model`, and `key_type` for the user columns: `int`, `ulid` or `uuid`, set before migrating), `labels` (what role assignments' `user_label` and `scope_label` call your models: an attribute or an invokable class per model; `Guardian::label(Model::class, fn ($model) => ...)` takes a closure, and without either Guardian uses the model's Keen audit label (`AuditHooks::label()`), then its `name`, `title`, `label`, `display_name` or `email`), `roles`, `adopt`, `security_log`, `two_factor`, `sessions`, `devices`, `passwords`, `tokens`, `login`, `ip_rules`, `tables`, then the sections every suite package shares, in the suite's order: `routes` (the JSON API under `guardian`), `mcp`, `authorization`, `role_store` (Guardian's own: `bind`), `policies`, `audit` and `cortex`; and last `migrations`.
@@ -315,7 +351,7 @@ The module's components compose Nuxt UI (`UTable`, `USelect`, `UCheckbox`, `UBut
 
 ## MCP
 
-`GuardianServer` offers 51 tools, one per action that suits an agent: roles, assignments, user abilities and permissions; the security log; two-factor status, removal, reset and policies; sessions and devices; the password policy; listing and revoking API tokens; lockouts and IP rules; SSO connections and identities; SCIM tokens. Enrolment, challenges, token issuing and the password check stay HTTP-only. Clients find tools through `search_tools`. The web endpoint (`mcp.web`, at `mcp/guardian`, behind `['api', 'auth:api']`) is on as shipped; the local server (`mcp.local`, `php artisan mcp:start guardian`) is on only while `APP_ENV` is `local`. Turn either off in config. Each tool checks the same permissions as the API. Keen adds `list-guardian-history-tool` to the server while Guardian audits (see [Audit history](#audit-history)). With refactor-circus/cortex 3 installed, Cortex picks Guardian's server and tools up on its own while `cortex.enabled` is on, and Cortex agents see them too.
+`GuardianServer` offers 59 tools, one per action that suits an agent: roles, assignments, user abilities and permissions; the security log; two-factor status, removal, reset and policies; sessions and devices; the password policy; listing and revoking API tokens; lockouts and IP rules; SSO connections and identities; SCIM tokens; connected apps and OAuth clients. Enrolment, challenges, token issuing, OAuth client creation (it answers a secret) and the password check stay HTTP-only. Clients find tools through `search_tools`. The web endpoint (`mcp.web`, at `mcp/guardian`, behind `['api', 'auth:api']`) is on as shipped; the local server (`mcp.local`, `php artisan mcp:start guardian`) is on only while `APP_ENV` is `local`. Turn either off in config. Each tool checks the same permissions as the API. Keen adds `list-guardian-history-tool` to the server while Guardian audits (see [Audit history](#audit-history)). With refactor-circus/cortex 3 installed, Cortex picks Guardian's server and tools up on its own while `cortex.enabled` is on, and Cortex agents see them too.
 
 ## Permissions
 

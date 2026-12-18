@@ -2,6 +2,14 @@
 
 ## [Unreleased](https://github.com/Refactor-Circus/Guardian/compare/v3.1.0...HEAD)
 
+### Added
+
+- **OAuth resource server.** A registry of protected resources (Guardian's API and MCP server, configured ones, and `Guardian::protectResource()`), each with RFC 9728 metadata at `/.well-known/oauth-protected-resource/{path}`, and the `guardian.resource[:{key}[,{scope}...]]` middleware: it checks an access token's signature (local JWKS, `jwt`) or asks the authorization server (RFC 7662, `introspection`), its expiry, issuer, audience and scopes, and answers 401/403 with `WWW-Authenticate: Bearer resource_metadata=...`. Config: `guardian.resource_server`.
+- **OAuth 2.1 authorization server on Passport**, off by default (`guardian.oauth.enabled`): S256 PKCE for every client, no implicit or password grant, RFC 8707 resource indicators (`aud`), RFC 9068 JWT access tokens, RFC 9207 `iss`, refresh-token rotation with reuse detection, RFC 8414 metadata from a scope catalog (`guardian.oauth.scopes`, `Guardian::oauthScopes()`), a JWKS, RFC 7009 revocation, RFC 7662 introspection, RFC 7591 dynamic registration under a policy (default scopes, listed redirect hosts, rate limit, optional initial access token) and Client ID Metadata Documents. Clients are granted only the scopes in their Guardian profile.
+- Connected apps and OAuth clients: users list and revoke their grants (`guardian.oauth.grants.*`), staff with the new `guardian.oauth.manage` ability manage other users' grants and the clients (`guardian.users.oauth-grants.*`, `guardian.oauth.clients.*`), over HTTP, MCP (eight new tools) and Atrium. New security event types `oauth.*`.
+- A migration creating `guardian_oauth_clients`, `guardian_oauth_grants` and `guardian_oauth_token_resources`: publish it with `guardian-migrations` and migrate.
+- Requires `lcobucci/jwt` `^5.3` directly (already installed through Passport).
+
 ### Changed
 
 - **Guardian no longer loads its migrations; applications publish them.** The service provider registers no migration path, the Roster-backed ones (`database/migrations/roster`) included. `php artisan vendor:publish --tag="guardian-migrations"` copies them flat into `database/migrations` (with Roster installed, the SSO, SCIM and upgrade migrations too, and never as a `roster/` subfolder), then `php artisan migrate`. The new `guardian-roster-migrations` tag publishes only the Roster-backed ones, while Roster is installed.
@@ -45,7 +53,7 @@
 
 ### Removed
 
-- `socialiteproviders/saml2` is no longer a dev dependency. Every release of it needs `robrichards/xmlseclibs` 3.x, which has seven security advisories (signature forgery, XXE, verification bypass) and which Composer refuses to install. It is still suggested, and Guardian still enables SAML connections when an app installs it. It comes back once the patched chain works with `laravel/socialite` ^5.31 (NEX-9).
+- `socialiteproviders/saml2` is no longer a dev dependency. Every release of it needs `robrichards/xmlseclibs` 3.x, which has seven security advisories (signature forgery, XXE, verification bypass) and which Composer refuses to install. It is still suggested, and Guardian still enables SAML connections when an app installs it. It comes back once the patched chain works with `laravel/socialite` ^5.31 (ticket).
 
 ## [v3.0.0](https://github.com/Refactor-Circus/Guardian/compare/v2.1.0...v3.0.0) - 2026-12-09
 

@@ -196,3 +196,18 @@ it('records every access token it issues', function (): void {
 
     expect(SecurityEventModel::query()->where('type', SecurityEventType::OAuthTokenIssued)->count())->toBe(1);
 });
+
+it('narrows on refresh to a resource the grant holds', function (): void {
+    $client = oauthClient();
+    $resources = '&resource='.urlencode(ORDERS_RESOURCE).'&resource='.urlencode('https://app.test/guardian');
+    [$verifier, $challenge] = pkce();
+    $consent = authorizeRequest(user(), $client, ['scope' => 'orders.read', 'code_challenge' => $challenge, 'code_challenge_method' => 'S256'], $resources)->assertOk();
+    $code = approve($consent, $client)['code'];
+
+    $token = tokenRequest(['grant_type' => 'authorization_code', 'client_id' => (string) $client->getKey(), 'redirect_uri' => OAUTH_REDIRECT, 'code_verifier' => $verifier, 'code' => $code])->assertOk();
+    expect((array) jwtParts((string) $token->json('access_token'))[1]['aud'])->toBe([ORDERS_RESOURCE, 'https://app.test/guardian']);
+
+    $refreshed = tokenRequest(['grant_type' => 'refresh_token', 'client_id' => (string) $client->getKey(), 'refresh_token' => (string) $token->json('refresh_token'), 'resource' => 'https://app.test/guardian'])->assertOk();
+
+    expect((array) jwtParts((string) $refreshed->json('access_token'))[1]['aud'])->toBe(['https://app.test/guardian']);
+});

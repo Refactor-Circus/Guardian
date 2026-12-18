@@ -8,6 +8,7 @@ import type { RouteRecordRaw } from 'vue-router'
 export const routes: RouteRecordRaw[] = [
   { path: '/guardian/ip-rules', name: 'guardian-ip-rules', component: () => import('./pages/ip-rules/index.vue') },
   { path: '/guardian/lockouts', name: 'guardian-lockouts', component: () => import('./pages/lockouts/index.vue') },
+  { path: '/guardian/oauth-clients', name: 'guardian-oauth-clients', component: () => import('./pages/oauth-clients/index.vue') },
   { path: '/guardian/password-policy', name: 'guardian-password-policy', component: () => import('./pages/password-policy/index.vue') },
   { path: '/guardian/permissions', name: 'guardian-permissions', component: () => import('./pages/permissions/index.vue') },
   { path: '/guardian/role-assignments', name: 'guardian-role-assignments', component: () => import('./pages/role-assignments/index.vue') },

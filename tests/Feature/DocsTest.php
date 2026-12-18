@@ -65,7 +65,7 @@ it('describes Guardian as the suite\'s security package, with Atrium v2 as the o
 it('names every middleware alias Guardian registers, in the README and the Boost skill', function (string $file): void {
     $aliases = array_keys(array_filter(app('router')->getMiddleware(), fn (string $alias): bool => str_starts_with($alias, 'guardian.'), ARRAY_FILTER_USE_KEY));
 
-    expect($aliases)->toEqualCanonicalizing(['guardian.two-factor', 'guardian.session', 'guardian.password-fresh', 'guardian.login-throttle', 'guardian.ip']);
+    expect($aliases)->toEqualCanonicalizing(['guardian.two-factor', 'guardian.session', 'guardian.password-fresh', 'guardian.login-throttle', 'guardian.ip', 'guardian.resource']);
 
     foreach ($aliases as $alias) {
         expect(guardianDoc($file))->toContain('`'.$alias.'`');
@@ -103,11 +103,12 @@ it('has a section for each domain and for host wiring', function (string $headin
     'Login protection and IP rules',
     'Single sign-on',
     'SCIM',
+    'OAuth',
     'OpenAPI and TypeScript client',
 ]);
 
 it('names every ability Guardian defines', function (): void {
-    foreach (['guardian.roles.view', 'guardian.roles.manage', 'guardian.roles.assign', 'guardian.sso.view', 'guardian.sso.manage', 'guardian.scim.manage', 'guardian.two-factor.manage', 'guardian.sessions.manage', 'guardian.tokens.manage', 'guardian.security.view', 'guardian.security.manage'] as $ability) {
+    foreach (['guardian.roles.view', 'guardian.roles.manage', 'guardian.roles.assign', 'guardian.sso.view', 'guardian.sso.manage', 'guardian.scim.manage', 'guardian.two-factor.manage', 'guardian.sessions.manage', 'guardian.tokens.manage', 'guardian.security.view', 'guardian.security.manage', 'guardian.oauth.manage'] as $ability) {
         expect(guardianDoc('README.md'))->toContain('`'.$ability.'`');
     }
 });
@@ -282,3 +283,13 @@ it('says in CLAUDE.md\'s role in the suite that Keen is required and standalone 
     expect(guardianDocLinesWith($role, ['requires', 'refactor-circus/keen']))->not->toBe([])
         ->and($role)->toContain('Guardian v3', 'Standalone (no Roster)', '`list-guardian-history-tool`', 'Keen::authorizeHistory');
 });
+
+it('documents the OAuth servers and how they sit beside laravel/mcp', function (string $file): void {
+    expect(guardianDoc($file))->toContain(
+        'guardian.oauth.enabled',
+        'Mcp::oauthRoutes(registration: false)',
+        'resource_metadata',
+        'unprofiled_scopes',
+        'Guardian::protectResource',
+    );
+})->with(['README.md', 'resources/boost/skills/guardian/SKILL.md']);

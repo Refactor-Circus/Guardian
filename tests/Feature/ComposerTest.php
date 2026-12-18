@@ -39,10 +39,13 @@ it('drops the browser test plugin', function (): void {
 // v3 (criterion 1, D-001): Keen is required, as Guardian registers audit
 // hooks, asks the audit trail and sets its history rule. Keen ^3.1 (v3.1):
 // it no longer loads its migrations, so hosts publish `keen-migrations`.
-it('requires php, Laravel, Keystone ^3.0 and Keen ^3.1, Passport and google2fa, and no other suite package', function (): void {
+// lcobucci/jwt: the OAuth layer builds and checks RFC 9068 tokens with it
+// directly (Passport requires it too).
+it('requires php, Laravel, Keystone ^3.0 and Keen ^3.1, Passport, lcobucci/jwt and google2fa, and no other suite package', function (): void {
     $require = composerManifest()['require'];
 
-    expect(array_keys($require))->toEqualCanonicalizing(['php', 'laravel/framework', 'laravel/passport', 'refactor-circus/keystone', 'refactor-circus/keen', 'pragmarx/google2fa'])
+    expect(array_keys($require))->toEqualCanonicalizing(['php', 'laravel/framework', 'laravel/passport', 'lcobucci/jwt', 'refactor-circus/keystone', 'refactor-circus/keen', 'pragmarx/google2fa'])
+        ->and($require['lcobucci/jwt'])->toBe('^5.3')
         ->and($require['php'])->toBe('^8.5')
         ->and($require['laravel/passport'])->toBe('^13.12')
         ->and($require['refactor-circus/keystone'])->toBe('^3.0')

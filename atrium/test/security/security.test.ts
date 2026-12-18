@@ -13,14 +13,14 @@ import { clearAtriumData, mockAtriumApi, useRouter } from '@refactor-circus/atri
 import { setChecked } from '@refactor-circus/atrium/testing'
 
 /*
- * `guardian.security` (AC 88): five sections, each loading and handling its
+ * `guardian.security` (AC 88): six sections, each loading and handling its
  * own 403. Every call is asserted by method, path and body: the two-factor
  * status with the shared components; sessions (the current one flagged,
  * revoke one, "sign out everywhere else" with and without `tokens: true`,
  * each confirmed); devices (forget, confirmed); API tokens (list, issue with
  * abilities from the screen option and the expiry capped, the plain token
- * shown once and kept out of storage, revoke, and the 501 state); and recent
- * activity, cursor-paged.
+ * shown once and kept out of storage, revoke, and the 501 state); connected
+ * apps (list, disconnect once confirmed); and recent activity, cursor-paged.
  */
 
 type Schemas = components['schemas']
@@ -68,6 +68,16 @@ const event = {
   occurred_at: '2026-11-23T10:00:00+00:00'
 } as Schemas['SecurityEventResource']
 
+const grant = {
+  id: 'grant-1',
+  client_id: 'client-1',
+  client_name: 'Claude',
+  scopes: ['mcp:use'],
+  resources: ['https://app.test/mcp/guardian'],
+  first_approved_at: '2026-11-01T10:00:00+00:00',
+  last_approved_at: '2026-11-20T10:00:00+00:00'
+} satisfies Schemas['OAuthGrantResource']
+
 const PLAIN = '1|plain-token-value-xyz'
 
 function routes(overrides: PackageRoutes<'guardian'> = {}): PackageRoutes<'guardian'> {
@@ -76,6 +86,7 @@ function routes(overrides: PackageRoutes<'guardian'> = {}): PackageRoutes<'guard
     'GET /sessions': page([current, other]) as never,
     'GET /devices': page([device]) as never,
     'GET /tokens': { data: [token] },
+    'GET /oauth/grants': { data: [grant] },
     'GET /me/security-events': cursorPage([event], 'cursor-2') as never,
     ...overrides
   }
@@ -121,6 +132,7 @@ describe('guardian.security', () => {
     expect(guardianCalls('GET', '/sessions')[0]?.query).toEqual({ per_page: '50' })
     expect(guardianCalls('GET', '/devices')[0]?.query).toEqual({ per_page: '50' })
     expect(guardianCalls('GET', '/tokens')).toHaveLength(1)
+    expect(guardianCalls('GET', '/oauth/grants')).toHaveLength(1)
     expect(guardianCalls('GET', '/me/security-events')[0]?.query).toEqual({ per_page: '50' })
     expect(api).toHaveBeenCalledWith('/screens/guardian.security', { query: { record: undefined, tab: undefined } })
 
@@ -296,6 +308,38 @@ describe('guardian.security', () => {
     })
   })
 
+  describe('connected apps', () => {
+    it('lists the apps the user approved, with what each may do', async () => {
+      const wrapper = await mountSecurity()
+
+      expect(wrapper.find('[data-testid="guardian-connected-app-grant-1"]').text()).toContain('Claude')
+      expect(wrapper.find('[data-testid="guardian-connected-app-grant-1"]').text()).toContain('mcp:use')
+    })
+
+    it('says so when none is connected', async () => {
+      const wrapper = await mountSecurity({ 'GET /oauth/grants': { data: [] } })
+
+      expect(wrapper.find('[data-testid="guardian-connected-apps-none"]').exists()).toBe(true)
+    })
+
+    it('disconnects one only once confirmed, then reloads', async () => {
+      const wrapper = await mountSecurity({ 'DELETE /oauth/grants/{grant}': reply(204) })
+
+      confirmWith(false)
+      await wrapper.find('[data-testid="guardian-connected-app-revoke-grant-1"]').trigger('click')
+      await settle()
+      expect(guardianCalls('DELETE', '/oauth/grants/{grant}')).toHaveLength(0)
+
+      const confirm = confirmWith(true)
+      await wrapper.find('[data-testid="guardian-connected-app-revoke-grant-1"]').trigger('click')
+      await settle()
+
+      expect(confirm.mock.calls[0]?.[0]).toContain('Claude')
+      expect(guardianCalls('DELETE', '/oauth/grants/{grant}')[0]?.path).toBe('/oauth/grants/grant-1')
+      expect(guardianCalls('GET', '/oauth/grants')).toHaveLength(2)
+    })
+  })
+
   describe('recent activity', () => {
     it('pages by cursor, older and back newer', async () => {
       const wrapper = await mountSecurity()
@@ -321,6 +365,7 @@ describe('guardian.security', () => {
       ['sessions', 'GET /sessions', 'guardian-security-sessions'],
       ['devices', 'GET /devices', 'guardian-security-devices'],
       ['tokens', 'GET /tokens', 'guardian-security-tokens'],
+      ['connected apps', 'GET /oauth/grants', 'guardian-security-connected-apps'],
       ['activity', 'GET /me/security-events', 'guardian-security-activity']
     ] as const)('shows no access in the %s section only', async (_, route, section) => {
       const wrapper = await mountSecurity({ [route]: reply(403) } as PackageRoutes<'guardian'>)

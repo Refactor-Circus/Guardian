@@ -153,12 +153,22 @@ final class ClientMetadataDocuments
     {
         $host = (string) parse_url($url, PHP_URL_HOST);
 
-        if ($this->config->get('guardian.oauth.client_metadata_documents.allow_private_hosts') !== true && ! $this->hosts->isPublic($host)) {
-            return [null, 0];
+        $options = ['allow_redirects' => false];
+
+        if ($this->config->get('guardian.oauth.client_metadata_documents.allow_private_hosts') !== true) {
+            $addresses = $this->hosts->addresses($host);
+
+            if ($addresses === null) {
+                return [null, 0];
+            }
+
+            // Connect to the address just checked, not a second DNS answer.
+            $address = str_contains($addresses[0], ':') ? '['.$addresses[0].']' : $addresses[0];
+            $options['curl'] = [CURLOPT_RESOLVE => [$host.':443:'.$address]];
         }
 
         try {
-            $response = $this->http->withOptions(['allow_redirects' => false])->timeout(5)->accept('application/json')->get($url);
+            $response = $this->http->withOptions($options)->timeout(5)->accept('application/json')->get($url);
         } catch (Throwable) {
             return [null, 0];
         }

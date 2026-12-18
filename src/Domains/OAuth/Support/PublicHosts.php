@@ -14,21 +14,33 @@ class PublicHosts
 {
     public function isPublic(string $host): bool
     {
+        return $this->addresses($host) !== null;
+    }
+
+    /**
+     * The host's addresses when every one is public, for the caller to pin
+     * the connection to (so a second DNS answer cannot point elsewhere);
+     * null when any is private, reserved or there are none.
+     *
+     * @return non-empty-list<string>|null
+     */
+    public function addresses(string $host): ?array
+    {
         $host = trim($host, '[]');
 
         $addresses = filter_var($host, FILTER_VALIDATE_IP) !== false ? [$host] : $this->resolve($host);
 
         if ($addresses === []) {
-            return false;
+            return null;
         }
 
         foreach ($addresses as $address) {
             if (filter_var($address, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) === false) {
-                return false;
+                return null;
             }
         }
 
-        return true;
+        return $addresses;
     }
 
     /**

@@ -53,6 +53,16 @@
         "none": "No security events yet.",
         "older": "Older",
         "newer": "Newer"
+      },
+      "connected_apps": {
+        "title": "Connected apps",
+        "none": "No apps are connected to your account.",
+        "unnamed": "Unnamed app",
+        "scopes": "Can: {scopes}",
+        "no_scopes": "No scopes",
+        "approved": "approved {date}",
+        "disconnect": "Disconnect",
+        "confirm_disconnect": "Disconnect {name}? It loses access to your account and must ask you again."
       }
     }
   }

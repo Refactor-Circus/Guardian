@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace RefactorCircus\Guardian\Domains\OAuth\Passport;
 
 use DateTimeInterface;
+use Illuminate\Database\Eloquent\Builder;
 use Laravel\Passport\Passport;
 
 /**
@@ -22,7 +23,7 @@ final class PassportTokens
     {
         $tokens = Passport::token()->newQuery()
             ->where('client_id', $clientId)
-            ->when($userId !== null, fn ($query) => $query->where('user_id', $userId));
+            ->when($userId !== null, fn (Builder $query): Builder => $query->where('user_id', $userId));
 
         $ids = (clone $tokens)->pluck('id')->all();
         $live = (clone $tokens)->where('revoked', false)->update(['revoked' => true]);

@@ -93,41 +93,45 @@ var U = { class: "font-semibold" }, W = { class: "divide-y divide-default text-s
 			});
 		};
 	}
-}), Z = { class: "font-semibold" }, Q = { class: "divide-y divide-default text-sm" }, re = ["data-testid"], ie = { class: "text-muted" }, ae = {
+}), Z = { class: "font-semibold" }, Q = { class: "space-y-4" }, re = { class: "divide-y divide-default text-sm" }, ie = ["data-testid"], ae = { class: "text-muted" }, oe = {
 	key: 0,
-	class: "py-2 text-muted"
-}, oe = /* @__PURE__ */ b({
-	__name: "SecurityDevices",
+	class: "py-2 text-muted",
+	"data-testid": "guardian-connected-apps-none"
+}, se = /* @__PURE__ */ b({
+	__name: "SecurityConnectedApps",
 	setup(t) {
-		let { t: a } = z(), c = n(), { client: l, data: u, pending: d, failed: p, status: b, reload: x } = r(async (e) => o(await e.GET("/devices", { params: { query: { per_page: 50 } } })).data);
-		async function S(e) {
-			l && window.confirm(a("guardian.security.devices.confirm_forget")) && await c.run(async () => o(await l.DELETE("/devices/{device}", { params: { path: { device: e.id } } }))) && await x();
+		let { t: a } = z(), c = n(), { client: l, data: u, pending: d, failed: p, status: b, reload: x } = r(async (e) => o(await e.GET("/oauth/grants")).data);
+		function S(e) {
+			return typeof e.client_name == "string" && e.client_name !== "" ? e.client_name : a("guardian.security.connected_apps.unnamed");
+		}
+		async function w(e) {
+			l && window.confirm(a("guardian.security.connected_apps.confirm_disconnect", { name: S(e) })) && await c.run(async () => o(await l.DELETE("/oauth/grants/{grant}", { params: { path: { grant: e.id } } }))) && await x();
 		}
 		return (t, n) => {
 			let r = N, o = P;
-			return C(), m(o, { "data-testid": "guardian-security-devices" }, {
-				header: k(() => [_("h2", Z, D(O(a)("guardian.security.devices.title")), 1)]),
+			return C(), m(o, { "data-testid": "guardian-security-connected-apps" }, {
+				header: k(() => [_("h2", Z, D(O(a)("guardian.security.connected_apps.title")), 1)]),
 				default: k(() => [y(e, {
 					ready: !O(d) && O(u) !== null,
 					failed: O(p),
 					status: O(b),
 					compact: ""
 				}, {
-					default: k(() => [y(s, { action: O(c) }, null, 8, ["action"]), _("ul", Q, [(C(!0), g(f, null, E(O(u) ?? [], (e) => (C(), g("li", {
+					default: k(() => [_("div", Q, [y(s, { action: O(c) }, null, 8, ["action"]), _("ul", re, [(C(!0), g(f, null, E(O(u) ?? [], (e) => (C(), g("li", {
 						key: e.id,
 						class: "flex flex-wrap items-center justify-between gap-2 py-2",
-						"data-testid": `guardian-device-${e.id}`
-					}, [_("span", null, [_("strong", null, D(e.name ?? O(a)("guardian.security.devices.unnamed")), 1), _("span", ie, " · " + D(e.last_ip ?? "—") + " · " + D(O(i)(e.last_seen_at)), 1)]), y(r, {
+						"data-testid": `guardian-connected-app-${e.id}`
+					}, [_("span", null, [_("strong", null, D(S(e)), 1), _("span", ae, " · " + D(e.scopes.length > 0 ? O(a)("guardian.security.connected_apps.scopes", { scopes: e.scopes.join(", ") }) : O(a)("guardian.security.connected_apps.no_scopes")) + " · " + D(O(a)("guardian.security.connected_apps.approved", { date: O(i)(e.last_approved_at) })), 1)]), y(r, {
 						size: "xs",
 						color: "error",
 						variant: "ghost",
-						icon: "i-lucide-trash-2",
-						"data-testid": `guardian-device-forget-${e.id}`,
-						onClick: (t) => S(e)
+						icon: "i-lucide-unplug",
+						"data-testid": `guardian-connected-app-revoke-${e.id}`,
+						onClick: (t) => w(e)
 					}, {
-						default: k(() => [v(D(O(a)("guardian.security.devices.forget")), 1)]),
+						default: k(() => [v(D(O(a)("guardian.security.connected_apps.disconnect")), 1)]),
 						_: 1
-					}, 8, ["data-testid", "onClick"])], 8, re))), 128)), (O(u) ?? []).length === 0 ? (C(), g("li", ae, D(O(a)("guardian.security.devices.none")), 1)) : h("", !0)])]),
+					}, 8, ["data-testid", "onClick"])], 8, ie))), 128)), (O(u) ?? []).length === 0 ? (C(), g("li", oe, D(O(a)("guardian.security.connected_apps.none")), 1)) : h("", !0)])])]),
 					_: 1
 				}, 8, [
 					"ready",
@@ -138,7 +142,52 @@ var U = { class: "font-semibold" }, W = { class: "divide-y divide-default text-s
 			});
 		};
 	}
-}), se = { class: "font-semibold" }, ce = { class: "space-y-3" }, le = { class: "divide-y divide-default text-sm" }, $ = ["data-testid"], ue = { class: "text-muted" }, de = { class: "flex flex-wrap items-center gap-3" }, fe = /* @__PURE__ */ b({
+}), ce = { class: "font-semibold" }, le = { class: "divide-y divide-default text-sm" }, ue = ["data-testid"], de = { class: "text-muted" }, fe = {
+	key: 0,
+	class: "py-2 text-muted"
+}, pe = /* @__PURE__ */ b({
+	__name: "SecurityDevices",
+	setup(t) {
+		let { t: a } = z(), c = n(), { client: l, data: u, pending: d, failed: p, status: b, reload: x } = r(async (e) => o(await e.GET("/devices", { params: { query: { per_page: 50 } } })).data);
+		async function S(e) {
+			l && window.confirm(a("guardian.security.devices.confirm_forget")) && await c.run(async () => o(await l.DELETE("/devices/{device}", { params: { path: { device: e.id } } }))) && await x();
+		}
+		return (t, n) => {
+			let r = N, o = P;
+			return C(), m(o, { "data-testid": "guardian-security-devices" }, {
+				header: k(() => [_("h2", ce, D(O(a)("guardian.security.devices.title")), 1)]),
+				default: k(() => [y(e, {
+					ready: !O(d) && O(u) !== null,
+					failed: O(p),
+					status: O(b),
+					compact: ""
+				}, {
+					default: k(() => [y(s, { action: O(c) }, null, 8, ["action"]), _("ul", le, [(C(!0), g(f, null, E(O(u) ?? [], (e) => (C(), g("li", {
+						key: e.id,
+						class: "flex flex-wrap items-center justify-between gap-2 py-2",
+						"data-testid": `guardian-device-${e.id}`
+					}, [_("span", null, [_("strong", null, D(e.name ?? O(a)("guardian.security.devices.unnamed")), 1), _("span", de, " · " + D(e.last_ip ?? "—") + " · " + D(O(i)(e.last_seen_at)), 1)]), y(r, {
+						size: "xs",
+						color: "error",
+						variant: "ghost",
+						icon: "i-lucide-trash-2",
+						"data-testid": `guardian-device-forget-${e.id}`,
+						onClick: (t) => S(e)
+					}, {
+						default: k(() => [v(D(O(a)("guardian.security.devices.forget")), 1)]),
+						_: 1
+					}, 8, ["data-testid", "onClick"])], 8, ue))), 128)), (O(u) ?? []).length === 0 ? (C(), g("li", fe, D(O(a)("guardian.security.devices.none")), 1)) : h("", !0)])]),
+					_: 1
+				}, 8, [
+					"ready",
+					"failed",
+					"status"
+				])]),
+				_: 1
+			});
+		};
+	}
+}), me = { class: "font-semibold" }, $ = { class: "space-y-3" }, he = { class: "divide-y divide-default text-sm" }, ge = ["data-testid"], _e = { class: "text-muted" }, ve = { class: "flex flex-wrap items-center gap-3" }, ye = /* @__PURE__ */ b({
 	__name: "SecuritySessions",
 	setup(t) {
 		let { t: c } = z(), l = n(), u = T(!1), d = T(null), { client: p, data: b, pending: S, failed: w, status: A, reload: I } = r(async (e) => o(await e.GET("/sessions", { params: { query: { per_page: 50 } } })).data);
@@ -159,14 +208,14 @@ var U = { class: "font-semibold" }, W = { class: "divide-y divide-default text-s
 		return (t, n) => {
 			let r = j, a = M, o = N, p = F, T = P;
 			return C(), m(T, { "data-testid": "guardian-security-sessions" }, {
-				header: k(() => [_("h2", se, D(O(c)("guardian.security.sessions.title")), 1)]),
+				header: k(() => [_("h2", me, D(O(c)("guardian.security.sessions.title")), 1)]),
 				default: k(() => [y(e, {
 					ready: !O(S) && O(b) !== null,
 					failed: O(w),
 					status: O(A),
 					compact: ""
 				}, {
-					default: k(() => [_("div", ce, [
+					default: k(() => [_("div", $, [
 						O(d) ? (C(), m(r, {
 							key: 0,
 							color: "success",
@@ -175,13 +224,13 @@ var U = { class: "font-semibold" }, W = { class: "divide-y divide-default text-s
 							"data-testid": "guardian-sessions-notice"
 						}, null, 8, ["title"])) : h("", !0),
 						y(s, { action: O(l) }, null, 8, ["action"]),
-						_("ul", le, [(C(!0), g(f, null, E(O(b) ?? [], (e) => (C(), g("li", {
+						_("ul", he, [(C(!0), g(f, null, E(O(b) ?? [], (e) => (C(), g("li", {
 							key: e.id,
 							class: "flex flex-wrap items-center justify-between gap-2 py-2",
 							"data-testid": `guardian-session-${e.id}`
 						}, [_("span", null, [
 							_("strong", null, D(e.device_name ?? e.user_agent ?? O(c)("guardian.security.sessions.unknown")), 1),
-							_("span", ue, " · " + D(e.ip ?? "—") + " · " + D(O(i)(e.last_active_at)), 1),
+							_("span", _e, " · " + D(e.ip ?? "—") + " · " + D(O(i)(e.last_active_at)), 1),
 							e.current ? (C(), m(a, {
 								key: 0,
 								color: "primary",
@@ -203,8 +252,8 @@ var U = { class: "font-semibold" }, W = { class: "divide-y divide-default text-s
 						}, {
 							default: k(() => [v(D(O(c)("guardian.security.sessions.revoke")), 1)]),
 							_: 1
-						}, 8, ["data-testid", "onClick"]))], 8, $))), 128))]),
-						_("div", de, [y(p, {
+						}, 8, ["data-testid", "onClick"]))], 8, ge))), 128))]),
+						_("div", ve, [y(p, {
 							modelValue: O(u),
 							"onUpdate:modelValue": n[0] ||= (e) => x(u) ? u.value = e : null,
 							label: O(c)("guardian.security.sessions.also_tokens"),
@@ -231,13 +280,13 @@ var U = { class: "font-semibold" }, W = { class: "divide-y divide-default text-s
 			});
 		};
 	}
-}), pe = { class: "font-semibold" }, me = { class: "space-y-4" }, he = {
+}), be = { class: "font-semibold" }, xe = { class: "space-y-4" }, Se = {
 	class: "break-all font-mono",
 	"data-testid": "guardian-token-plain-value"
-}, ge = { class: "divide-y divide-default text-sm" }, _e = ["data-testid"], ve = { class: "text-muted" }, ye = {
+}, Ce = { class: "divide-y divide-default text-sm" }, we = ["data-testid"], Te = { class: "text-muted" }, Ee = {
 	key: 0,
 	class: "py-2 text-muted"
-}, be = { class: "flex flex-wrap gap-3" }, xe = /* @__PURE__ */ b({
+}, De = { class: "flex flex-wrap gap-3" }, Oe = /* @__PURE__ */ b({
 	__name: "SecurityTokens",
 	props: {
 		abilities: {},
@@ -279,7 +328,7 @@ var U = { class: "font-semibold" }, W = { class: "divide-y divide-default text-s
 		return S(Q), (t, n) => {
 			let r = j, a = N, o = ee, l = R, p = F, S = P;
 			return C(), m(S, { "data-testid": "guardian-security-tokens" }, {
-				header: k(() => [_("h2", pe, D(O(u)("guardian.security.tokens.title")), 1)]),
+				header: k(() => [_("h2", be, D(O(u)("guardian.security.tokens.title")), 1)]),
 				default: k(() => [O(q) ? (C(), m(r, {
 					key: 0,
 					color: "neutral",
@@ -294,7 +343,7 @@ var U = { class: "font-semibold" }, W = { class: "divide-y divide-default text-s
 					status: O(G),
 					compact: ""
 				}, {
-					default: k(() => [_("div", me, [
+					default: k(() => [_("div", xe, [
 						O(M) ? (C(), m(r, {
 							key: 0,
 							color: "success",
@@ -302,7 +351,7 @@ var U = { class: "font-semibold" }, W = { class: "divide-y divide-default text-s
 							title: O(u)("guardian.security.tokens.plain_once"),
 							"data-testid": "guardian-token-plain"
 						}, {
-							description: k(() => [_("code", he, D(O(M)), 1)]),
+							description: k(() => [_("code", Se, D(O(M)), 1)]),
 							actions: k(() => [y(a, {
 								size: "xs",
 								icon: "i-lucide-copy",
@@ -326,11 +375,11 @@ var U = { class: "font-semibold" }, W = { class: "divide-y divide-default text-s
 							_: 1
 						}, 8, ["title"])) : h("", !0),
 						y(s, { action: O(b) }, null, 8, ["action"]),
-						_("ul", ge, [(C(!0), g(f, null, E(O(H) ?? [], (e) => (C(), g("li", {
+						_("ul", Ce, [(C(!0), g(f, null, E(O(H) ?? [], (e) => (C(), g("li", {
 							key: e.id,
 							class: "flex flex-wrap items-center justify-between gap-2 py-2",
 							"data-testid": `guardian-token-${e.id}`
-						}, [_("span", null, [_("strong", null, D(e.name), 1), _("span", ve, " · " + D(e.abilities.join(", ")) + " · " + D(e.expires_at ? O(u)("guardian.security.tokens.expires", { date: O(i)(e.expires_at) }) : O(u)("guardian.security.tokens.no_expiry")), 1)]), y(a, {
+						}, [_("span", null, [_("strong", null, D(e.name), 1), _("span", Te, " · " + D(e.abilities.join(", ")) + " · " + D(e.expires_at ? O(u)("guardian.security.tokens.expires", { date: O(i)(e.expires_at) }) : O(u)("guardian.security.tokens.no_expiry")), 1)]), y(a, {
 							size: "xs",
 							color: "error",
 							variant: "ghost",
@@ -340,7 +389,7 @@ var U = { class: "font-semibold" }, W = { class: "divide-y divide-default text-s
 						}, {
 							default: k(() => [v(D(O(u)("guardian.security.tokens.revoke")), 1)]),
 							_: 1
-						}, 8, ["data-testid", "onClick"])], 8, _e))), 128)), (O(H) ?? []).length === 0 ? (C(), g("li", ye, D(O(u)("guardian.security.tokens.none")), 1)) : h("", !0)]),
+						}, 8, ["data-testid", "onClick"])], 8, we))), 128)), (O(H) ?? []).length === 0 ? (C(), g("li", Ee, D(O(u)("guardian.security.tokens.none")), 1)) : h("", !0)]),
 						y(s, { action: O(d) }, null, 8, ["action"]),
 						_("form", {
 							class: "space-y-3",
@@ -363,7 +412,7 @@ var U = { class: "font-semibold" }, W = { class: "divide-y divide-default text-s
 								label: O(u)("guardian.security.tokens.abilities"),
 								error: O(d).error("abilities")
 							}, {
-								default: k(() => [_("div", be, [(C(!0), g(f, null, E(c.abilities, (e) => (C(), m(p, {
+								default: k(() => [_("div", De, [(C(!0), g(f, null, E(c.abilities, (e) => (C(), m(p, {
 									key: e,
 									"model-value": O(x).abilities.includes(e),
 									label: e === "*" ? O(u)("guardian.security.tokens.every_ability") : e,
@@ -416,27 +465,27 @@ var U = { class: "font-semibold" }, W = { class: "divide-y divide-default text-s
 			});
 		};
 	}
-}), Se = { class: "font-semibold" }, Ce = {
+}), ke = { class: "font-semibold" }, Ae = {
 	key: 0,
 	class: "space-y-4"
-}, we = { class: "flex flex-wrap items-center gap-2 text-sm" }, Te = { key: 0 }, Ee = {
+}, je = { class: "flex flex-wrap items-center gap-2 text-sm" }, Me = { key: 0 }, Ne = {
 	key: 1,
 	"data-testid": "guardian-security-two-factor-deadline"
-}, De = /* @__PURE__ */ b({
+}, Pe = /* @__PURE__ */ b({
 	__name: "SecurityTwoFactor",
 	setup(t) {
 		let { t: n } = z(), { client: a, data: s, pending: l, failed: u, status: d, reload: f } = r(async (e) => o(await e.GET("/two-factor")).data);
 		return (t, r) => {
 			let o = M, p = P;
 			return C(), m(p, { "data-testid": "guardian-security-two-factor" }, {
-				header: k(() => [_("h2", Se, D(O(n)("guardian.security.two_factor.title")), 1)]),
+				header: k(() => [_("h2", ke, D(O(n)("guardian.security.two_factor.title")), 1)]),
 				default: k(() => [y(e, {
 					ready: !O(l) && O(s) !== null,
 					failed: O(u),
 					status: O(d),
 					compact: ""
 				}, {
-					default: k(() => [O(s) && O(a) ? (C(), g("div", Ce, [_("div", we, [
+					default: k(() => [O(s) && O(a) ? (C(), g("div", Ae, [_("div", je, [
 						y(o, {
 							color: O(s).enabled ? "success" : "neutral",
 							variant: "subtle",
@@ -445,8 +494,8 @@ var U = { class: "font-semibold" }, W = { class: "divide-y divide-default text-s
 							default: k(() => [v(D(O(s).enabled ? O(n)("guardian.security.two_factor.on") : O(n)("guardian.security.two_factor.off")), 1)]),
 							_: 1
 						}, 8, ["color"]),
-						O(s).required ? (C(), g("span", Te, D(O(n)("guardian.security.two_factor.required")), 1)) : h("", !0),
-						O(s).enrolment_deadline ? (C(), g("span", Ee, D(O(n)("guardian.security.two_factor.deadline", { deadline: O(i)(O(s).enrolment_deadline) ?? O(s).enrolment_deadline })), 1)) : h("", !0)
+						O(s).required ? (C(), g("span", Me, D(O(n)("guardian.security.two_factor.required")), 1)) : h("", !0),
+						O(s).enrolment_deadline ? (C(), g("span", Ne, D(O(n)("guardian.security.two_factor.deadline", { deadline: O(i)(O(s).enrolment_deadline) ?? O(s).enrolment_deadline })), 1)) : h("", !0)
 					]), y(c, {
 						client: O(a),
 						status: O(s),
@@ -466,10 +515,10 @@ var U = { class: "font-semibold" }, W = { class: "divide-y divide-default text-s
 			});
 		};
 	}
-}), Oe = { class: "grid gap-4 lg:grid-cols-2" }, ke = { class: "lg:col-span-2" }, Ae = {
+}), Fe = { class: "grid gap-4 lg:grid-cols-2" }, Ie = { class: "lg:col-span-2" }, Le = {
 	key: 0,
 	class: "lg:col-span-2"
-}, je = { class: "lg:col-span-2" }, Me = /* @__PURE__ */ b({
+}, Re = { class: "lg:col-span-2" }, ze = { class: "lg:col-span-2" }, Be = /* @__PURE__ */ b({
 	__name: "index",
 	setup(e) {
 		let { t } = z();
@@ -480,16 +529,17 @@ var U = { class: "font-semibold" }, W = { class: "divide-y divide-default text-s
 			return C(), m(s, null, {
 				header: k(() => [y(r, { title: O(t)("guardian.security.title") }, null, 8, ["title"])]),
 				body: k(() => [y(o, { "screen-key": "guardian.security" }, {
-					default: k(() => [_("div", Oe, [
-						_("div", ke, [y(De)]),
-						y(fe),
-						y(oe),
-						O(i) ? (C(), g("div", Ae, [(C(), m(xe, {
+					default: k(() => [_("div", Fe, [
+						_("div", Ie, [y(Pe)]),
+						y(ye),
+						y(pe),
+						O(i) ? (C(), g("div", Le, [(C(), m(Oe, {
 							key: O(a).tokenAbilities.join("|"),
 							abilities: O(a).tokenAbilities,
 							"max-days": O(a).tokenMaxLifetimeDays
 						}, null, 8, ["abilities", "max-days"]))])) : h("", !0),
-						_("div", je, [y(X)])
+						_("div", Re, [y(se)]),
+						_("div", ze, [y(X)])
 					])]),
 					_: 1
 				})]),
@@ -498,4 +548,4 @@ var U = { class: "font-semibold" }, W = { class: "divide-y divide-default text-s
 		};
 	}
 });
-export { Me as default };
+export { Be as default };

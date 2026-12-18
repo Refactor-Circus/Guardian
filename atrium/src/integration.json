@@ -69,6 +69,13 @@
       "icon": "i-lucide-rectangle-ellipsis",
       "group": "Security",
       "sort": 68
+    },
+    {
+      "label": "OAuth clients",
+      "path": "/guardian/oauth-clients",
+      "icon": "i-lucide-app-window",
+      "group": "Security",
+      "sort": 69
     }
   ],
   "screens": [
@@ -228,6 +235,11 @@
           "default": "denylist"
         }
       }
+    },
+    {
+      "key": "guardian.oauth-clients",
+      "kind": "list",
+      "path": "/guardian/oauth-clients"
     },
     {
       "key": "guardian.two-factor-policies",

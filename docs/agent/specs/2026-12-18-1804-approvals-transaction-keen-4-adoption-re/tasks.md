@@ -5,9 +5,9 @@ depends on: none
 files: src/Domains/Approval/Actions/ConsumeApprovalAction.php, src/Domains/Approval/Actions/CompleteWithoutApprovalAction.php, src/Domains/Approval/Actions/RecordApprovalOutcomeAction.php, src/Domains/Approval/Data/RecordApprovalOutcomeData.php, src/Domains/Approval/Data/ApprovalOutcome.php, src/Domains/Approval/Events/ApprovalOutcomeRecordingActionEvent.php, src/Domains/Approval/Events/ApprovalOutcomeRecordedActionEvent.php, src/Domains/Approval/Enums/ApprovalEventType.php, src/Domains/Approval/Services/ApprovalGate.php, src/Domains/Approval/Approvals.php, tests/Feature/Approval/GateTest.php, tests/Feature/Approval/RunOutcomeTest.php, tests/Feature/Approval/BypassAndOptOutTest.php, tests/Pest.php
 criteria: 1, 2, 3, 4, 5, 6, 7, 8, 9
 
-- [ ] 1.1 Write tests: consume committed before work, no Guardian transaction around work, completed/work_failed outcome, external side effect + DB failure not replayed, concurrent use refused, host's own transaction, bypass/skip, recording failure reported
-- [ ] 1.2 Split consume / run / record outcome; add RecordApprovalOutcomeAction, data, events, trail types; parity exception
-- [ ] 1.3 Run composer test:unit; all green
+- [x] 1.1 Write tests: consume committed before work, no Guardian transaction around work, completed/work_failed outcome, external side effect + DB failure not replayed, concurrent use refused, host's own transaction, bypass/skip, recording failure reported
+- [x] 1.2 Split consume / run / record outcome; add RecordApprovalOutcomeAction, data, events, trail types; parity exception
+- [x] 1.3 Run composer test:unit; all green
 
 ## Group 2: Keen 4 adoption and redaction
 depends on: 1

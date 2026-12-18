@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace RefactorCircus\Guardian\Domains\Approval;
 
+use Illuminate\Contracts\Foundation\Application;
 use RefactorCircus\Guardian\Domains\Approval\Contracts\ApprovalRequirement;
 use RefactorCircus\Guardian\Domains\Approval\Methods\EmailApprovalMethod;
 use RefactorCircus\Guardian\Domains\Approval\Methods\PasskeyApprovalMethod;
@@ -32,7 +33,7 @@ class ApprovalServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->singletonIf(ApprovalDefinitions::class);
-        $this->app->singletonIf(ApprovalMethods::class, function ($app): ApprovalMethods {
+        $this->app->singletonIf(ApprovalMethods::class, function (Application $app): ApprovalMethods {
             $methods = new ApprovalMethods($app);
             $methods->register('passkey', PasskeyApprovalMethod::class);
             $methods->register('totp', TotpApprovalMethod::class);

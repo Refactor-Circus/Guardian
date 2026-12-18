@@ -1085,12 +1085,12 @@ var _e = {
 	{
 		path: "/guardian/ip-rules",
 		name: "guardian-ip-rules",
-		component: () => import("./chunks/ip-rules-BbrdN6j6.js")
+		component: () => import("./chunks/ip-rules-fNe91LbT.js")
 	},
 	{
 		path: "/guardian/lockouts",
 		name: "guardian-lockouts",
-		component: () => import("./chunks/lockouts-lmdyHHFR.js")
+		component: () => import("./chunks/lockouts-Du8RgyZR.js")
 	},
 	{
 		path: "/guardian/password-policy",
@@ -1120,12 +1120,12 @@ var _e = {
 	{
 		path: "/guardian/security-events/:event",
 		name: "guardian-security-events-event",
-		component: () => import("./chunks/_event_-DTTyFljN.js")
+		component: () => import("./chunks/_event_-CMfreJLC.js")
 	},
 	{
 		path: "/guardian/security-events",
 		name: "guardian-security-events",
-		component: () => import("./chunks/security-events-BR5FHCE0.js")
+		component: () => import("./chunks/security-events-C7Z0g19E.js")
 	},
 	{
 		path: "/guardian/security",
@@ -1140,7 +1140,7 @@ var _e = {
 	{
 		path: "/guardian/two-factor-policies",
 		name: "guardian-two-factor-policies",
-		component: () => import("./chunks/two-factor-policies-C-ZvtGHs.js")
+		component: () => import("./chunks/two-factor-policies-D8shQ-A1.js")
 	},
 	{
 		path: "/guardian/two-factor/challenge",

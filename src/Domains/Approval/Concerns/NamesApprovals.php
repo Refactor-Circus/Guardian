@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace RefactorCircus\Guardian\Domains\Approval\Concerns;
 
 use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use RefactorCircus\Guardian\Domains\Approval\Models\ApprovalModel;
 
@@ -46,7 +47,7 @@ trait NamesApprovals
     protected function approvalHeldOrAsked(): ApprovalModel
     {
         return $this->namedApproval ??= ApprovalModel::query()->whereKey($this->approvalId())
-            ->where(fn ($query) => $query->where('holder_id', $this->actorKey())->orWhere('actor_id', $this->actorKey()))
+            ->where(fn (Builder $query): Builder => $query->where('holder_id', $this->actorKey())->orWhere('actor_id', $this->actorKey()))
             ->firstOrFail();
     }
 

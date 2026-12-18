@@ -42,7 +42,16 @@ export const SECURITY_EVENT_TYPES = [
   'token.issued',
   'token.revoked',
   'ip.denied',
-  'lockout.cleared'
+  'lockout.cleared',
+  'approval.approved',
+  'approval.denied',
+  'approval.failed',
+  'approval.bypassed',
+  'approval.skipped',
+  'approval.opt_out_recorded',
+  'approval.opt_out_revoked',
+  'destination.verified',
+  'destination.removed'
 ] as const satisfies readonly GuardianSecurityEventType[]
 
 type Listed = typeof SECURITY_EVENT_TYPES[number]

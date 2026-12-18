@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace RefactorCircus\Guardian\Domains\Approval\Actions;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Pagination\LengthAwarePaginator;
 use RefactorCircus\Guardian\Domains\Approval\Data\ListApprovalPoliciesData;
 use RefactorCircus\Guardian\Domains\Approval\Events\ApprovalPoliciesListedActionEvent;
@@ -24,7 +25,7 @@ final class ListApprovalPoliciesAction extends Action
         ApprovalPoliciesListingActionEvent::dispatch($filters);
 
         $policies = ApprovalPolicyModel::query()
-            ->when($filters->action, fn ($query, string $action) => $query->whereIn('action', [$action, ApprovalPolicyModel::EVERY_ACTION]))
+            ->when($filters->action, fn (Builder $query, string $action): Builder => $query->whereIn('action', [$action, ApprovalPolicyModel::EVERY_ACTION]))
             ->oldest()->oldest('id')
             ->paginate($filters->perPage, ['*'], 'page', $filters->page);
 

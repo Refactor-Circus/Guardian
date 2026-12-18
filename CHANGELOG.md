@@ -2,6 +2,16 @@
 
 ## [Unreleased](https://github.com/Refactor-Circus/Guardian/compare/v3.0.2...HEAD)
 
+### Added
+
+- Action approvals (transaction authorization): `Approvals::define()` and `Approvals::run()` gate an action on its holder's approval, bound to an HMAC of the action's RFC 8785 canonical content and used once. Passkey (transaction-bound challenge), authenticator app, email and SMS methods; approval policies by action, role and scope; staff bypass (`guardian.approvals.bypass`) and holder opt-outs, both recorded; send and failure caps; an append-only trail and security log entries; RFC 9457 problem responses. Routes `guardian.approvals.*`, `guardian.approval-policies.*`, `guardian.me.approvals.index`, `guardian.me.approval-opt-outs.*` and `guardian.me.destinations.*`; 14 MCP tools and the `RequiresApproval` concern for host tools; abilities `guardian.approvals.view`, `guardian.approvals.bypass` and `guardian.approval-policies.manage`; the `approvals` config section and six tables.
+- Verified destinations: a user proves an email address or phone number for approval codes without enabling two-factor (`me/destinations`), with `DestinationVerifiedActionEvent` and `DestinationRemovedActionEvent` for mirrors.
+- SMS delivery: the default `OneTimeCodeChannel` texts codes through `delivery.sms.driver` (`twilio`, over Twilio's REST API with Laravel's HTTP client, or a class implementing `SmsTransport`), rerouted to `delivery.sms.debug_to` outside production. `DescribedOneTimeCodeChannel` sends a code with what it approves.
+
+### Changed
+
+- In production, the default channel refuses to send codes through a `log` or `array` mailer (`delivery.email.refuse_mailers`).
+- Run `php artisan migrate` and `php artisan guardian:sync-permissions` after upgrading. The three new abilities are granted to no role.
 ### Changed
 
 - Require `laravel/mcp` `^1.3`, up from its earlier minimum: past both fixed advisories (the OAuth redirect, fixed in 1.0.1, and the client redirect SSRF, fixed in 1.2.1).

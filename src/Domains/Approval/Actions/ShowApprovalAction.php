@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace RefactorCircus\Guardian\Domains\Approval\Actions;
 
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use RefactorCircus\Guardian\Domains\Approval\Events\ApprovalShowingActionEvent;
 use RefactorCircus\Guardian\Domains\Approval\Events\ApprovalShownActionEvent;
 use RefactorCircus\Guardian\Domains\Approval\Models\ApprovalModel;
@@ -18,7 +19,7 @@ final class ShowApprovalAction extends Action
     {
         ApprovalShowingActionEvent::dispatch($approval);
 
-        $approval->load(['events' => fn ($query) => $query->oldest()->oldest('id')]);
+        $approval->load(['events' => fn (HasMany $query): HasMany => $query->oldest()->oldest('id')]);
 
         ApprovalShownActionEvent::dispatch($approval);
 

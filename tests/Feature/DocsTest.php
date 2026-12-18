@@ -101,13 +101,14 @@ it('has a section for each domain and for host wiring', function (string $headin
     'Passwords',
     'API tokens',
     'Login protection and IP rules',
+    'Action approvals',
     'Single sign-on',
     'SCIM',
     'OpenAPI and TypeScript client',
 ]);
 
 it('names every ability Guardian defines', function (): void {
-    foreach (['guardian.roles.view', 'guardian.roles.manage', 'guardian.roles.assign', 'guardian.sso.view', 'guardian.sso.manage', 'guardian.scim.manage', 'guardian.two-factor.manage', 'guardian.sessions.manage', 'guardian.tokens.manage', 'guardian.security.view', 'guardian.security.manage'] as $ability) {
+    foreach (['guardian.roles.view', 'guardian.roles.manage', 'guardian.roles.assign', 'guardian.sso.view', 'guardian.sso.manage', 'guardian.scim.manage', 'guardian.two-factor.manage', 'guardian.sessions.manage', 'guardian.tokens.manage', 'guardian.security.view', 'guardian.security.manage', 'guardian.approvals.view', 'guardian.approvals.bypass', 'guardian.approval-policies.manage'] as $ability) {
         expect(guardianDoc('README.md'))->toContain('`'.$ability.'`');
     }
 });

@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace RefactorCircus\Guardian\Domains\Approval\Actions;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Pagination\LengthAwarePaginator;
 use RefactorCircus\Guardian\Domains\Approval\Data\ListApprovalsData;
+use RefactorCircus\Guardian\Domains\Approval\Enums\ApprovalStatus;
 use RefactorCircus\Guardian\Domains\Approval\Events\ApprovalsListedActionEvent;
 use RefactorCircus\Guardian\Domains\Approval\Events\ApprovalsListingActionEvent;
 use RefactorCircus\Guardian\Domains\Approval\Models\ApprovalModel;
@@ -23,9 +25,9 @@ final class ListApprovalsAction extends Action
         ApprovalsListingActionEvent::dispatch($filters);
 
         $approvals = ApprovalModel::query()
-            ->when($filters->status, fn ($query, $status) => $query->where('status', $status->value))
-            ->when($filters->action, fn ($query, string $action) => $query->where('action', $action))
-            ->when($filters->holder, fn ($query, string $holder) => $query->where('holder_id', $holder))
+            ->when($filters->status, fn (Builder $query, ApprovalStatus $status): Builder => $query->where('status', $status->value))
+            ->when($filters->action, fn (Builder $query, string $action): Builder => $query->where('action', $action))
+            ->when($filters->holder, fn (Builder $query, string $holder): Builder => $query->where('holder_id', $holder))
             ->latest()->latest('id')
             ->paginate($filters->perPage, ['*'], 'page', $filters->page);
 

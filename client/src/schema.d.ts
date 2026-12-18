@@ -4,6 +4,143 @@
  */
 
 export interface paths {
+    "/approval-policies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List approval policies */
+        get: operations["guardian.approval-policies.index"];
+        put?: never;
+        /** Create an approval policy */
+        post: operations["guardian.approval-policies.store"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/approval-policies/{policy}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete an approval policy */
+        delete: operations["guardian.approval-policies.destroy"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/approvals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List approvals, newest first */
+        get: operations["guardian.approvals.index"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/approvals/{approval}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Show an approval with its trail */
+        get: operations["guardian.approvals.show"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/approvals/{approval}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approve one of your approvals with its code or a passkey assertion */
+        post: operations["guardian.approvals.approve"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/approvals/{approval}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel an approval you hold or asked for */
+        post: operations["guardian.approvals.cancel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/approvals/{approval}/challenge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send an approval's code again, or switch its method */
+        post: operations["guardian.approvals.challenge"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/approvals/{approval}/deny": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Refuse one of your approvals */
+        post: operations["guardian.approvals.deny"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/devices": {
         parameters: {
             query?: never;
@@ -85,6 +222,110 @@ export interface paths {
         post?: never;
         /** Clear the login lockout of an identifier or address */
         delete: operations["guardian.lockouts.destroy"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/approval-opt-outs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the caller's approval opt-outs */
+        get: operations["guardian.me.approval-opt-outs.index"];
+        put?: never;
+        /** Opt out of approvals for an action, accepting its notice */
+        post: operations["guardian.me.approval-opt-outs.store"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/approval-opt-outs/{action}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Revoke an opt-out: the action needs approval again */
+        delete: operations["guardian.me.approval-opt-outs.destroy"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/approvals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the caller's own approvals, newest first */
+        get: operations["guardian.me.approvals.index"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/destinations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the caller's destinations for approval codes */
+        get: operations["guardian.me.destinations.index"];
+        put?: never;
+        /** Send a code to prove an email address or phone number */
+        post: operations["guardian.me.destinations.store"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/destinations/{destination}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove a destination */
+        delete: operations["guardian.me.destinations.destroy"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/destinations/{destination}/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Prove a destination with the code sent to it */
+        post: operations["guardian.me.destinations.verify"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -807,6 +1048,89 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** ApprovalChallengeResource */
+        ApprovalChallengeResource: {
+            approval: components["schemas"]["ApprovalResource"];
+            methods: string[];
+            passkey_options: {
+                [key: string]: unknown;
+            } | null;
+        };
+        /** ApprovalEventResource */
+        ApprovalEventResource: {
+            actor_id: string | null;
+            context: {
+                [key: string]: unknown;
+            };
+            created_at: string;
+            id: string;
+            method: string | null;
+            /** @enum {string} */
+            type: "requested" | "challenge_sent" | "delivery_failed" | "approved" | "wrong_code" | "denied" | "expired" | "cancelled" | "bypassed" | "skipped" | "consumed" | "rate_limited";
+        };
+        /**
+         * ApprovalMode
+         * @description What an approval policy asks of an action (D-002): `required` (always an approval, opt-outs ignored), `optional_opt_out` (an approval unless the holder opted out) or `off` (no approval).
+         * @enum {string}
+         */
+        ApprovalMode: "required" | "optional_opt_out" | "off";
+        /** ApprovalOptOutResource */
+        ApprovalOptOutResource: {
+            accepted_at: string;
+            action: string;
+            id: string;
+            notice_version: string;
+            revoked_at: string | null;
+            source: string;
+        };
+        /** ApprovalPolicyResource */
+        ApprovalPolicyResource: {
+            action: string;
+            created_at: string;
+            id: string;
+            min_method: string | null;
+            /** @enum {string} */
+            mode: "required" | "optional_opt_out" | "off";
+            role: string | null;
+            scope_id: string | null;
+            scope_type: string | null;
+            updated_at: string;
+        };
+        /** ApprovalResource */
+        ApprovalResource: {
+            action: string;
+            actor_id: string | null;
+            approved_at: string | null;
+            attempts: number;
+            consumed_at: string | null;
+            created_at: string;
+            destination: string | null;
+            end_reason: string | null;
+            ended_at: string | null;
+            events: components["schemas"]["ApprovalEventResource"][] | null;
+            expires_at: string;
+            holder_id: string;
+            id: string;
+            max_attempts: number;
+            method: string | null;
+            /** @enum {string} */
+            status: "pending" | "approved" | "consumed" | "denied" | "expired" | "cancelled" | "bypassed" | "skipped";
+            summary: {
+                [key: string]: string;
+            };
+            title: string;
+        };
+        /**
+         * ApprovalStatus
+         * @description Where an approval is in its lifecycle: `pending → approved → consumed`, or it ends `denied`, `expired` or `cancelled`. `bypassed` (staff ran it for the holder) and `skipped` (the holder opted out) are approvals that never needed a code; both end consumed with the work.
+         * @enum {string}
+         */
+        ApprovalStatus: "pending" | "approved" | "consumed" | "denied" | "expired" | "cancelled" | "bypassed" | "skipped";
+        /** ApproveApprovalRequest */
+        ApproveApprovalRequest: {
+            assertion?: string[] | null;
+            code?: string | null;
+        };
         /**
          * CheckPasswordRequest
          * @description Check a password against the policy, for anyone (a registration form),
@@ -951,7 +1275,7 @@ export interface components {
             ip: string | null;
             occurred_at: string;
             /** @enum {string} */
-            type: "login.succeeded" | "login.failed" | "login.locked_out" | "login.suspicious" | "logout" | "password.reset" | "password.changed" | "password.breach_check_unavailable" | "two_factor.enabled" | "two_factor.disabled" | "two_factor.challenge_passed" | "two_factor.challenge_failed" | "two_factor.recovery_code_used" | "two_factor.recovery_codes_regenerated" | "two_factor.policy_conflict" | "passkey.sign_count_mismatch" | "session.revoked" | "device.new" | "token.issued" | "token.revoked" | "ip.denied" | "lockout.cleared";
+            type: "login.succeeded" | "login.failed" | "login.locked_out" | "login.suspicious" | "logout" | "password.reset" | "password.changed" | "password.breach_check_unavailable" | "two_factor.enabled" | "two_factor.disabled" | "two_factor.challenge_passed" | "two_factor.challenge_failed" | "two_factor.recovery_code_used" | "two_factor.recovery_codes_regenerated" | "two_factor.policy_conflict" | "passkey.sign_count_mismatch" | "session.revoked" | "device.new" | "token.issued" | "token.revoked" | "ip.denied" | "lockout.cleared" | "approval.approved" | "approval.denied" | "approval.failed" | "approval.bypassed" | "approval.skipped" | "approval.opt_out_recorded" | "approval.opt_out_revoked" | "destination.verified" | "destination.removed";
             user_agent: string | null;
             user_id: string | null;
         };
@@ -960,7 +1284,11 @@ export interface components {
          * @description Every kind of security event Guardian records (criterion 23).
          * @enum {string}
          */
-        SecurityEventType: "login.succeeded" | "login.failed" | "login.locked_out" | "login.suspicious" | "logout" | "password.reset" | "password.changed" | "password.breach_check_unavailable" | "two_factor.enabled" | "two_factor.disabled" | "two_factor.challenge_passed" | "two_factor.challenge_failed" | "two_factor.recovery_code_used" | "two_factor.recovery_codes_regenerated" | "two_factor.policy_conflict" | "passkey.sign_count_mismatch" | "session.revoked" | "device.new" | "token.issued" | "token.revoked" | "ip.denied" | "lockout.cleared";
+        SecurityEventType: "login.succeeded" | "login.failed" | "login.locked_out" | "login.suspicious" | "logout" | "password.reset" | "password.changed" | "password.breach_check_unavailable" | "two_factor.enabled" | "two_factor.disabled" | "two_factor.challenge_passed" | "two_factor.challenge_failed" | "two_factor.recovery_code_used" | "two_factor.recovery_codes_regenerated" | "two_factor.policy_conflict" | "passkey.sign_count_mismatch" | "session.revoked" | "device.new" | "token.issued" | "token.revoked" | "ip.denied" | "lockout.cleared" | "approval.approved" | "approval.denied" | "approval.failed" | "approval.bypassed" | "approval.skipped" | "approval.opt_out_recorded" | "approval.opt_out_revoked" | "destination.verified" | "destination.removed";
+        /** SendApprovalChallengeRequest */
+        SendApprovalChallengeRequest: {
+            method?: string | null;
+        };
         /** SendChallengeCodeRequest */
         SendChallengeCodeRequest: {
             /** @enum {string} */
@@ -1007,6 +1335,26 @@ export interface components {
             organization: string;
             subject: string;
             user: components["schemas"]["UserSummaryResource"] | null;
+        };
+        /** StoreApprovalOptOutRequest */
+        StoreApprovalOptOutRequest: {
+            action: string;
+            notice_version: string;
+        };
+        /** StoreApprovalPolicyRequest */
+        StoreApprovalPolicyRequest: {
+            action?: string;
+            min_method?: string | null;
+            mode: components["schemas"]["ApprovalMode"];
+            role?: string | null;
+            scope_id?: string | null;
+            scope_type?: string | null;
+        };
+        /** StoreDestinationRequest */
+        StoreDestinationRequest: {
+            destination: string;
+            /** @enum {string} */
+            type: "email" | "sms";
         };
         /** StoreIpRuleRequest */
         StoreIpRuleRequest: {
@@ -1194,6 +1542,19 @@ export interface components {
             id: unknown;
             name: string;
         };
+        /** VerifiedDestinationResource */
+        VerifiedDestinationResource: {
+            created_at: string;
+            destination: string;
+            id: string;
+            type: string;
+            verified: boolean;
+            verified_at: string | null;
+        };
+        /** VerifyDestinationRequest */
+        VerifyDestinationRequest: {
+            code: string;
+        };
     };
     responses: {
         /** @description Unauthenticated */
@@ -1244,6 +1605,419 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    "guardian.approval-policies.index": {
+        parameters: {
+            query?: {
+                action?: string | null;
+                per_page?: number | null;
+                page?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Paginated set of `ApprovalPolicyResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["ApprovalPolicyResource"][];
+                        links: {
+                            first: string | null;
+                            last: string | null;
+                            next: string | null;
+                            prev: string | null;
+                        };
+                        meta: {
+                            current_page: number;
+                            from: number | null;
+                            last_page: number;
+                            /** @description Generated paginator links. */
+                            links: {
+                                active: boolean;
+                                label: string;
+                                url: string | null;
+                            }[];
+                            /** @description Base path for paginator generated URLs. */
+                            path: string | null;
+                            /** @description Number of items shown per page. */
+                            per_page: number;
+                            /** @description Number of the last item in the slice. */
+                            to: number | null;
+                            /** @description Total number of items being paginated. */
+                            total: number;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "guardian.approval-policies.store": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StoreApprovalPolicyRequest"];
+            };
+        };
+        responses: {
+            /** @description `ApprovalPolicyResource` */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["ApprovalPolicyResource"];
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "guardian.approval-policies.destroy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                policy: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "guardian.approvals.index": {
+        parameters: {
+            query?: {
+                status?: components["schemas"]["ApprovalStatus"] | null;
+                action?: string | null;
+                holder?: string | null;
+                per_page?: number | null;
+                page?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Paginated set of `ApprovalResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["ApprovalResource"][];
+                        links: {
+                            first: string | null;
+                            last: string | null;
+                            next: string | null;
+                            prev: string | null;
+                        };
+                        meta: {
+                            current_page: number;
+                            from: number | null;
+                            last_page: number;
+                            /** @description Generated paginator links. */
+                            links: {
+                                active: boolean;
+                                label: string;
+                                url: string | null;
+                            }[];
+                            /** @description Base path for paginator generated URLs. */
+                            path: string | null;
+                            /** @description Number of items shown per page. */
+                            per_page: number;
+                            /** @description Number of the last item in the slice. */
+                            to: number | null;
+                            /** @description Total number of items being paginated. */
+                            total: number;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "guardian.approvals.show": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                approval: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description `ApprovalResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["ApprovalResource"];
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "guardian.approvals.approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                approval: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ApproveApprovalRequest"];
+            };
+        };
+        responses: {
+            /** @description `ApprovalResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["ApprovalResource"];
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "guardian.approvals.cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                approval: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description `ApprovalResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["ApprovalResource"];
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "guardian.approvals.challenge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                approval: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["SendApprovalChallengeRequest"];
+            };
+        };
+        responses: {
+            /** @description `ApprovalChallengeResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["ApprovalChallengeResource"];
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "guardian.approvals.deny": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                approval: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description `ApprovalResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["ApprovalResource"];
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
     "guardian.devices.index": {
         parameters: {
             query?: {
@@ -1502,6 +2276,341 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "guardian.me.approval-opt-outs.index": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Array of `ApprovalOptOutResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["ApprovalOptOutResource"][];
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "guardian.me.approval-opt-outs.store": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StoreApprovalOptOutRequest"];
+            };
+        };
+        responses: {
+            /** @description `ApprovalOptOutResource` */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["ApprovalOptOutResource"];
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "guardian.me.approval-opt-outs.destroy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                action: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "guardian.me.approvals.index": {
+        parameters: {
+            query?: {
+                status?: components["schemas"]["ApprovalStatus"] | null;
+                per_page?: number | null;
+                page?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Paginated set of `ApprovalResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["ApprovalResource"][];
+                        links: {
+                            first: string | null;
+                            last: string | null;
+                            next: string | null;
+                            prev: string | null;
+                        };
+                        meta: {
+                            current_page: number;
+                            from: number | null;
+                            last_page: number;
+                            /** @description Generated paginator links. */
+                            links: {
+                                active: boolean;
+                                label: string;
+                                url: string | null;
+                            }[];
+                            /** @description Base path for paginator generated URLs. */
+                            path: string | null;
+                            /** @description Number of items shown per page. */
+                            per_page: number;
+                            /** @description Number of the last item in the slice. */
+                            to: number | null;
+                            /** @description Total number of items being paginated. */
+                            total: number;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "guardian.me.destinations.index": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Array of `VerifiedDestinationResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["VerifiedDestinationResource"][];
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "guardian.me.destinations.store": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StoreDestinationRequest"];
+            };
+        };
+        responses: {
+            /** @description `VerifiedDestinationResource` */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["VerifiedDestinationResource"];
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "guardian.me.destinations.destroy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                destination: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "guardian.me.destinations.verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                destination: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VerifyDestinationRequest"];
+            };
+        };
+        responses: {
+            /** @description `VerifiedDestinationResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["VerifiedDestinationResource"];
+                    };
+                };
             };
             401: components["responses"]["AuthenticationException"];
             403: components["responses"]["AuthorizationException"];

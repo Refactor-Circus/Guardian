@@ -37,11 +37,12 @@ it('drops the browser test plugin', function (): void {
 });
 
 // v3 (criterion 1, D-001): Keen is required, as Guardian registers audit
-// hooks, asks the audit trail and sets its history rule. Keen ^3.1 (v3.1):
-// it no longer loads its migrations, so hosts publish `keen-migrations`.
+// hooks, asks the audit trail and sets its history rule. Keen ^4.0: Guardian
+// declares its own history route and tool and redacts per model (Keen 4
+// injects neither and has no global redact()).
 // lcobucci/jwt: the OAuth layer builds and checks RFC 9068 tokens with it
 // directly (Passport requires it too).
-it('requires php, Laravel, Keystone ^3.0 and Keen ^3.1, Passport, lcobucci/jwt and google2fa, and no other suite package', function (): void {
+it('requires php, Laravel, Keystone ^3.0 and Keen ^4.0, Passport, lcobucci/jwt and google2fa, and no other suite package', function (): void {
     $require = composerManifest()['require'];
 
     expect(array_keys($require))->toEqualCanonicalizing(['php', 'laravel/framework', 'laravel/passport', 'lcobucci/jwt', 'refactor-circus/keystone', 'refactor-circus/keen', 'pragmarx/google2fa'])
@@ -49,7 +50,7 @@ it('requires php, Laravel, Keystone ^3.0 and Keen ^3.1, Passport, lcobucci/jwt a
         ->and($require['php'])->toBe('^8.5')
         ->and($require['laravel/passport'])->toBe('^13.12')
         ->and($require['refactor-circus/keystone'])->toBe('^3.0')
-        ->and($require['refactor-circus/keen'])->toBe('^3.1');
+        ->and($require['refactor-circus/keen'])->toBe('^4.0');
 });
 
 it('develops against Roster ^3.0, Scramble, Sanctum and WebAuthn, with Keen out of require-dev', function (): void {
@@ -61,12 +62,12 @@ it('develops against Roster ^3.0, Scramble, Sanctum and WebAuthn, with Keen out 
         ->and($requireDev)->not->toHaveKey('laravel/passport');
 });
 
-it('pins every suite package in require and require-dev to ^3.0, Keen to ^3.1, bar the dev-main tooling', function (): void {
+it('pins every suite package in require and require-dev to ^3.0, Keen to ^4.0, bar the dev-main tooling', function (): void {
     $manifest = composerManifest();
 
     foreach ([...$manifest['require'], ...$manifest['require-dev']] as $package => $constraint) {
         if (str_starts_with($package, 'refactor-circus/') && ! in_array($package, ['refactor-circus/ringside', 'refactor-circus/standards'], true)) {
-            expect($constraint)->toBe($package === 'refactor-circus/keen' ? '^3.1' : '^3.0', $package);
+            expect($constraint)->toBe($package === 'refactor-circus/keen' ? '^4.0' : '^3.0', $package);
         }
     }
 });

@@ -362,7 +362,7 @@ it('has exactly the documented sections, each under a banner', function (): void
     $source = (string) file_get_contents(dirname(__DIR__, 2).'/config/guardian.php');
 
     expect(array_keys(shippedGuardianConfig()))->toBe([
-        'sso', 'scim', 'super_admins', 'permission_cache', 'rate_limit', 'users', 'labels', 'roles', 'adopt', 'security_log', 'two_factor', 'delivery', 'approvals', 'sessions', 'devices', 'passwords', 'tokens', 'login', 'ip_rules', 'tables', 'routes', 'mcp', 'authorization', 'role_store', 'policies', 'audit', 'cortex', 'resource_server', 'oauth', 'migrations',
+        'sso', 'scim', 'super_admins', 'permission_cache', 'rate_limit', 'users', 'labels', 'roles', 'adopt', 'security_log', 'two_factor', 'delivery', 'approvals', 'sessions', 'devices', 'passwords', 'tokens', 'login', 'ip_rules', 'tables', 'routes', 'mcp', 'authorization', 'role_store', 'policies', 'audit', 'keen', 'cortex', 'resource_server', 'oauth', 'migrations',
     ])->and(substr_count($source, '|--------------------------------------------------------------------------'))
         ->toBe(2 * count(shippedGuardianConfig()));
 });
@@ -372,7 +372,7 @@ it('puts a banner over each section criterion 56 names', function (string $secti
     $rule = '    \|-{74}\n';
 
     expect(preg_match('/'.$rule.'    \| [^\n]+\n'.$rule.'(?:    \|[^\n]*\n)+    \*\/\n\n    \''.preg_quote($section, '/').'\' =>/', $source))->toBe(1, "config/guardian.php has no banner over '{$section}'");
-})->with(['authorization', 'role_store', 'users', 'labels', 'roles', 'super_admins', 'permission_cache', 'adopt', 'two_factor', 'delivery', 'sessions', 'devices', 'passwords', 'tokens', 'login', 'ip_rules', 'approvals', 'security_log', 'resource_server', 'oauth']);
+})->with(['authorization', 'role_store', 'users', 'labels', 'roles', 'super_admins', 'permission_cache', 'adopt', 'two_factor', 'delivery', 'sessions', 'devices', 'passwords', 'tokens', 'login', 'ip_rules', 'approvals', 'security_log', 'keen', 'resource_server', 'oauth']);
 
 /**
  * The comment banner right above a section of the shipped file.
@@ -392,20 +392,36 @@ it('describes the whole API, MCP server and Cortex reach in their banners, not o
 
 // Criterion 8: Keen 3 serves Guardian's history, under Guardian's own rule
 // (D-003), and Cortex 3 picks Guardian up by itself.
-it('says in the audit banner that Keen 3 serves Guardian\'s history, who may read it and how to turn it off', function (): void {
+it('says in the audit banner that Keen 4 records Guardian\'s changes, who may read the history and how to turn it off', function (): void {
     expect(guardianConfigBanner('audit'))->toContain(
-        'Keen 3',
-        '`GET {prefix}/history`',
-        '`guardian.history.index`',
-        '`list-guardian-history-tool`',
+        'Keen 4',
         '`guardian.security.view`',
         '`view`',
         '`viewAny`',
         '`keen.entries.view`',
         '`viewAuditLog`',
         '`guardian.audit.enabled`',
-        '`keen.history.except`',
-    )->not->toContain('Without Keen');
+        '`keen.history`',
+    )->not->toContain('Without Keen')->not->toContain('keen.history.except');
+});
+
+it('says in the keen banner which surfaces serve the history and that the flags are strict', function (): void {
+    expect(guardianConfigBanner('keen'))->toContain(
+        'Keen 4',
+        '`GET {prefix}/history`',
+        '`guardian.history.index`',
+        '`list-guardian-history-tool`',
+        'GUARDIAN_KEEN_HISTORY_ROUTES',
+        'GUARDIAN_KEEN_HISTORY_MCP',
+        'only true',
+        '`keen.history.enabled`',
+        '`routes.middleware`',
+    );
+});
+
+it('serves the history on both surfaces by default, as strict booleans from the environment', function (): void {
+    expect(config('guardian.keen.history'))->toBe(['routes' => true, 'mcp' => true])
+        ->and(shippedGuardianConfig()['keen']['history'])->toBe(['routes' => true, 'mcp' => true]);
 });
 
 it('says in the cortex banner that Cortex 3 offers Guardian\'s server on its own while cortex.enabled is on', function (): void {

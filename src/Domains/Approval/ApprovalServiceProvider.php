@@ -10,8 +10,10 @@ use RefactorCircus\Guardian\Domains\Approval\Methods\EmailApprovalMethod;
 use RefactorCircus\Guardian\Domains\Approval\Methods\PasskeyApprovalMethod;
 use RefactorCircus\Guardian\Domains\Approval\Methods\SmsApprovalMethod;
 use RefactorCircus\Guardian\Domains\Approval\Methods\TotpApprovalMethod;
+use RefactorCircus\Guardian\Domains\Approval\Models\ApprovalCodeModel;
 use RefactorCircus\Guardian\Domains\Approval\Models\ApprovalModel;
 use RefactorCircus\Guardian\Domains\Approval\Models\ApprovalPolicyModel;
+use RefactorCircus\Guardian\Domains\Approval\Models\VerifiedDestinationModel;
 use RefactorCircus\Guardian\Domains\Approval\Services\ApprovalDefinitions;
 use RefactorCircus\Guardian\Domains\Approval\Services\ApprovalMethods;
 use RefactorCircus\Guardian\Domains\Approval\Services\PolicyApprovalRequirement;
@@ -49,8 +51,11 @@ class ApprovalServiceProvider extends ServiceProvider
     public function boot(): void
     {
         // Never written to the audit log: an approval's binding and code
-        // HMACs, and where a code went.
-        $this->app->make(AuditHooks::class)->redact('code_hash', 'destination', 'destination_hash', 'binding');
+        // HMACs, and where a code went, each on the model whose field it is.
+        $this->app->make(AuditHooks::class)
+            ->redactFor(ApprovalModel::class, 'binding', 'destination', 'destination_hash')
+            ->redactFor(ApprovalCodeModel::class, 'code_hash')
+            ->redactFor(VerifiedDestinationModel::class, 'destination', 'destination_hash', 'code_hash');
 
         $this->app->make(Authorization::class)
             ->resource('guardian.approvals', ApprovalModel::class)

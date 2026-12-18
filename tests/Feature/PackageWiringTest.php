@@ -77,8 +77,8 @@ describe('composer.json', function (): void {
         $requireDev = $composer['require-dev'];
 
         // Keen is required from v3 (criterion 1, D-001), so not a dev dependency;
-        // ^3.1 from Guardian v3.1, as hosts publish Keen's migrations.
-        expect($composer['require']['refactor-circus/keen'] ?? null)->toBe('^3.1')
+        // ^4.0, as Guardian declares its own history route and tool.
+        expect($composer['require']['refactor-circus/keen'] ?? null)->toBe('^4.0')
             ->and($requireDev)->not->toHaveKey('refactor-circus/keen');
 
         foreach (['roster' => '^3.0', 'ringside' => 'dev-main', 'standards' => 'dev-main'] as $package => $constraint) {

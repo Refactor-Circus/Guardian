@@ -84,6 +84,7 @@ use RefactorCircus\Guardian\Domains\TwoFactor\Mcp\Tools\ResetTwoFactorTool;
 use RefactorCircus\Guardian\Domains\TwoFactor\Mcp\Tools\ShowTwoFactorTool;
 use RefactorCircus\Guardian\Domains\TwoFactor\Mcp\Tools\UpdateTwoFactorPolicyTool;
 use RefactorCircus\Guardian\Support\Integration;
+use RefactorCircus\Keen\Facades\Keen;
 use RefactorCircus\Keystone\Mcp\Server;
 
 #[Name('Guardian')]
@@ -203,17 +204,22 @@ final class GuardianServer extends Server
     /**
      * The SSO and SCIM tools work on Roster's organizations and users, so
      * without a Roster they can work with the server leaves them out; every
-     * other tool is offered (criterion 3).
+     * other tool is offered (criterion 3). Keen 4 adds Guardian's history
+     * tool, `list-guardian-history-tool`, only while
+     * `guardian.keen.history.mcp` is true and Guardian audits. Built from
+     * `TOOLS` each time, so a second context adds it once.
      */
     public function createContext(): ServerContext
     {
-        if (! app(Integration::class)->rosterInstalled()) {
-            $this->tools = [ToolSearch::class => array_values(array_filter(
+        $tools = app(Integration::class)->rosterInstalled()
+            ? self::TOOLS
+            : array_values(array_filter(
                 self::TOOLS,
                 fn (string $tool): bool => ! str_starts_with($tool, 'RefactorCircus\\Guardian\\Domains\\Sso\\')
                     && ! str_starts_with($tool, 'RefactorCircus\\Guardian\\Domains\\Scim\\'),
-            ))];
-        }
+            ));
+
+        $this->tools = [ToolSearch::class => [...$tools, ...Keen::historyTools('guardian')]];
 
         return parent::createContext();
     }

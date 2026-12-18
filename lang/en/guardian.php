@@ -87,4 +87,9 @@ return [
     // SCIM provisioning
     'scim_deprovisioned' => 'Deprovisioned from :organization by its identity provider.',
 
+    // OAuth
+    'oauth_unknown_client' => 'There is no OAuth client with this id.',
+    'oauth_client_profiled' => 'This client already has a Guardian profile: update it instead.',
+    'oauth_scopes_not_allowed' => 'None of the requested scopes may be granted to a registered client.',
+
 ];

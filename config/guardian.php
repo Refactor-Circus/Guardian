@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 use RefactorCircus\Guardian\Domains\LoginProtection\Models\IpRuleModel;
 use RefactorCircus\Guardian\Domains\LoginProtection\Policies\IpRulePolicy;
+use RefactorCircus\Guardian\Domains\OAuth\Models\OAuthClientModel;
+use RefactorCircus\Guardian\Domains\OAuth\Models\OAuthGrantModel;
+use RefactorCircus\Guardian\Domains\OAuth\Policies\OAuthClientPolicy;
+use RefactorCircus\Guardian\Domains\OAuth\Policies\OAuthGrantPolicy;
 use RefactorCircus\Guardian\Domains\Password\Models\PasswordHistoryModel;
 use RefactorCircus\Guardian\Domains\Password\Policies\PasswordHistoryPolicy;
 use RefactorCircus\Guardian\Domains\Permission\Models\PermissionModel;
@@ -546,6 +550,9 @@ return [
         'sessions' => 'guardian_sessions',
         'password_histories' => 'guardian_password_histories',
         'ip_rules' => 'guardian_ip_rules',
+        'oauth_clients' => 'guardian_oauth_clients',
+        'oauth_grants' => 'guardian_oauth_grants',
+        'oauth_token_resources' => 'guardian_oauth_token_resources',
     ],
 
     /*
@@ -718,6 +725,8 @@ return [
         SessionModel::class => SessionPolicy::class,
         PasswordHistoryModel::class => PasswordHistoryPolicy::class,
         IpRuleModel::class => IpRulePolicy::class,
+        OAuthClientModel::class => OAuthClientPolicy::class,
+        OAuthGrantModel::class => OAuthGrantPolicy::class,
     ],
 
     /*
@@ -781,6 +790,145 @@ return [
         'enabled' => filter_var(env('GUARDIAN_CORTEX_ENABLED', true), FILTER_VALIDATE_BOOLEAN),
         'server' => 'guardian',
         'tools' => null,
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Resource Server
+    |--------------------------------------------------------------------------
+    |
+    | Guardian protects resources with OAuth access tokens, whoever issued
+    | them (Guardian's own authorization server below, or another one). Each
+    | protected resource (an MCP server, an API prefix) publishes RFC 9728
+    | metadata at /.well-known/oauth-protected-resource/{its path}, and the
+    | `guardian.resource[:{key}[,{scope},...]]` middleware checks the bearer
+    | token: signature, expiry, issuer, audience (the resource) and scopes,
+    | answering 401/403 with a `WWW-Authenticate` challenge that points at the
+    | metadata. Guardian's own JSON API (`guardian-api`) and web MCP server
+    | (`guardian-mcp`) are registered while they are on; packages and the host
+    | add theirs here or with Guardian::protectResource().
+    |
+    | enabled:               Serve the metadata routes (public, read-only).
+    | resources:             key => [uri, name, scopes, paths,
+    |                        authorization_servers, documentation]. `uri` is
+    |                        the resource indicator (a path is resolved
+    |                        against APP_URL); `paths` are the request paths
+    |                        it covers, for the middleware without a key.
+    | authorization_servers: Issuers trusted when a resource names none
+    |                        (empty: Guardian's own issuer).
+    | verifier:              `jwt` (local signature check), `introspection`
+    |                        (RFC 7662, asks the authorization server) or a
+    |                        class implementing AccessTokenVerifier.
+    | jwt.jwks_uri:          Another server's JWKS; null uses Guardian's own
+    |                        key while its authorization server is on.
+    | introspection.*:       The endpoint and this resource server's client
+    |                        credentials, and how long an answer is cached.
+    |
+    | SECURITY: put `guardian.resource` before `auth:api` on routes that
+    | accept OAuth tokens, so a token minted for another resource is refused.
+    |
+    */
+
+    'resource_server' => [
+        'enabled' => filter_var(env('GUARDIAN_RESOURCE_SERVER_ENABLED', true), FILTER_VALIDATE_BOOLEAN),
+        'resources' => [],
+        'authorization_servers' => [],
+        'verifier' => env('GUARDIAN_RESOURCE_SERVER_VERIFIER', 'jwt'),
+        'jwt' => [
+            'jwks_uri' => env('GUARDIAN_RESOURCE_SERVER_JWKS_URI'),
+            'require_typ' => true,
+            'leeway_seconds' => 60,
+            'cache_seconds' => 3600,
+        ],
+        'introspection' => [
+            'endpoint' => env('GUARDIAN_INTROSPECTION_ENDPOINT'),
+            'client_id' => env('GUARDIAN_INTROSPECTION_CLIENT_ID'),
+            'client_secret' => env('GUARDIAN_INTROSPECTION_CLIENT_SECRET'),
+            'cache_seconds' => 60,
+        ],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | OAuth Authorization Server
+    |--------------------------------------------------------------------------
+    |
+    | With `enabled` on, Guardian runs Passport's authorization server the
+    | OAuth 2.1 way: authorization code with S256 PKCE for every client,
+    | refresh tokens rotated with reuse detection, client credentials and
+    | device code; never implicit or password. Access tokens are RFC 9068
+    | JWTs whose `aud` is the resource the client asked for (RFC 8707);
+    | authorization responses carry `iss` (RFC 9207). It serves RFC 8414
+    | metadata at /.well-known/oauth-authorization-server, a JWKS, token
+    | revocation (RFC 7009) and introspection (RFC 7662), and optionally
+    | dynamic client registration (RFC 7591) and Client ID Metadata
+    | Documents. Users list and revoke their connected apps; staff with
+    | `guardian.oauth.manage` manage clients, through the API under
+    | `routes.prefix` and MCP.
+    |
+    | enabled:     Off by default: Passport keeps its own behaviour.
+    | issuer:      This server's identifier; null uses APP_URL.
+    | prefix:      Where the protocol endpoints live, beside Passport's
+    |              `oauth/token` and `oauth/authorize`.
+    | scopes:      scope => description offered to clients, merged into
+    |              Passport::tokensCan(). Packages add theirs with
+    |              Guardian::oauthScopes().
+    | scopes_from_abilities: Offer every Keystone ability as a scope too.
+    | tokens.default_audience: `aud` when a client names no resource; null
+    |              uses APP_URL.
+    | resource_indicators.required: Refuse /authorize without `resource`.
+    | resource_indicators.allow_unregistered: Accept resources not in the
+    |              registry (off: unknown ones are `invalid_target`).
+    | clients.unprofiled_scopes: Scopes for clients Guardian never
+    |              registered (made by passport:client). null keeps
+    |              Passport's rule, where a client without a scope list
+    |              may be granted every scope; set [] to close that.
+    | registration.*: RFC 7591 dynamic registration, off by default. Public
+    |              clients only unless `confidential`; redirect hosts must
+    |              be listed (`*` is refused; loopback is always allowed);
+    |              `default_scopes` when a client asks none, never more
+    |              than `allowed_scopes`; `per_minute` per IP;
+    |              `initial_access_token` required when set.
+    | client_metadata_documents.*: Accept HTTPS client ids whose JSON
+    |              document describes the client (MCP's preferred way).
+    |              `allowed_hosts` limits where (empty: any public host).
+    |
+    | SECURITY: clients get only the scopes their profile allows. Never list
+    | `*` in redirect hosts. Keep `initial_access_token` secret.
+    |
+    */
+
+    'oauth' => [
+        'enabled' => filter_var(env('GUARDIAN_OAUTH_ENABLED', false), FILTER_VALIDATE_BOOLEAN),
+        'issuer' => env('GUARDIAN_OAUTH_ISSUER'),
+        'prefix' => 'oauth',
+        'scopes' => [],
+        'scopes_from_abilities' => false,
+        'tokens' => [
+            'default_audience' => null,
+        ],
+        'resource_indicators' => [
+            'required' => false,
+            'allow_unregistered' => false,
+        ],
+        'clients' => [
+            'unprofiled_scopes' => null,
+        ],
+        'registration' => [
+            'enabled' => filter_var(env('GUARDIAN_OAUTH_REGISTRATION_ENABLED', false), FILTER_VALIDATE_BOOLEAN),
+            'confidential' => false,
+            'redirect_hosts' => [],
+            'custom_schemes' => [],
+            'default_scopes' => [],
+            'allowed_scopes' => [],
+            'per_minute' => 10,
+            'initial_access_token' => env('GUARDIAN_OAUTH_INITIAL_ACCESS_TOKEN'),
+        ],
+        'client_metadata_documents' => [
+            'enabled' => filter_var(env('GUARDIAN_OAUTH_CLIENT_METADATA_DOCUMENTS', false), FILTER_VALIDATE_BOOLEAN),
+            'allowed_hosts' => [],
+            'allow_private_hosts' => false,
+        ],
     ],
 
     /*

@@ -41,5 +41,8 @@ final class Tables extends KeystoneTables
         'sessions' => 'guardian_sessions',
         'password_histories' => 'guardian_password_histories',
         'ip_rules' => 'guardian_ip_rules',
+        'oauth_clients' => 'guardian_oauth_clients',
+        'oauth_grants' => 'guardian_oauth_grants',
+        'oauth_token_resources' => 'guardian_oauth_token_resources',
     ];
 }

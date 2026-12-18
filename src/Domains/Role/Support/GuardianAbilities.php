@@ -30,6 +30,7 @@ final class GuardianAbilities
         'guardian.tokens.manage' => ["List and revoke other users' API tokens.", []],
         'guardian.security.view' => ['Read the security event log.', []],
         'guardian.security.manage' => ['Manage IP rules and clear lockouts.', []],
+        'guardian.oauth.manage' => ["Manage OAuth clients and users' connected apps.", []],
     ];
 
     /**

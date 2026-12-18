@@ -14,6 +14,14 @@ use RefactorCircus\Guardian\Domains\LoginProtection\Mcp\Tools\ClearLockoutTool;
 use RefactorCircus\Guardian\Domains\LoginProtection\Mcp\Tools\CreateIpRuleTool;
 use RefactorCircus\Guardian\Domains\LoginProtection\Mcp\Tools\DeleteIpRuleTool;
 use RefactorCircus\Guardian\Domains\LoginProtection\Mcp\Tools\ListIpRulesTool;
+use RefactorCircus\Guardian\Domains\OAuth\Mcp\Tools\AdoptOAuthClientTool;
+use RefactorCircus\Guardian\Domains\OAuth\Mcp\Tools\ListOAuthClientsTool;
+use RefactorCircus\Guardian\Domains\OAuth\Mcp\Tools\ListOAuthGrantsTool;
+use RefactorCircus\Guardian\Domains\OAuth\Mcp\Tools\ListUserOAuthGrantsTool;
+use RefactorCircus\Guardian\Domains\OAuth\Mcp\Tools\RevokeOAuthClientTool;
+use RefactorCircus\Guardian\Domains\OAuth\Mcp\Tools\RevokeOAuthGrantTool;
+use RefactorCircus\Guardian\Domains\OAuth\Mcp\Tools\RevokeUserOAuthGrantsTool;
+use RefactorCircus\Guardian\Domains\OAuth\Mcp\Tools\UpdateOAuthClientTool;
 use RefactorCircus\Guardian\Domains\Password\Mcp\Tools\ShowPasswordPolicyTool;
 use RefactorCircus\Guardian\Domains\Permission\Mcp\Tools\CreatePermissionTool;
 use RefactorCircus\Guardian\Domains\Permission\Mcp\Tools\DeletePermissionTool;
@@ -68,10 +76,10 @@ use RefactorCircus\Keystone\Mcp\Server;
 #[Version('1.0.0')]
 #[Instructions(
     'Manage roles, permissions and who holds them, read the security log, see and reset two-factor and set who must use it, see and revoke sessions and devices, read the password rules, list and revoke API tokens, clear sign-in lockouts and manage IP rules, and manage the single sign-on connections, linked sign-in identities '.
-    'and SCIM provisioning tokens of Roster organizations. Every call acts as the signed-in user and needs the '.
+    'and SCIM provisioning tokens of Roster organizations, and OAuth clients and connected apps. Every call acts as the signed-in user and needs the '.
     'matching guardian.* permission (guardian.roles.view, guardian.roles.manage, guardian.roles.assign, '.
-    'guardian.security.view, guardian.security.manage, guardian.two-factor.manage, guardian.sessions.manage, guardian.tokens.manage, guardian.sso.view, guardian.sso.manage, guardian.scim.manage) in the scope it is '.
-    'about; everyone may read their own security events and two-factor status and manage their own sessions, devices and API tokens.',
+    'guardian.security.view, guardian.security.manage, guardian.two-factor.manage, guardian.sessions.manage, guardian.tokens.manage, guardian.sso.view, guardian.sso.manage, guardian.scim.manage, guardian.oauth.manage) in the scope it is '.
+    'about; everyone may read their own security events and two-factor status and manage their own sessions, devices, API tokens and connected apps.',
 )]
 final class GuardianServer extends Server
 {
@@ -143,6 +151,15 @@ final class GuardianServer extends Server
         ListScimTokensTool::class,
         CreateScimTokenTool::class,
         RevokeScimTokenTool::class,
+        // OAuth connected apps and clients (clients are created over HTTP only)
+        ListOAuthGrantsTool::class,
+        RevokeOAuthGrantTool::class,
+        ListUserOAuthGrantsTool::class,
+        RevokeUserOAuthGrantsTool::class,
+        ListOAuthClientsTool::class,
+        UpdateOAuthClientTool::class,
+        AdoptOAuthClientTool::class,
+        RevokeOAuthClientTool::class,
     ];
 
     /**

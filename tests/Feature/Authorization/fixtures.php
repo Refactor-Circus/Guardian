@@ -144,6 +144,15 @@ function apiRoutes(): array
         'ip-rules.destroy' => ['DELETE', 'guardian.ip-rules.destroy', fn (array $w): array => [$w['ipRule']->id], []],
         'users.two-factor.destroy' => ['DELETE', 'guardian.users.two-factor.destroy', $user, []],
         'scim-tokens.destroy' => ['DELETE', 'guardian.scim-tokens.destroy', fn (array $w): array => [$w['scimToken']->id], []],
+        'oauth.grants.index' => ['GET', 'guardian.oauth.grants.index', fn (): array => [], []],
+        'oauth.grants.destroy' => ['DELETE', 'guardian.oauth.grants.destroy', fn (): array => ['x'], []],
+        'users.oauth-grants.index' => ['GET', 'guardian.users.oauth-grants.index', $user, []],
+        'users.oauth-grants.destroy' => ['DELETE', 'guardian.users.oauth-grants.destroy', $user, []],
+        'oauth.clients.index' => ['GET', 'guardian.oauth.clients.index', fn (): array => [], []],
+        'oauth.clients.store' => ['POST', 'guardian.oauth.clients.store', fn (): array => [], ['name' => 'App', 'redirect_uris' => ['https://app.example.com/callback']]],
+        'oauth.clients.update' => ['PATCH', 'guardian.oauth.clients.update', fn (): array => ['x'], ['name' => 'App']],
+        'oauth.clients.adopt' => ['POST', 'guardian.oauth.clients.adopt', fn (): array => ['x'], ['scopes' => []]],
+        'oauth.clients.destroy' => ['DELETE', 'guardian.oauth.clients.destroy', fn (): array => ['x'], []],
     ];
 }
 
@@ -175,6 +184,8 @@ const SELF_SERVICE_ROUTES = [
     'tokens.index',
     'tokens.store',
     'tokens.destroy',
+    'oauth.grants.index',
+    'oauth.grants.destroy',
 ];
 
 /**

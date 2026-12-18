@@ -47,7 +47,7 @@ Root: `<legacy-app>/app/Domains/Authorization/`.
 
 - Polycart: an approval-gated order submit.
 - Planned Payments package (the host app's `docs/agent/product/parity/new-packages/payments/`): pay or store a card.
-- Planned Addressbook package (`…/new-packages/addressbook/`): SMS channel verification as a destination source (D-004).
+- Planned Addressbook package (`…/new-packages/addressbook/`): mirrors Guardian's verified-destination events onto contact points; Guardian remains the authority (D-010).
 - The host app: action definitions, hub push listener, notice text.
 
 ## Industry references

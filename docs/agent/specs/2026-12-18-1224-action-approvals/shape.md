@@ -69,6 +69,11 @@ Out of scope:
   - Passkeys, TOTP, email and SMS come from `Domains\TwoFactor`.
   - A holder with no enrolled method falls back to their verified account email, as long as the action's `min_method` allows email.
   - The shared code primitives (`Support\CodeHash`, `Support\Mask`, `OneTimeCodeChannel`) are reused. Approval codes get their own table bound to the approval, so a sign-in code can never approve an action and an approval code can never pass sign-in.
+- **D-010: Guardian is the authority for verified destinations.**
+  - Guardian proves control of an email address or phone number with a one-time code, and records the result as a verified destination.
+  - This works without enrolling the destination as a two-factor sign-in method, so a user can verify an SMS number for approvals only.
+  - Guardian emits `DestinationVerifiedActionEvent` and `DestinationRemovedActionEvent`. Hosts and sibling packages, such as the planned Addressbook, mirror these as a display hint; they never prove a destination themselves.
+  - This replaces the earlier idea of a host-bound `ApprovalDestinations` source.
 - **D-004: Transaction binding.**
   - **Hash.** The approval hash is an HMAC-SHA256, under an app key, of the canonical JSON of the definition's `summary()` and `parameters()`. Canonical JSON follows the RFC 8785 JSON Canonicalization Scheme.
   - **Passkey.** The WebAuthn challenge is random bytes plus the hash, so the signed challenge commits to the transaction.

@@ -28,13 +28,13 @@ use RefactorCircus\Standards\Pest\ArchPreset;
 use Workbench\App\Models\User;
 use Workbench\Database\Factories\UserFactory;
 
-// No test may reach the network: the breach check (HIBP) and every other
-// HTTP call must be faked (criterion 40).
-uses(TestCase::class)->beforeEach(fn () => Http::preventStrayRequests())->in('Feature');
+// No test may reach the network: every test case base refuses an HTTP call
+// nobody faked (criterion 40), in every suite.
+uses(TestCase::class)->in('Feature');
 
 uses(RenamedTablesTestCase::class)->in('Modes/RenamedTables');
 // Guardian's OAuth authorization server on, over Passport's tables.
-uses(OAuthTestCase::class)->beforeEach(fn () => Http::preventStrayRequests())->in('Modes/OAuth');
+uses(OAuthTestCase::class)->in('Modes/OAuth');
 uses(SsoUnavailableTestCase::class)->in('Modes/SsoUnavailable');
 uses(HandoverPendingTestCase::class)->in('Modes/HandoverPending');
 // Also run by the `standalone` CI job, with Roster uninstalled: nothing it

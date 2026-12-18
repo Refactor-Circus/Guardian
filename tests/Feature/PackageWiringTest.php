@@ -2,6 +2,10 @@
 
 declare(strict_types=1);
 
+use Illuminate\Console\Scheduling\Schedule;
+use Illuminate\Http\Client\StrayRequestException;
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Http;
 use Symfony\Component\Yaml\Yaml;
 
 /*
@@ -268,4 +272,21 @@ describe('Ring Master files', function (): void {
             ->and($planned)->not->toContain('**SSO**')
             ->and($planned)->not->toContain('**SCIM**');
     });
+});
+
+// 2026-12-18-1804 criterion 18: the test case base, not a per-suite hook,
+// keeps every suite off the network.
+it('refuses an HTTP call nobody faked, even after booting again', function (): void {
+    expect(fn () => Http::get('https://example.com'))->toThrow(StrayRequestException::class);
+
+    $this->refreshApplication();
+
+    expect(fn () => Http::get('https://example.com'))->toThrow(StrayRequestException::class);
+});
+
+it('schedules no OAuth pruning while the authorization server is off', function (): void {
+    $runs = array_filter(app(Schedule::class)->events(), fn ($event): bool => str_contains((string) $event->command, 'guardian:prune-oauth-resources'));
+
+    expect($runs)->toBe([])
+        ->and(Artisan::all())->toHaveKey('guardian:prune-oauth-resources');
 });

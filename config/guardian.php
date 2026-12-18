@@ -1080,6 +1080,11 @@ return [
     | client_metadata_documents.*: Accept HTTPS client ids whose JSON
     |              document describes the client (MCP's preferred way).
     |              `allowed_hosts` limits where (empty: any public host).
+    | prune.schedule: While `enabled` is on, run
+    |              `guardian:prune-oauth-resources` daily (on by default,
+    |              GUARDIAN_OAUTH_PRUNE_SCHEDULE): it deletes the resource
+    |              bindings of expired codes and access tokens. Set false to
+    |              schedule the command yourself.
     |
     | SECURITY: clients get only the scopes their profile allows. Never list
     | `*` in redirect hosts. Keep `initial_access_token` secret.
@@ -1116,6 +1121,9 @@ return [
             'enabled' => filter_var(env('GUARDIAN_OAUTH_CLIENT_METADATA_DOCUMENTS', false), FILTER_VALIDATE_BOOLEAN),
             'allowed_hosts' => [],
             'allow_private_hosts' => false,
+        ],
+        'prune' => [
+            'schedule' => filter_var(env('GUARDIAN_OAUTH_PRUNE_SCHEDULE', true), FILTER_VALIDATE_BOOLEAN),
         ],
     ],
 

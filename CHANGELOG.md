@@ -17,15 +17,10 @@
 
 - In production, the default channel refuses to send codes through a `log` or `array` mailer (`delivery.email.refuse_mailers`).
 - Run `php artisan migrate` and `php artisan guardian:sync-permissions` after upgrading. The three new abilities are granted to no role.
-### Changed
-
-- **Guardian no longer loads its migrations; applications publish them.** The service provider registers no migration path, the Roster-backed ones (`database/migrations/roster`) included. `php artisan vendor:publish --tag="guardian-migrations"` copies them flat into `database/migrations` (with Roster installed, the SSO, SCIM and upgrade migrations too, and never as a `roster/` subfolder), then `php artisan migrate`. The new `guardian-roster-migrations` tag publishes only the Roster-backed ones, while Roster is installed.
-- Require `refactor-circus/keen` `^3.1`, up from `^3.0`. Keen 3.1 no longer loads its migrations either: publish them with `php artisan vendor:publish --tag="keen-migrations"` before Guardian's, then `php artisan migrate`.
-
-### Upgrading to v3.1.0
-
-- An application that already ran Guardian's migrations from the package must **not** run `vendor:publish` for `guardian-migrations` or `guardian-roster-migrations`: publishing re-dates every file and `php artisan migrate` would try to create tables that already exist. Copy them with their original names instead, so the `migrations` table already lists them: `cp vendor/refactor-circus/guardian/database/migrations/*.php database/migrations/`, plus `cp vendor/refactor-circus/guardian/database/migrations/roster/*.php database/migrations/` if Roster was installed when you migrated. Keen 3.1's migrations likewise: an application that already ran them copies `vendor/refactor-circus/keen/database/migrations/*.php` the same way instead of publishing `keen-migrations`. New applications publish `keen-migrations`, then `guardian-migrations`, and migrate. See UPGRADE.md.
-
+- `Approvals::run()` no longer runs the protected work inside the transaction that uses the approval: it uses the approval and commits that, runs the work outside any transaction of Guardian's, then records the outcome (`end_reason` `completed` or `work_failed`, trail entries `completed` / `work_failed` with the exception's class only, `RecordApprovalOutcomeAction` and its `ApprovalOutcomeRecording`/`RecordedActionEvent`). A failed run leaves the approval used and is never replayed. Staff bypasses and opt-out skips follow the same steps. `ApprovalGate::decide()` returns the approval and no longer takes the work; `ApprovalOutcome` is gone.
+- **Requires `refactor-circus/keen` `^4.0`.** Guardian declares its own history: `Keen::historyRoutes('guardian')` in its route group and `Keen::historyTools('guardian')` on `GuardianServer`, behind the new `keen.history.routes` / `keen.history.mcp` config (`GUARDIAN_KEEN_HISTORY_ROUTES`, `GUARDIAN_KEEN_HISTORY_MCP`, on by default, strict booleans). Redaction is per model (`AuditHooks::redactFor()`) instead of the removed global `redact()`.
+- `php artisan guardian:prune-oauth-resources` deletes the resource bindings of expired OAuth codes and tokens; Guardian schedules it daily while `oauth.enabled` is on (`oauth.prune.schedule`).
+- Every test case base refuses stray HTTP requests (`Http::preventStrayRequests()`), in every suite.
 ## [v3.1.0](https://github.com/Refactor-Circus/Guardian/compare/v3.0.2...v3.1.0) - 2026-12-18
 
 ### Changed

@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace RefactorCircus\Guardian\Domains\OAuth;
 
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Contracts\Config\Repository;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Route;
+use RefactorCircus\Guardian\Domains\OAuth\Console\Commands\PruneOAuthResourcesCommand;
 use RefactorCircus\Guardian\Domains\OAuth\Exceptions\OAuthConfigurationException;
 use RefactorCircus\Guardian\Domains\OAuth\Passport\AuthorizationServerFactory;
 use RefactorCircus\Guardian\Domains\OAuth\Passport\ClientMetadataDocuments;
@@ -71,6 +73,10 @@ class OAuthServiceProvider extends ServiceProvider
         // not Guardian's authorization server is on.
         $this->loadApiRoutesFrom(__DIR__.'/routes.php');
 
+        if ($this->app->runningInConsole()) {
+            $this->commands([PruneOAuthResourcesCommand::class]);
+        }
+
         $adapter = $this->app->make(PassportAdapter::class);
 
         if (! $this->enabled()) {
@@ -90,7 +96,24 @@ class OAuthServiceProvider extends ServiceProvider
         $this->app->booted(fn () => $adapter->mergeScopes());
 
         $this->registerRateLimiter();
+        $this->schedulePruning();
         $this->loadRoutes();
+    }
+
+    /**
+     * Prune the expired codes' and tokens' resource bindings daily, unless
+     * the host schedules `guardian:prune-oauth-resources` itself
+     * (`guardian.oauth.prune.schedule` false).
+     */
+    private function schedulePruning(): void
+    {
+        if ($this->app->make(Repository::class)->get('guardian.oauth.prune.schedule') !== true) {
+            return;
+        }
+
+        $this->callAfterResolving(Schedule::class, function (Schedule $schedule): void {
+            $schedule->command(PruneOAuthResourcesCommand::class)->daily()->withoutOverlapping()->onOneServer();
+        });
     }
 
     private function enabled(): bool

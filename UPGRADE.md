@@ -1,5 +1,11 @@
 # Upgrade guide
 
+## Unreleased: Keen 4, and approvals that never run inside Guardian's transaction
+
+- Require `refactor-circus/keen` `^4.0` with Guardian. Guardian keeps serving its history (`GET {prefix}/history`, `guardian.history.index`, and `list-guardian-history-tool`) under the same rule (`guardian.security.view` for the whole history, a record's `view` policy for its own, `viewAny` for a gone record's class): it now declares them itself. To serve neither, set `guardian.keen.history.routes` and `guardian.keen.history.mcp` (`GUARDIAN_KEEN_HISTORY_ROUTES`, `GUARDIAN_KEEN_HISTORY_MCP`) to false instead of adding `guardian` to Keen's removed `keen.history.except`, and re-run `php artisan route:cache`. Add the `keen` section to a published `config/guardian.php`.
+- `Approvals::run()` uses the approval and commits that before your work runs, runs the work outside any transaction of Guardian's, then records `completed` or `work_failed`. A run whose work throws no longer leaves the approval approved for a retry: the holder approves again. If your work relied on Guardian's transaction to roll its database writes back, wrap them in your own `DB::transaction()` inside the work.
+- With `guardian.oauth.enabled` on, run Laravel's scheduler: Guardian schedules `guardian:prune-oauth-resources` daily (set `guardian.oauth.prune.schedule` false to schedule it yourself).
+
 ## Unreleased: the OAuth layer
 
 Nothing changes until you opt in. Copy the new migration (`create_guardian_oauth_tables`) into `database/migrations` with its original name, as for 3.1, and migrate. Then, to run Guardian's OAuth 2.1 authorization server on Passport:

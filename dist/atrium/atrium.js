@@ -867,6 +867,17 @@ var _e = {
 	}
 } } }, Xe = { guardian: { security: {
 	title: "My security",
+	approvals: {
+		title: "Waiting for your approval",
+		none: "Nothing is waiting for your approval.",
+		sent_to: "Code sent to {destination}",
+		by_method: "Approve with {method}",
+		expires: "expires {date}",
+		code: "Code",
+		approve: "Approve",
+		deny: "Refuse",
+		confirm_deny: "Refuse \"{title}\"? It will not go ahead."
+	},
 	two_factor: {
 		title: "Two-factor authentication",
 		on: "On",
@@ -1130,7 +1141,7 @@ var _e = {
 	{
 		path: "/guardian/security",
 		name: "guardian-security",
-		component: () => import("./chunks/security-DmfgYlme.js")
+		component: () => import("./chunks/security-tBL9Vb8d.js")
 	},
 	{
 		path: "/guardian/sso-connections/:connection",

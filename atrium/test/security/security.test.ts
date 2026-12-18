@@ -68,6 +68,27 @@ const event = {
   occurred_at: '2026-11-23T10:00:00+00:00'
 } as Schemas['SecurityEventResource']
 
+const approval = {
+  id: 'apr-1',
+  action: 'payouts.account.change',
+  holder_id: 'user-1',
+  actor_id: 'user-1',
+  status: 'pending',
+  title: 'Change your payout account',
+  summary: { Account: '****6789' },
+  method: 'email',
+  destination: 'f***@example.com',
+  attempts: 0,
+  max_attempts: 5,
+  expires_at: '2026-11-23T10:10:00+00:00',
+  approved_at: null,
+  consumed_at: null,
+  ended_at: null,
+  end_reason: null,
+  created_at: '2026-11-23T10:00:00+00:00',
+  events: null
+} satisfies Schemas['ApprovalResource']
+
 const PLAIN = '1|plain-token-value-xyz'
 
 function routes(overrides: PackageRoutes<'guardian'> = {}): PackageRoutes<'guardian'> {
@@ -77,6 +98,7 @@ function routes(overrides: PackageRoutes<'guardian'> = {}): PackageRoutes<'guard
     'GET /devices': page([device]) as never,
     'GET /tokens': { data: [token] },
     'GET /me/security-events': cursorPage([event], 'cursor-2') as never,
+    'GET /me/approvals': page([]) as never,
     ...overrides
   }
 }
@@ -293,6 +315,72 @@ describe('guardian.security', () => {
 
       expect(wrapper.find('[data-testid="guardian-tokens-disabled"]').exists()).toBe(true)
       expect(wrapper.find('[data-testid="guardian-token-form"]').exists()).toBe(false)
+    })
+  })
+
+  describe('approvals', () => {
+    it('lists the pending approvals with what they do and where the code went', async () => {
+      const wrapper = await mountSecurity({ 'GET /me/approvals': page([approval]) as never })
+      const row = wrapper.find('[data-testid="guardian-approval-apr-1"]')
+
+      expect(guardianCalls('GET', '/me/approvals')[0]?.query).toEqual({ status: 'pending' })
+      expect(row.text()).toContain('Change your payout account')
+      expect(row.text()).toContain('****6789')
+      expect(row.text()).toContain('f***@example.com')
+    })
+
+    it('says when nothing is waiting', async () => {
+      const wrapper = await mountSecurity()
+
+      expect(wrapper.find('[data-testid="guardian-approvals-none"]').exists()).toBe(true)
+    })
+
+    it('approves one with the code, then reloads', async () => {
+      const wrapper = await mountSecurity({ 'GET /me/approvals': page([approval]) as never, 'POST /approvals/{approval}/approve': { data: { ...approval, status: 'approved' } } as never })
+
+      await wrapper.find('[data-testid="guardian-approval-code-apr-1"]').setValue(' 123456 ')
+      await wrapper.find('[data-testid="guardian-approval-form-apr-1"]').trigger('submit')
+      await settle()
+
+      const [call] = guardianCalls('POST', '/approvals/{approval}/approve')
+      expect(call?.path).toBe('/approvals/apr-1/approve')
+      expect(call?.body).toEqual({ code: '123456' })
+      expect(guardianCalls('GET', '/me/approvals')).toHaveLength(2)
+    })
+
+    it('sends nothing without a code', async () => {
+      const wrapper = await mountSecurity({ 'GET /me/approvals': page([approval]) as never })
+
+      await wrapper.find('[data-testid="guardian-approval-form-apr-1"]').trigger('submit')
+      await settle()
+
+      expect(guardianCalls('POST', '/approvals/{approval}/approve')).toHaveLength(0)
+    })
+
+    it('refuses one only once confirmed', async () => {
+      const confirm = confirmWith(false)
+      const wrapper = await mountSecurity({ 'GET /me/approvals': page([approval]) as never, 'POST /approvals/{approval}/deny': { data: { ...approval, status: 'denied' } } as never })
+
+      await wrapper.find('[data-testid="guardian-approval-deny-apr-1"]').trigger('click')
+      await settle()
+      expect(guardianCalls('POST', '/approvals/{approval}/deny')).toHaveLength(0)
+
+      confirm.mockReturnValue(true)
+      await wrapper.find('[data-testid="guardian-approval-deny-apr-1"]').trigger('click')
+      await settle()
+
+      expect(confirm.mock.calls[0]?.[0]).toContain('Change your payout account')
+      expect(guardianCalls('POST', '/approvals/{approval}/deny')[0]?.path).toBe('/approvals/apr-1/deny')
+    })
+
+    it('shows the error when the code is wrong', async () => {
+      const wrapper = await mountSecurity({ 'GET /me/approvals': page([approval]) as never, 'POST /approvals/{approval}/approve': reply(422, { message: 'The code is not valid.', errors: { code: ['The code is not valid.'] } }) })
+
+      await wrapper.find('[data-testid="guardian-approval-code-apr-1"]').setValue('000000')
+      await wrapper.find('[data-testid="guardian-approval-form-apr-1"]').trigger('submit')
+      await settle()
+
+      expect(wrapper.text()).toContain('The code is not valid.')
     })
   })
 

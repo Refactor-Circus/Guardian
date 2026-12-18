@@ -310,7 +310,7 @@ It exports `createGuardianClient`, `GuardianClient`, `GuardianClientOptions` and
 
 ## Atrium module
 
-Guardian ships its Atrium front end as a JavaScript module: its pages (security, two-factor setup and challenge, roles, permissions, role assignments, users, SSO connections, the security log, lockouts, IP rules, the password policy and two-factor policies) and its tabs on Roster's screens. It is built into `dist/atrium/` (committed, so hosts never run Node) and declared in `composer.json`:
+Guardian ships its Atrium front end as a JavaScript module: its pages (security, where a user also approves or refuses the actions waiting for them, two-factor setup and challenge, roles, permissions, role assignments, users, SSO connections, the security log, lockouts, IP rules, the password policy and two-factor policies) and its tabs on Roster's screens. It is built into `dist/atrium/` (committed, so hosts never run Node) and declared in `composer.json`:
 
 ```json
 "extra": {

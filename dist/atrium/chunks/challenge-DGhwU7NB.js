@@ -11,12 +11,7 @@ import { useRoute as j, useRouter as M } from "vue-router";
 var N = { class: "min-w-0" }, P = { class: "text-lg font-semibold" }, F = { class: "mt-1 text-sm text-muted" }, I = {
 	key: 3,
 	class: "space-y-4"
-}, L = {
-	key: 1,
-	class: "flex flex-wrap gap-1",
-	role: "tablist",
-	"data-testid": "guardian-challenge-methods"
-}, R = {
+}, L = ["aria-label"], R = {
 	key: 0,
 	class: "flex items-center gap-2"
 }, z = {
@@ -115,7 +110,13 @@ var N = { class: "min-w-0" }, P = { class: "text-lg font-semibold" }, F = { clas
 						variant: "subtle",
 						title: w(B)("guardian.two_factor.challenge.no_methods"),
 						"data-testid": "guardian-challenge-none"
-					}, null, 8, ["title"])) : (y(), h("div", L, [(y(!0), h(d, null, x(w(X), (e) => (y(), p(o, {
+					}, null, 8, ["title"])) : (y(), h("div", {
+						key: 1,
+						class: "flex flex-wrap gap-1",
+						role: "group",
+						"aria-label": w(B)("guardian.two_factor.challenge.method_choice"),
+						"data-testid": "guardian-challenge-methods"
+					}, [(y(!0), h(d, null, x(w(X), (e) => (y(), p(o, {
 						key: e,
 						size: "sm",
 						color: w(q) === e ? "primary" : "neutral",
@@ -132,7 +133,7 @@ var N = { class: "min-w-0" }, P = { class: "text-lg font-semibold" }, F = { clas
 						"aria-pressed",
 						"data-testid",
 						"onClick"
-					]))), 128))])),
+					]))), 128))], 8, L)),
 					w($) ? (y(), p(r, {
 						key: 2,
 						color: "error",

@@ -8,7 +8,7 @@ import {
   resetGuardianHandler
 } from '../../src/components/two-factor/handler'
 import type { AtriumRegistry } from '@refactor-circus/atrium'
-import { settle, withSetup } from '@refactor-circus/atrium/testing'
+import { expectAccessible, settle, withSetup } from '@refactor-circus/atrium/testing'
 import { AtriumResponseNotice, useAtrium, useAtriumI18n } from '@refactor-circus/atrium'
 import { mountSuspended, runInAtrium, useRouter } from '@refactor-circus/atrium/testing'
 
@@ -138,6 +138,8 @@ describe('the guardian.two-factor response handler', () => {
 
     await handle(new Response('{}', { status: 200, headers: { [DEADLINE_HEADER]: '2026-11-30T10:00:00+00:00' } }))
     expect(atrium.notices.size).toBe(1)
+
+    await expectAccessible(wrapper)
   })
 
   it('shows the deadline notice on a 403 too, and still navigates', async () => {

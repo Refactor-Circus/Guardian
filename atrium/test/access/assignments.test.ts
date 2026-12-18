@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import Page from '../../src/pages/role-assignments/index.vue'
-import { settle } from '@refactor-circus/atrium/testing'
+import { expectAccessible, settle } from '@refactor-circus/atrium/testing'
 import { mockPackageApi, reply, resetPackageApis, type PackageRoutes } from '@refactor-circus/atrium/testing'
 import { confirmWith, guardianCalls, guardianScreensApi, mountGuardianPage, page, resetGuardianPages, screenOptions } from '../support'
 import { assignment, editor, ESCALATION, globalAssignment, SCOPE_TYPES } from './support'
@@ -52,6 +52,8 @@ describe('guardian.role-assignments', () => {
     expect(row.find('[data-testid="guardian-assignment-role"]').attributes('href')).toBe('/guardian/roles/editor')
     expect(row.text()).toContain('organization acme')
     expect(tableRow(wrapper, 'guardian-assignment-asg-2').text()).toContain('Global')
+
+    await expectAccessible(wrapper)
   })
 
   it('names users and scopes by their labels when Guardian sends them, else by id', async () => {
@@ -64,6 +66,8 @@ describe('guardian.role-assignments', () => {
     expect(row.find('[data-testid="guardian-assignment-user"]').attributes('href')).toBe('/guardian/users/7')
     expect(row.text()).toContain('organization Acme Corp')
     expect(tableRow(wrapper, 'guardian-assignment-asg-2').find('[data-testid="guardian-assignment-user"]').text()).toBe('7')
+
+    await expectAccessible(wrapper)
   })
 
   it('filters by user, role, scope type and scope id', async () => {
@@ -83,6 +87,8 @@ describe('guardian.role-assignments', () => {
     await settle()
 
     expect(guardianCalls('GET', '/role-assignments').at(-1)?.query).toEqual({ per_page: '25' })
+
+    await expectAccessible(wrapper)
   })
 
   it('pages as Guardian pages', async () => {
@@ -96,6 +102,8 @@ describe('guardian.role-assignments', () => {
     await settle()
 
     expect(guardianCalls('GET', '/role-assignments').at(-1)?.query).toEqual({ per_page: '25', page: '2' })
+
+    await expectAccessible(wrapper)
   })
 
   it('assigns a role in a scope', async () => {
@@ -113,6 +121,8 @@ describe('guardian.role-assignments', () => {
     expect(guardianCalls('GET', '/roles')[0]?.query).toEqual({ per_page: '100' })
     expect(guardianCalls('POST', '/role-assignments')[0]?.body).toEqual({ user: '7', role: 'editor', scope_type: 'org', scope_id: 'acme' })
     expect(guardianCalls('GET', '/role-assignments')).toHaveLength(2)
+
+    await expectAccessible(wrapper)
   })
 
   it('assigns a role globally', async () => {
@@ -125,6 +135,8 @@ describe('guardian.role-assignments', () => {
     await settle()
 
     expect(guardianCalls('POST', '/role-assignments')[0]?.body).toEqual({ user: '7', role: 'editor', scope_type: null, scope_id: null })
+
+    await expectAccessible(wrapper)
   })
 
   it('lists the permissions the escalation guard names on a 422', async () => {
@@ -137,6 +149,8 @@ describe('guardian.role-assignments', () => {
     await settle()
 
     expect(wrapper.find('[data-testid="guardian-assign-errors"]').text()).toContain('posts.publish and posts.delete')
+
+    await expectAccessible(wrapper)
   })
 
   it('revokes only once confirmed, showing a refusal', async () => {
@@ -154,6 +168,8 @@ describe('guardian.role-assignments', () => {
 
     expect(guardianCalls('DELETE', '/role-assignments/{assignment}')[0]?.path).toBe('/role-assignments/asg-1')
     expect(wrapper.find('[data-testid="guardian-revoke-errors"]').text()).toContain('posts.publish')
+
+    await expectAccessible(wrapper)
   })
 
   it('shows no access on a 403', async () => {
@@ -162,5 +178,7 @@ describe('guardian.role-assignments', () => {
     const wrapper = await mountGuardianPage(Page, '/guardian/role-assignments')
 
     expect(wrapper.find('[data-testid="atrium-no-access"]').exists()).toBe(true)
+
+    await expectAccessible(wrapper)
   })
 })

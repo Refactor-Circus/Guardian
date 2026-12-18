@@ -5,7 +5,7 @@ import type { components } from '../../../client/src/schema'
 import Page from '../../src/pages/security/index.vue'
 import { screens } from '../../src/atrium'
 import { expiryOf, isoDay, latestExpiry, securityOptions } from '../../src/components/security/security'
-import { settle } from '@refactor-circus/atrium/testing'
+import { expectAccessible, settle } from '@refactor-circus/atrium/testing'
 import { mockPackageApi, reply, resetPackageApis, type PackageRoutes } from '@refactor-circus/atrium/testing'
 import { confirmWith, cursorPage, guardianCalls, guardianScreensApi, mountGuardianPage, page, resetGuardianPages, screenOptions } from '../support'
 import { enabledStatus, leakSurfaces } from '../two-factor/support'
@@ -160,6 +160,8 @@ describe('guardian.security', () => {
     expect(wrapper.find('[data-testid="guardian-security-two-factor-state"]').text()).toBe('On')
     expect(wrapper.find('[data-testid="guardian-two-factor-methods"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="guardian-recovery-remaining"]').text()).toContain('8')
+
+    await expectAccessible(wrapper)
   })
 
   describe('sessions', () => {
@@ -169,6 +171,8 @@ describe('guardian.security', () => {
       expect(wrapper.find('[data-testid="guardian-session-sess-current"] [data-testid="guardian-session-current"]').exists()).toBe(true)
       expect(wrapper.find('[data-testid="guardian-session-revoke-sess-current"]').exists()).toBe(false)
       expect(wrapper.find('[data-testid="guardian-session-sess-other"] [data-testid="guardian-session-current"]').exists()).toBe(false)
+
+      await expectAccessible(wrapper)
     })
 
     it('revokes one only once confirmed, then reloads', async () => {
@@ -188,6 +192,8 @@ describe('guardian.security', () => {
       expect(call?.path).toBe('/sessions/sess-other')
       expect(call?.body).toBeUndefined()
       expect(guardianCalls('GET', '/sessions')).toHaveLength(2)
+
+      await expectAccessible(wrapper)
     })
 
     it('signs out everywhere else, without the tokens', async () => {
@@ -201,6 +207,8 @@ describe('guardian.security', () => {
       expect(call?.body).toBeUndefined()
       expect(call?.query).toEqual({})
       expect(wrapper.find('[data-testid="guardian-sessions-notice"]').text()).toContain('2')
+
+      await expectAccessible(wrapper)
     })
 
     it('signs out everywhere else and revokes the API tokens with tokens: true', async () => {
@@ -214,6 +222,8 @@ describe('guardian.security', () => {
 
       expect(confirm.mock.calls[0]?.[0]).toContain('API tokens')
       expect(guardianCalls('DELETE', '/sessions/others')[0]?.body).toEqual({ tokens: true })
+
+      await expectAccessible(wrapper)
     })
 
     it('does nothing when the confirmation is declined', async () => {
@@ -224,6 +234,8 @@ describe('guardian.security', () => {
       await settle()
 
       expect(guardianCalls('DELETE', '/sessions/others')).toHaveLength(0)
+
+      await expectAccessible(wrapper)
     })
   })
 
@@ -240,6 +252,8 @@ describe('guardian.security', () => {
       expect(confirm).toHaveBeenCalledOnce()
       expect(guardianCalls('DELETE', '/devices/{device}')[0]?.path).toBe('/devices/dev-1')
       expect(guardianCalls('GET', '/devices')).toHaveLength(2)
+
+      await expectAccessible(wrapper)
     })
   })
 
@@ -248,6 +262,8 @@ describe('guardian.security', () => {
       const wrapper = await mountSecurity()
 
       expect(wrapper.find('[data-testid="guardian-token-tok-1"]').text()).toContain('CI')
+
+      await expectAccessible(wrapper)
     })
 
     it('issues a token with abilities from the screen option, shows the plain token once, and keeps it out of storage', async () => {
@@ -271,6 +287,8 @@ describe('guardian.security', () => {
       await wrapper.find('[data-testid="guardian-token-hide"]').trigger('click')
       expect(wrapper.find('[data-testid="guardian-token-plain"]').exists()).toBe(false)
       expect(wrapper.html()).not.toContain(PLAIN)
+
+      await expectAccessible(wrapper)
     })
 
     it('refuses an expiry past the maximum lifetime without calling Guardian', async () => {
@@ -289,6 +307,8 @@ describe('guardian.security', () => {
 
       expect(guardianCalls('POST', '/tokens')).toHaveLength(0)
       expect(wrapper.text()).toContain('at most 30 days')
+
+      await expectAccessible(wrapper)
     })
 
     it('issues a token with no expiry and every ability by default', async () => {
@@ -299,6 +319,8 @@ describe('guardian.security', () => {
       await settle()
 
       expect(guardianCalls('POST', '/tokens')[0]?.body).toEqual({ name: 'Script', abilities: ['*'], expires_at: null })
+
+      await expectAccessible(wrapper)
     })
 
     it('shows the field errors of a 422', async () => {
@@ -308,6 +330,8 @@ describe('guardian.security', () => {
       await settle()
 
       expect(wrapper.text()).toContain('The name field is required.')
+
+      await expectAccessible(wrapper)
     })
 
     it('revokes a token once confirmed', async () => {
@@ -319,6 +343,8 @@ describe('guardian.security', () => {
 
       expect(confirm.mock.calls[0]?.[0]).toContain('CI')
       expect(guardianCalls('DELETE', '/tokens/{token}')[0]?.path).toBe('/tokens/tok-1')
+
+      await expectAccessible(wrapper)
     })
 
     it('says API tokens are not enabled on a 501, with no form', async () => {
@@ -326,6 +352,8 @@ describe('guardian.security', () => {
 
       expect(wrapper.find('[data-testid="guardian-tokens-disabled"]').exists()).toBe(true)
       expect(wrapper.find('[data-testid="guardian-token-form"]').exists()).toBe(false)
+
+      await expectAccessible(wrapper)
     })
   })
 
@@ -338,12 +366,16 @@ describe('guardian.security', () => {
       expect(row.text()).toContain('Change your payout account')
       expect(row.text()).toContain('****6789')
       expect(row.text()).toContain('f***@example.com')
+
+      await expectAccessible(wrapper)
     })
 
     it('says when nothing is waiting', async () => {
       const wrapper = await mountSecurity()
 
       expect(wrapper.find('[data-testid="guardian-approvals-none"]').exists()).toBe(true)
+
+      await expectAccessible(wrapper)
     })
 
     it('approves one with the code, then reloads', async () => {
@@ -357,6 +389,8 @@ describe('guardian.security', () => {
       expect(call?.path).toBe('/approvals/apr-1/approve')
       expect(call?.body).toEqual({ code: '123456' })
       expect(guardianCalls('GET', '/me/approvals')).toHaveLength(2)
+
+      await expectAccessible(wrapper)
     })
 
     it('sends nothing without a code', async () => {
@@ -366,6 +400,8 @@ describe('guardian.security', () => {
       await settle()
 
       expect(guardianCalls('POST', '/approvals/{approval}/approve')).toHaveLength(0)
+
+      await expectAccessible(wrapper)
     })
 
     it('refuses one only once confirmed', async () => {
@@ -382,6 +418,8 @@ describe('guardian.security', () => {
 
       expect(confirm.mock.calls[0]?.[0]).toContain('Change your payout account')
       expect(guardianCalls('POST', '/approvals/{approval}/deny')[0]?.path).toBe('/approvals/apr-1/deny')
+
+      await expectAccessible(wrapper)
     })
 
     it('shows the error when the code is wrong', async () => {
@@ -392,6 +430,8 @@ describe('guardian.security', () => {
       await settle()
 
       expect(wrapper.text()).toContain('The code is not valid.')
+
+      await expectAccessible(wrapper)
     })
   })
 
@@ -401,12 +441,16 @@ describe('guardian.security', () => {
 
       expect(wrapper.find('[data-testid="guardian-connected-app-grant-1"]').text()).toContain('Claude')
       expect(wrapper.find('[data-testid="guardian-connected-app-grant-1"]').text()).toContain('mcp:use')
+
+      await expectAccessible(wrapper)
     })
 
     it('says so when none is connected', async () => {
       const wrapper = await mountSecurity({ 'GET /oauth/grants': { data: [] } })
 
       expect(wrapper.find('[data-testid="guardian-connected-apps-none"]').exists()).toBe(true)
+
+      await expectAccessible(wrapper)
     })
 
     it('disconnects one only once confirmed, then reloads', async () => {
@@ -424,6 +468,8 @@ describe('guardian.security', () => {
       expect(confirm.mock.calls[0]?.[0]).toContain('Claude')
       expect(guardianCalls('DELETE', '/oauth/grants/{grant}')[0]?.path).toBe('/oauth/grants/grant-1')
       expect(guardianCalls('GET', '/oauth/grants')).toHaveLength(2)
+
+      await expectAccessible(wrapper)
     })
   })
 
@@ -443,6 +489,8 @@ describe('guardian.security', () => {
       await settle()
 
       expect(guardianCalls('GET', '/me/security-events')[2]?.query).toEqual({ per_page: '50' })
+
+      await expectAccessible(wrapper)
     })
   })
 

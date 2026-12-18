@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import Page from '../../src/pages/two-factor/setup.vue'
 import { screens } from '../../src/atrium'
-import { settle, shell, withSetup } from '@refactor-circus/atrium/testing'
+import { expectAccessible, settle, shell, withSetup } from '@refactor-circus/atrium/testing'
 import { mockPackageApi, reply, resetPackageApis, type PackageRoutes } from '@refactor-circus/atrium/testing'
 import { guardianCalls, pendingStatus, RECOVERY_CODES, totpEnrolment, totpMethod } from './support'
 import { useAtriumShellStore } from '@refactor-circus/atrium'
@@ -82,6 +82,8 @@ describe('guardian.two-factor-setup', () => {
     expect(wrapper.find('[data-testid="guardian-one-time"]').exists()).toBe(false)
     // Enrolment only: no method list or removal here.
     expect(wrapper.find('[data-testid="guardian-recovery"]').exists()).toBe(false)
+
+    await expectAccessible(wrapper)
   })
 
   it('enrols TOTP, shows the recovery codes once, then reloads the shell and follows the redirect', async () => {
@@ -103,6 +105,8 @@ describe('guardian.two-factor-setup', () => {
 
     expect(api).toHaveBeenCalledWith('/shell')
     await vi.waitFor(() => expect(useRouter().currentRoute.value.fullPath).toBe('/settings?tab=security'))
+
+    await expectAccessible(wrapper)
   })
 
   it('continues at once when the confirmation brings no recovery codes, to / for an off-site redirect', async () => {
@@ -116,6 +120,8 @@ describe('guardian.two-factor-setup', () => {
 
     expect(wrapper.find('[data-testid="guardian-recovery-codes"]').exists()).toBe(false)
     await vi.waitFor(() => expect(useRouter().currentRoute.value.fullPath).toBe('/'))
+
+    await expectAccessible(wrapper)
   })
 
   it('shows the no-access state on a 403', async () => {
@@ -124,5 +130,7 @@ describe('guardian.two-factor-setup', () => {
     const wrapper = await mountPage()
 
     expect(wrapper.find('[data-testid="atrium-no-access"]').exists()).toBe(true)
+
+    await expectAccessible(wrapper)
   })
 })

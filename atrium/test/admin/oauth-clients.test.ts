@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import Page from '../../src/pages/oauth-clients/index.vue'
-import { settle } from '@refactor-circus/atrium/testing'
+import { expectAccessible, settle } from '@refactor-circus/atrium/testing'
 import { mockPackageApi, reply, resetPackageApis, type PackageRoutes } from '@refactor-circus/atrium/testing'
 import { confirmWith, guardianCalls, guardianScreensApi, mountGuardianPage, resetGuardianPages } from '../support'
 import { legacyClient, profiledClient } from './support'
@@ -49,6 +49,8 @@ describe('guardian.oauth-clients', () => {
     expect(tableRow(wrapper, 'guardian-oauth-client-client-1').text()).toContain('Registered itself')
     expect(wrapper.find('[data-testid="guardian-oauth-client-unprofiled-client-1"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="guardian-oauth-client-unprofiled-client-2"]').text()).toBe('Unprofiled')
+
+    await expectAccessible(wrapper)
   })
 
   it('revokes a client only once confirmed, then reloads', async () => {
@@ -67,6 +69,8 @@ describe('guardian.oauth-clients', () => {
     expect(confirm.mock.calls[0]?.[0]).toContain('Claude')
     expect(guardianCalls('DELETE', '/oauth/clients/{client}')[0]?.path).toBe('/oauth/clients/client-1')
     expect(guardianCalls('GET', '/oauth/clients')).toHaveLength(2)
+
+    await expectAccessible(wrapper)
   })
 
   it('shows a revoked client as revoked, with no revoke button', async () => {
@@ -76,5 +80,7 @@ describe('guardian.oauth-clients', () => {
 
     expect(wrapper.find('[data-testid="guardian-oauth-client-revoked-client-1"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="guardian-oauth-client-revoke-client-1"]').exists()).toBe(false)
+
+    await expectAccessible(wrapper)
   })
 })

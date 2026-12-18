@@ -115,12 +115,12 @@ async function destroy(permission: GuardianPermission): Promise<void> {
               <UTable :data="rows" :columns="columns" data-testid="guardian-permissions-table">
                 <template #name-cell="{ row }">
                   <div class="flex items-center gap-2" :data-testid="`guardian-permission-${row.original.name}`">
-                    <UInput v-if="edits[row.original.name]" v-model="edits[row.original.name]!.name" :disabled="row.original.system" class="w-56" data-testid="guardian-permission-name" />
+                    <UInput v-if="edits[row.original.name]" v-model="edits[row.original.name]!.name" :disabled="row.original.system" :aria-label="t('guardian.access.permissions.fields.name')" class="w-56" data-testid="guardian-permission-name" />
                     <UBadge v-if="row.original.system" color="neutral" variant="subtle">{{ t('guardian.access.permissions.built_in') }}</UBadge>
                   </div>
                 </template>
                 <template #description-cell="{ row }">
-                  <UInput v-if="edits[row.original.name]" v-model="edits[row.original.name]!.description" class="w-full" data-testid="guardian-permission-description" />
+                  <UInput v-if="edits[row.original.name]" v-model="edits[row.original.name]!.description" :aria-label="t('guardian.access.permissions.fields.description')" class="w-full" data-testid="guardian-permission-description" />
                 </template>
                 <template #actions-cell="{ row }">
                   <UButton size="xs" variant="soft" data-testid="guardian-permission-save" @click="save(row.original)">{{ t('guardian.access.save') }}</UButton>

@@ -1133,6 +1133,7 @@ var _e = {
 		load_failed: "Your two-factor methods could not be loaded.",
 		try_later: "Wait a minute, then try again.",
 		no_methods: "You have no two-factor method to use here.",
+		method_choice: "Sign-in method",
 		methods: {
 			totp: "Authenticator app",
 			email: "Email code",
@@ -1180,7 +1181,7 @@ var _e = {
 	{
 		path: "/guardian/permissions",
 		name: "guardian-permissions",
-		component: () => import("./chunks/permissions-CD9yjGhP.js")
+		component: () => import("./chunks/permissions-CdlZMKFD.js")
 	},
 	{
 		path: "/guardian/role-assignments",
@@ -1220,12 +1221,12 @@ var _e = {
 	{
 		path: "/guardian/two-factor-policies",
 		name: "guardian-two-factor-policies",
-		component: () => import("./chunks/two-factor-policies-DaJqHjkH.js")
+		component: () => import("./chunks/two-factor-policies-CGbwtC6d.js")
 	},
 	{
 		path: "/guardian/two-factor/challenge",
 		name: "guardian-two-factor-challenge",
-		component: () => import("./chunks/challenge-B-RTsGkv.js"),
+		component: () => import("./chunks/challenge-DGhwU7NB.js"),
 		meta: { atrium: { public: !0 } }
 	},
 	{

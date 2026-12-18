@@ -121,12 +121,14 @@ var te = {
 									modelValue: S(Z)[e.original.name].name,
 									"onUpdate:modelValue": (t) => S(Z)[e.original.name].name = t,
 									disabled: e.original.system,
+									"aria-label": S(F)("guardian.access.permissions.fields.name"),
 									class: "w-56",
 									"data-testid": "guardian-permission-name"
 								}, null, 8, [
 									"modelValue",
 									"onUpdate:modelValue",
-									"disabled"
+									"disabled",
+									"aria-label"
 								])) : f("", !0), e.original.system ? (v(), d(u, {
 									key: 1,
 									color: "neutral",
@@ -139,9 +141,14 @@ var te = {
 									key: 0,
 									modelValue: S(Z)[e.original.name].description,
 									"onUpdate:modelValue": (t) => S(Z)[e.original.name].description = t,
+									"aria-label": S(F)("guardian.access.permissions.fields.description"),
 									class: "w-full",
 									"data-testid": "guardian-permission-description"
-								}, null, 8, ["modelValue", "onUpdate:modelValue"])) : f("", !0)]),
+								}, null, 8, [
+									"modelValue",
+									"onUpdate:modelValue",
+									"aria-label"
+								])) : f("", !0)]),
 								"actions-cell": w(({ row: e }) => [h(l, {
 									size: "xs",
 									variant: "soft",

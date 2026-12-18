@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { scimBaseUrl } from '../../src/components/sso/sso'
 import GuardianScimTokens from '../../src/components/sso/GuardianScimTokens.vue'
-import { settle } from '@refactor-circus/atrium/testing'
+import { expectAccessible, settle } from '@refactor-circus/atrium/testing'
 import { mockPackageApi, reply, resetPackageApis, type PackageRoutes } from '@refactor-circus/atrium/testing'
 import { confirmWith, guardianCalls, guardianScreensApi, page, resetGuardianPages } from '../support'
 import { asResource, mountSso, oidc, revokedToken, scimToken, unmountSso } from './support'
@@ -83,6 +83,8 @@ describe('the guardian.scim tab', () => {
     expect(tableRow(wrapper, 'guardian-scim-token-scim-1').text()).toContain('Okta sync')
     expect(tableRow(wrapper, 'guardian-scim-token-scim-2').text()).toContain('Revoked')
     expect(wrapper.find('[data-testid="guardian-scim-revoke-scim-2"]').exists()).toBe(false)
+
+    await expectAccessible(wrapper)
   })
 
   it('issues a token with every field, shows the plain token once and never stores it', async () => {
@@ -111,6 +113,8 @@ describe('the guardian.scim tab', () => {
     const again = await mountTab()
     expect(again.find('[data-testid="guardian-scim-plain"]').exists()).toBe(false)
     expect(again.text()).not.toContain(PLAIN)
+
+    await expectAccessible(wrapper)
   })
 
   it('sends no expiry or connection when left blank', async () => {
@@ -122,6 +126,8 @@ describe('the guardian.scim tab', () => {
 
     expect(guardianCalls('POST', '/organizations/{organization}/scim-tokens')[0]?.body).toEqual({ name: 'Plain', expires_in_days: null, sso_connection: null })
     expect(wrapper.find('[data-testid="guardian-scim-plain"]').exists()).toBe(true)
+
+    await expectAccessible(wrapper)
   })
 
   it('shows the field error of a 422 and no token', async () => {
@@ -134,6 +140,8 @@ describe('the guardian.scim tab', () => {
 
     expect(wrapper.text()).toContain('The expires in days must be at least 1.')
     expect(wrapper.find('[data-testid="guardian-scim-plain"]').exists()).toBe(false)
+
+    await expectAccessible(wrapper)
   })
 
   it('revokes a token once confirmed, and not when declined', async () => {
@@ -150,6 +158,8 @@ describe('the guardian.scim tab', () => {
 
     expect(confirm.mock.calls[0]?.[0]).toContain('Okta sync')
     expect(guardianCalls('DELETE', '/scim-tokens/{token}')[0]?.path).toBe('/scim-tokens/scim-1')
+
+    await expectAccessible(wrapper)
   })
 
   it('shows no access when revoking answers 403', async () => {
@@ -160,11 +170,15 @@ describe('the guardian.scim tab', () => {
     await settle()
 
     expect(wrapper.find('[data-testid="atrium-no-access"]').exists()).toBe(true)
+
+    await expectAccessible(wrapper)
   })
 
   it('shows no access when the list answers 403', async () => {
     const wrapper = await mountTab({ 'GET /organizations/{organization}/scim-tokens': reply(403) })
 
     expect(wrapper.find('[data-testid="atrium-no-access"]').exists()).toBe(true)
+
+    await expectAccessible(wrapper)
   })
 })

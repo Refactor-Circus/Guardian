@@ -165,7 +165,7 @@ function go(next: number): void {
                   </div>
                 </template>
                 <template #grace_days-cell="{ row }">
-                  <UInput v-if="edits[row.original.id]" v-model.number="edits[row.original.id]!.grace_days" type="number" min="0" max="3650" class="w-20" data-testid="guardian-policy-grace" />
+                  <UInput v-if="edits[row.original.id]" v-model.number="edits[row.original.id]!.grace_days" type="number" min="0" max="3650" :aria-label="t('guardian.admin.policies.fields.grace_days')" class="w-20" data-testid="guardian-policy-grace" />
                 </template>
                 <template #actions-cell="{ row }">
                   <UButton size="xs" variant="soft" data-testid="guardian-policy-save" @click="save(row.original)">{{ t('guardian.admin.save') }}</UButton>

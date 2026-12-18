@@ -75,6 +75,7 @@
         "load_failed": "Your two-factor methods could not be loaded.",
         "try_later": "Wait a minute, then try again.",
         "no_methods": "You have no two-factor method to use here.",
+        "method_choice": "Sign-in method",
         "methods": {
           "totp": "Authenticator app",
           "email": "Email code",

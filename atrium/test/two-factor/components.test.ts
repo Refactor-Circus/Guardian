@@ -8,7 +8,7 @@ import GuardianRecoveryCodes from '../../src/components/two-factor/GuardianRecov
 import GuardianTotpEnrol from '../../src/components/two-factor/GuardianTotpEnrol.vue'
 import GuardianTwoFactorMethods from '../../src/components/two-factor/GuardianTwoFactorMethods.vue'
 import { base64urlToBuffer, bufferToBase64url, credentialJSON } from '../../src/components/two-factor/webauthn'
-import { settle, withSetup } from '@refactor-circus/atrium/testing'
+import { expectAccessible, settle, withSetup } from '@refactor-circus/atrium/testing'
 import { mockPackageApi, packageCalls, reply, resetPackageApis, type PackageRoutes } from '@refactor-circus/atrium/testing'
 import { useAtriumShellStore } from '@refactor-circus/atrium'
 import { mountSuspended } from '@refactor-circus/atrium/testing'
@@ -100,6 +100,8 @@ describe('the two-factor components', () => {
       expect(urls.length).toBeGreaterThan(0)
       expect(urls.every(url => new URL(url).pathname.startsWith('/guardian/'))).toBe(true)
       expect(packageCalls.every(call => call.pkg === 'guardian')).toBe(true)
+
+      await expectAccessible(wrapper)
     })
 
     it('confirms with the code and hands over the recovery codes, then forgets the secret', async () => {
@@ -114,6 +116,8 @@ describe('the two-factor components', () => {
       expect(wrapper.emitted('confirmed')).toEqual([[RECOVERY_CODES]])
       expect(wrapper.find('[data-testid="guardian-totp-secret"]').exists()).toBe(false)
       expect(leakSurfaces()).not.toContain(totpEnrolment.secret)
+
+      await expectAccessible(wrapper)
     })
 
     it('drops the secret and URI when it unmounts', async () => {
@@ -129,6 +133,8 @@ describe('the two-factor components', () => {
 
       expect(state.secret).toBeNull()
       expect(state.uri).toBeNull()
+
+      await expectAccessible(wrapper)
     })
 
     it('shows the field error of a wrong code', async () => {
@@ -147,6 +153,8 @@ describe('the two-factor components', () => {
 
       expect(wrapper.text()).toContain('That code is not valid.')
       expect(wrapper.emitted('confirmed')).toBeUndefined()
+
+      await expectAccessible(wrapper)
     })
   })
 
@@ -176,6 +184,8 @@ describe('the two-factor components', () => {
       expect(leakSurfaces()).not.toContain(RECOVERY_CODES[0])
 
       Reflect.deleteProperty(navigator, 'clipboard')
+
+      await expectAccessible(wrapper)
     })
 
     it('shows only the remaining count, and regenerates after a confirmation, showing the new codes once', async () => {
@@ -199,6 +209,8 @@ describe('the two-factor components', () => {
 
       await wrapper.find('[data-testid="guardian-recovery-done"]').trigger('click')
       expect(wrapper.find('[data-testid="guardian-recovery-codes"]').exists()).toBe(false)
+
+      await expectAccessible(wrapper)
     })
   })
 
@@ -229,6 +241,8 @@ describe('the two-factor components', () => {
         label: 'Desk key'
       })
       expect(wrapper.emitted('confirmed')).toEqual([[null]])
+
+      await expectAccessible(wrapper)
     })
 
     it('removes one with a code from another factor', async () => {
@@ -246,6 +260,8 @@ describe('the two-factor components', () => {
       expect(call?.body).toEqual({ code: '123456' })
       expect(call?.query).toEqual({})
       expect(wrapper.emitted('changed')).toHaveLength(1)
+
+      await expectAccessible(wrapper)
     })
 
     it('hides behind a note while Guardian says passkeys are unavailable', async () => {
@@ -257,6 +273,8 @@ describe('the two-factor components', () => {
       expect(wrapper.find('[data-testid="guardian-passkeys-unavailable"]').exists()).toBe(true)
       expect(wrapper.find('[data-testid="guardian-passkey-register"]').exists()).toBe(false)
       expect(guardianCalls('GET', '/two-factor/passkeys')).toHaveLength(0)
+
+      await expectAccessible(wrapper)
     })
 
     it('hides behind a note when a passkey endpoint answers 501', async () => {
@@ -267,6 +285,8 @@ describe('the two-factor components', () => {
 
       expect(wrapper.find('[data-testid="guardian-passkeys-unavailable"]').exists()).toBe(true)
       expect(wrapper.find('[data-testid="guardian-passkey-register"]').exists()).toBe(false)
+
+      await expectAccessible(wrapper)
     })
 
     it('hides behind a note without PublicKeyCredential', async () => {
@@ -276,6 +296,8 @@ describe('the two-factor components', () => {
 
       expect(wrapper.find('[data-testid="guardian-passkeys-unavailable"]').exists()).toBe(true)
       expect(guardianCalls('GET', '/two-factor/passkeys')).toHaveLength(0)
+
+      await expectAccessible(wrapper)
     })
   })
 
@@ -297,6 +319,8 @@ describe('the two-factor components', () => {
       expect(guardianCalls('POST', '/two-factor/one-time-codes')[0]?.body).toEqual({ type: 'email', destination: 'ada@example.com' })
       expect(guardianCalls('POST', '/two-factor/one-time-codes/confirm')[0]?.body).toEqual({ type: 'email', code: '654321' })
       expect(wrapper.emitted('confirmed')).toEqual([[RECOVERY_CODES]])
+
+      await expectAccessible(wrapper)
     })
 
     it('says "not available on this site" for a 422 method_unavailable, and hides that type', async () => {
@@ -311,6 +335,8 @@ describe('the two-factor components', () => {
       expect(guardianCalls('POST', '/two-factor/one-time-codes')[0]?.body).toEqual({ type: 'sms', destination: '+15551234567' })
       expect(wrapper.find('[data-testid="guardian-one-time-unavailable"]').text()).toContain('not available on this site')
       expect(selectValues(wrapper, 'guardian-one-time-type')).toEqual(['email'])
+
+      await expectAccessible(wrapper)
     })
 
     it('shows the wait of a 429 on a resend', async () => {
@@ -329,6 +355,8 @@ describe('the two-factor components', () => {
       expect(guardianCalls('POST', '/two-factor/one-time-codes')).toHaveLength(2)
       expect(wrapper.find('[data-testid="guardian-throttled"]').text()).toContain('37')
       expect(wrapper.find('[data-testid="guardian-one-time-confirm"]').exists()).toBe(true)
+
+      await expectAccessible(wrapper)
     })
   })
 
@@ -347,6 +375,8 @@ describe('the two-factor components', () => {
       expect(call?.body).toEqual({ code: 'aaaaa-11111' })
       expect(call?.query).toEqual({})
       expect(wrapper.emitted('removed')).toHaveLength(1)
+
+      await expectAccessible(wrapper)
     })
 
     it('says why on a 422 two_factor_required', async () => {
@@ -360,6 +390,8 @@ describe('the two-factor components', () => {
 
       expect(wrapper.find('[data-testid="guardian-remove-required"]').text()).toContain('cannot be removed')
       expect(wrapper.emitted('removed')).toBeUndefined()
+
+      await expectAccessible(wrapper)
     })
 
     it('shows the field error when the code proves no other factor', async () => {
@@ -371,6 +403,8 @@ describe('the two-factor components', () => {
       await settle()
 
       expect(wrapper.text()).toContain('Enter a code from another method.')
+
+      await expectAccessible(wrapper)
     })
   })
 
@@ -388,6 +422,8 @@ describe('the two-factor components', () => {
       expect(wrapper.find('[data-testid="guardian-totp"]').exists()).toBe(true)
       expect(wrapper.find('[data-testid="guardian-one-time"]').exists()).toBe(true)
       expect(wrapper.find('[data-testid="guardian-passkeys"]').exists()).toBe(true)
+
+      await expectAccessible(wrapper)
     })
 
     it('offers only allowed_methods while two-factor is required', async () => {
@@ -396,6 +432,8 @@ describe('the two-factor components', () => {
       expect(wrapper.find('[data-testid="guardian-totp"]').exists()).toBe(false)
       expect(wrapper.find('[data-testid="guardian-passkeys"]').exists()).toBe(false)
       expect(selectValues(wrapper, 'guardian-one-time-type')).toEqual(['email'])
+
+      await expectAccessible(wrapper)
     })
   })
 

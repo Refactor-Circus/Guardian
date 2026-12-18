@@ -178,9 +178,14 @@ var me = {
 									type: "number",
 									min: "0",
 									max: "3650",
+									"aria-label": O(L)("guardian.admin.policies.fields.grace_days"),
 									class: "w-20",
 									"data-testid": "guardian-policy-grace"
-								}, null, 8, ["modelValue", "onUpdate:modelValue"])) : v("", !0)]),
+								}, null, 8, [
+									"modelValue",
+									"onUpdate:modelValue",
+									"aria-label"
+								])) : v("", !0)]),
 								"actions-cell": k(({ row: e }) => [S(l, {
 									size: "xs",
 									variant: "soft",

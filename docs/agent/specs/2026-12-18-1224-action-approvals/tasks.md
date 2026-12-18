@@ -15,18 +15,18 @@ depends on: 1
 files: src/Domains/Approval/{Contracts,Data,Enums,Events,Exceptions,Models,Policies,Support}/*, src/Domains/Approval/ApprovalServiceProvider.php, src/Domains/Approval/Approvals.php, src/Facades/Approvals.php, src/Domains/DomainServiceProvider.php, src/Support/Tables.php, src/Domains/Role/Support/GuardianAbilities.php, src/Domains/SecurityEvent/Enums/SecurityEventType.php, config/guardian.php (approvals, tables, policies), database/migrations/2026_12_18_000001_create_guardian_approval_tables.php, tests/Unit/CanonicalJsonTest.php, tests/Feature/Approval/DefinitionsTest.php, tests/Feature/Approval/ApprovalTablesTest.php
 criteria: 1, 3, 15, 18
 
-- [ ] 2.1 Write tests: RFC 8785 vectors, binding, definition registry errors, code policy floors, tables and models
-- [ ] 2.2 Implement contracts, value objects, enums, models with lifecycle events and policies, migration, config, abilities, registry, binding, exceptions, provider and facade
-- [ ] 2.3 Run composer test:unit; all green
+- [x] 2.1 Write tests: RFC 8785 vectors, binding, definition registry errors, code policy floors, tables and models
+- [x] 2.2 Implement contracts, value objects, enums, models with lifecycle events and policies, migration, config, abilities, registry, binding, exceptions, provider and facade
+- [x] 2.3 Run composer test:unit; all green
 
 ## Group 3: The gate, methods and core actions
 depends on: 2
 files: src/Domains/Approval/Services/*, src/Domains/Approval/Methods/*, src/Domains/Approval/Actions/{Request,Consume,CompleteWithout,Approve,Deny,SendApprovalChallenge,Cancel}*.php, src/Domains/Approval/Data/*, src/Domains/Approval/Events/*, tests/Fixtures/Approvals/*, tests/Feature/Approval/GateTest.php, tests/Feature/Approval/MethodsTest.php, tests/Feature/Approval/LimitsTest.php, tests/Feature/Approval/BypassAndOptOutTest.php
 criteria: 2, 4, 5, 6, 7, 9, 10, 11, 12, 13, 14, 16, 17, 19, 21, 22, 25, 27
 
-- [ ] 3.1 Write tests: request/reuse/resend/expiry, binding re-check, consume in one transaction, replay, kill switch, requirement precedence, method selection and strength, passkey binding, TOTP, codes and attempts, fail-closed delivery, caps, bypass, opt-out skip, trail and security log, problem documents
-- [ ] 3.2 Implement `ApprovalGate`, `PolicyApprovalRequirement`, `ApprovalMethods` and the four methods, `ApprovalCodes`, `ApprovalLimits`, `ApprovalTrail`, the gate-only and holder actions
-- [ ] 3.3 Run composer test:unit; all green
+- [x] 3.1 Write tests: request/reuse/resend/expiry, binding re-check, consume in one transaction, replay, kill switch, requirement precedence, method selection and strength, passkey binding, TOTP, codes and attempts, fail-closed delivery, caps, bypass, opt-out skip, trail and security log, problem documents
+- [x] 3.2 Implement `ApprovalGate`, `PolicyApprovalRequirement`, `ApprovalMethods` and the four methods, `ApprovalCodes`, `ApprovalLimits`, `ApprovalTrail`, the gate-only and holder actions
+- [x] 3.3 Run composer test:unit; all green
 
 ## Group 4: HTTP and MCP surfaces, opt-outs, policies, destinations
 depends on: 3

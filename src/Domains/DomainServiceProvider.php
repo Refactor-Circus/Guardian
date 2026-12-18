@@ -7,8 +7,10 @@ namespace RefactorCircus\Guardian\Domains;
 use Illuminate\Support\ServiceProvider;
 use RefactorCircus\Guardian\Domains\Approval\ApprovalServiceProvider;
 use RefactorCircus\Guardian\Domains\LoginProtection\LoginProtectionServiceProvider;
+use RefactorCircus\Guardian\Domains\OAuth\OAuthServiceProvider;
 use RefactorCircus\Guardian\Domains\Password\PasswordServiceProvider;
 use RefactorCircus\Guardian\Domains\Permission\PermissionServiceProvider;
+use RefactorCircus\Guardian\Domains\ResourceServer\ResourceServerServiceProvider;
 use RefactorCircus\Guardian\Domains\Role\RoleServiceProvider;
 use RefactorCircus\Guardian\Domains\Scim\ScimServiceProvider;
 use RefactorCircus\Guardian\Domains\SecurityEvent\SecurityEventServiceProvider;
@@ -41,6 +43,8 @@ final class DomainServiceProvider extends ServiceProvider
         TokenServiceProvider::class,
         LoginProtectionServiceProvider::class,
         ApprovalServiceProvider::class,
+        ResourceServerServiceProvider::class,
+        OAuthServiceProvider::class,
     ];
 
     public function register(): void

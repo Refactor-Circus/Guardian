@@ -169,6 +169,15 @@ function apiRoutes(): array
         'me.destinations.store' => ['POST', 'guardian.me.destinations.store', fn (): array => [], ['type' => 'email', 'destination' => 'me@example.com']],
         'me.destinations.verify' => ['POST', 'guardian.me.destinations.verify', fn (array $w): array => [$w['destination']->id], ['code' => '123456']],
         'me.destinations.destroy' => ['DELETE', 'guardian.me.destinations.destroy', fn (array $w): array => [$w['destination']->id], []],
+        'oauth.grants.index' => ['GET', 'guardian.oauth.grants.index', fn (): array => [], []],
+        'oauth.grants.destroy' => ['DELETE', 'guardian.oauth.grants.destroy', fn (): array => ['x'], []],
+        'users.oauth-grants.index' => ['GET', 'guardian.users.oauth-grants.index', $user, []],
+        'users.oauth-grants.destroy' => ['DELETE', 'guardian.users.oauth-grants.destroy', $user, []],
+        'oauth.clients.index' => ['GET', 'guardian.oauth.clients.index', fn (): array => [], []],
+        'oauth.clients.store' => ['POST', 'guardian.oauth.clients.store', fn (): array => [], ['name' => 'App', 'redirect_uris' => ['https://app.example.com/callback']]],
+        'oauth.clients.update' => ['PATCH', 'guardian.oauth.clients.update', fn (): array => ['x'], ['name' => 'App']],
+        'oauth.clients.adopt' => ['POST', 'guardian.oauth.clients.adopt', fn (): array => ['x'], ['scopes' => []]],
+        'oauth.clients.destroy' => ['DELETE', 'guardian.oauth.clients.destroy', fn (): array => ['x'], []],
     ];
 }
 
@@ -212,6 +221,8 @@ const SELF_SERVICE_ROUTES = [
     'me.destinations.store',
     'me.destinations.verify',
     'me.destinations.destroy',
+    'oauth.grants.index',
+    'oauth.grants.destroy',
 ];
 
 /**

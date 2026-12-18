@@ -47,5 +47,8 @@ final class Tables extends KeystoneTables
         'approval_policies' => 'guardian_approval_policies',
         'approval_consents' => 'guardian_approval_consents',
         'verified_destinations' => 'guardian_verified_destinations',
+        'oauth_clients' => 'guardian_oauth_clients',
+        'oauth_grants' => 'guardian_oauth_grants',
+        'oauth_token_resources' => 'guardian_oauth_token_resources',
     ];
 }

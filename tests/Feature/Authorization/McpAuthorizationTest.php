@@ -13,6 +13,8 @@ use RefactorCircus\Guardian\Domains\Approval\Mcp\Tools\ListVerifiedDestinationsT
 use RefactorCircus\Guardian\Domains\Approval\Mcp\Tools\RemoveVerifiedDestinationTool;
 use RefactorCircus\Guardian\Domains\Approval\Mcp\Tools\RevokeApprovalOptOutTool;
 use RefactorCircus\Guardian\Domains\Approval\Mcp\Tools\SendApprovalChallengeTool;
+use RefactorCircus\Guardian\Domains\OAuth\Mcp\Tools\ListOAuthGrantsTool;
+use RefactorCircus\Guardian\Domains\OAuth\Mcp\Tools\RevokeOAuthGrantTool;
 use RefactorCircus\Guardian\Domains\Password\Mcp\Tools\ShowPasswordPolicyTool;
 use RefactorCircus\Guardian\Domains\SecurityEvent\Mcp\Tools\ListMySecurityEventsTool;
 use RefactorCircus\Guardian\Domains\Session\Mcp\Tools\ForgetDeviceTool;
@@ -31,7 +33,7 @@ use RefactorCircus\Guardian\Mcp\GuardianServer;
 /**
  * Tools every signed-in user may use on themselves.
  */
-const SELF_SERVICE_TOOLS = [ListMySecurityEventsTool::class, ShowTwoFactorTool::class, RemoveTwoFactorMethodTool::class, ListPasskeysTool::class, RemovePasskeyTool::class, ListSessionsTool::class, RevokeSessionTool::class, RevokeOtherSessionsTool::class, ListDevicesTool::class, ForgetDeviceTool::class, ShowPasswordPolicyTool::class, ListTokensTool::class, RevokeTokenTool::class, ListMyApprovalsTool::class, ApproveApprovalTool::class, DenyApprovalTool::class, SendApprovalChallengeTool::class, CancelApprovalTool::class, ListApprovalOptOutsTool::class, RevokeApprovalOptOutTool::class, ListVerifiedDestinationsTool::class, RemoveVerifiedDestinationTool::class];
+const SELF_SERVICE_TOOLS = [ListMySecurityEventsTool::class, ShowTwoFactorTool::class, RemoveTwoFactorMethodTool::class, ListPasskeysTool::class, RemovePasskeyTool::class, ListSessionsTool::class, RevokeSessionTool::class, RevokeOtherSessionsTool::class, ListDevicesTool::class, ForgetDeviceTool::class, ShowPasswordPolicyTool::class, ListTokensTool::class, RevokeTokenTool::class, ListMyApprovalsTool::class, ApproveApprovalTool::class, DenyApprovalTool::class, SendApprovalChallengeTool::class, CancelApprovalTool::class, ListApprovalOptOutsTool::class, RevokeApprovalOptOutTool::class, ListVerifiedDestinationsTool::class, RemoveVerifiedDestinationTool::class, ListOAuthGrantsTool::class, RevokeOAuthGrantTool::class];
 
 // The SSO and SCIM cases of Roster's tests/Authorization/McpAuthorizationTest.php at
 // the pinned SHA, against GuardianServer.

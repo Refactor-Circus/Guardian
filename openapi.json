@@ -71,6 +71,29 @@
             }
         },
         "schemas": {
+            "AdoptOAuthClientRequest": {
+                "description": "Give an existing client Guardian's profile with explicit scopes:\n`guardian.oauth.manage`.",
+                "properties": {
+                    "can_introspect": {
+                        "type": "boolean"
+                    },
+                    "scopes": {
+                        "items": {
+                            "enum": [
+                                ""
+                            ],
+                            "type": "string"
+                        },
+                        "type": "array",
+                        "uniqueItems": true
+                    }
+                },
+                "required": [
+                    "scopes"
+                ],
+                "title": "AdoptOAuthClientRequest",
+                "type": "object"
+            },
             "ApprovalChallengeResource": {
                 "properties": {
                     "approval": {
@@ -592,6 +615,126 @@
                 "title": "IpRuleResource",
                 "type": "object"
             },
+            "OAuthClientResource": {
+                "properties": {
+                    "can_introspect": {
+                        "type": "boolean"
+                    },
+                    "confidential": {
+                        "type": "boolean"
+                    },
+                    "created_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "grant_types": {
+                        "items": {
+                            "type": "string"
+                        },
+                        "type": "array"
+                    },
+                    "id": {
+                        "type": "string"
+                    },
+                    "metadata_document_url": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "redirect_uris": {
+                        "items": {
+                            "type": "string"
+                        },
+                        "type": "array"
+                    },
+                    "registration_method": {
+                        "enum": [
+                            "staff",
+                            "dynamic",
+                            "metadata_document",
+                            "adopted",
+                            null
+                        ],
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "revoked": {
+                        "type": "boolean"
+                    },
+                    "scopes": {
+                        "items": {
+                            "type": "string"
+                        },
+                        "type": [
+                            "array",
+                            "null"
+                        ]
+                    }
+                },
+                "required": [
+                    "id",
+                    "name",
+                    "redirect_uris",
+                    "grant_types",
+                    "confidential",
+                    "revoked",
+                    "scopes",
+                    "registration_method",
+                    "can_introspect",
+                    "metadata_document_url",
+                    "created_at"
+                ],
+                "title": "OAuthClientResource",
+                "type": "object"
+            },
+            "OAuthGrantResource": {
+                "properties": {
+                    "client_id": {
+                        "type": "string"
+                    },
+                    "client_name": {},
+                    "first_approved_at": {
+                        "type": "string"
+                    },
+                    "id": {
+                        "type": "string"
+                    },
+                    "last_approved_at": {
+                        "type": "string"
+                    },
+                    "resources": {
+                        "items": {
+                            "type": "string"
+                        },
+                        "type": "array"
+                    },
+                    "scopes": {
+                        "items": {
+                            "type": "string"
+                        },
+                        "type": "array"
+                    }
+                },
+                "required": [
+                    "id",
+                    "client_id",
+                    "client_name",
+                    "scopes",
+                    "resources",
+                    "first_approved_at",
+                    "last_approved_at"
+                ],
+                "title": "OAuthGrantResource",
+                "type": "object"
+            },
             "PassChallengeRequest": {
                 "description": "Answer the challenge: 204, the session confirmed under a new id.",
                 "properties": {
@@ -1044,7 +1187,15 @@
                             "approval.opt_out_recorded",
                             "approval.opt_out_revoked",
                             "destination.verified",
-                            "destination.removed"
+                            "destination.removed",
+                            "oauth.client_registered",
+                            "oauth.client_updated",
+                            "oauth.client_revoked",
+                            "oauth.grant_approved",
+                            "oauth.grant_revoked",
+                            "oauth.token_issued",
+                            "oauth.token_revoked",
+                            "oauth.refresh_token_reused"
                         ],
                         "type": "string"
                     },
@@ -1107,7 +1258,15 @@
                     "approval.opt_out_recorded",
                     "approval.opt_out_revoked",
                     "destination.verified",
-                    "destination.removed"
+                    "destination.removed",
+                    "oauth.client_registered",
+                    "oauth.client_updated",
+                    "oauth.client_revoked",
+                    "oauth.grant_approved",
+                    "oauth.grant_revoked",
+                    "oauth.token_issued",
+                    "oauth.token_revoked",
+                    "oauth.refresh_token_reused"
                 ],
                 "title": "SecurityEventType",
                 "type": "string"
@@ -1469,6 +1628,47 @@
                     "action"
                 ],
                 "title": "StoreIpRuleRequest",
+                "type": "object"
+            },
+            "StoreOAuthClientRequest": {
+                "description": "Register a client for staff: `guardian.oauth.manage`. A confidential\nclient's secret is in this answer only.",
+                "properties": {
+                    "can_introspect": {
+                        "type": "boolean"
+                    },
+                    "confidential": {
+                        "type": "boolean"
+                    },
+                    "name": {
+                        "maxLength": 255,
+                        "type": "string"
+                    },
+                    "redirect_uris": {
+                        "items": {
+                            "maxLength": 2048,
+                            "type": "string"
+                        },
+                        "maxItems": 10,
+                        "minItems": 1,
+                        "type": "array",
+                        "uniqueItems": true
+                    },
+                    "scopes": {
+                        "items": {
+                            "enum": [
+                                ""
+                            ],
+                            "type": "string"
+                        },
+                        "type": "array",
+                        "uniqueItems": true
+                    }
+                },
+                "required": [
+                    "name",
+                    "redirect_uris"
+                ],
+                "title": "StoreOAuthClientRequest",
                 "type": "object"
             },
             "StoreOneTimeCodeRequest": {
@@ -2119,6 +2319,40 @@
                     "enrolment_deadline"
                 ],
                 "title": "TwoFactorStatusResource",
+                "type": "object"
+            },
+            "UpdateOAuthClientRequest": {
+                "description": "Change a client: `guardian.oauth.manage`.",
+                "properties": {
+                    "can_introspect": {
+                        "type": "boolean"
+                    },
+                    "name": {
+                        "maxLength": 255,
+                        "type": "string"
+                    },
+                    "redirect_uris": {
+                        "items": {
+                            "maxLength": 2048,
+                            "type": "string"
+                        },
+                        "maxItems": 10,
+                        "minItems": 1,
+                        "type": "array",
+                        "uniqueItems": true
+                    },
+                    "scopes": {
+                        "items": {
+                            "enum": [
+                                ""
+                            ],
+                            "type": "string"
+                        },
+                        "type": "array",
+                        "uniqueItems": true
+                    }
+                },
+                "title": "UpdateOAuthClientRequest",
                 "type": "object"
             },
             "UpdatePermissionRequest": {
@@ -4724,6 +4958,453 @@
                 "summary": "List the caller's own security events, newest first",
                 "tags": [
                     "SecurityEvent"
+                ]
+            }
+        },
+        "/oauth/clients": {
+            "get": {
+                "operationId": "guardian.oauth.clients.index",
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "data": {
+                                            "items": {
+                                                "$ref": "#/components/schemas/OAuthClientResource"
+                                            },
+                                            "type": "array"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ],
+                                    "type": "object"
+                                }
+                            }
+                        },
+                        "description": "Array of `OAuthClientResource`"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "429": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "message": {
+                                            "description": "Error overview.",
+                                            "type": "string"
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ],
+                                    "type": "object"
+                                }
+                            }
+                        },
+                        "description": "Too many requests"
+                    }
+                },
+                "summary": "List OAuth clients",
+                "tags": [
+                    "OAuthClient"
+                ]
+            },
+            "post": {
+                "operationId": "guardian.oauth.clients.store",
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/StoreOAuthClientRequest"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "201": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "client_secret": {
+                                            "type": [
+                                                "string",
+                                                "null"
+                                            ]
+                                        },
+                                        "data": {
+                                            "$ref": "#/components/schemas/OAuthClientResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data",
+                                        "client_secret"
+                                    ],
+                                    "type": "object"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "429": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "message": {
+                                            "description": "Error overview.",
+                                            "type": "string"
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ],
+                                    "type": "object"
+                                }
+                            }
+                        },
+                        "description": "Too many requests"
+                    }
+                },
+                "summary": "Register an OAuth client; a confidential client's secret is answered once",
+                "tags": [
+                    "OAuthClient"
+                ]
+            }
+        },
+        "/oauth/clients/{client}": {
+            "delete": {
+                "operationId": "guardian.oauth.clients.destroy",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "client",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No content"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "429": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "message": {
+                                            "description": "Error overview.",
+                                            "type": "string"
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ],
+                                    "type": "object"
+                                }
+                            }
+                        },
+                        "description": "Too many requests"
+                    }
+                },
+                "summary": "Revoke an OAuth client with its tokens and grants",
+                "tags": [
+                    "OAuthClient"
+                ]
+            },
+            "patch": {
+                "operationId": "guardian.oauth.clients.update",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "client",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/UpdateOAuthClientRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/OAuthClientResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ],
+                                    "type": "object"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "429": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "message": {
+                                            "description": "Error overview.",
+                                            "type": "string"
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ],
+                                    "type": "object"
+                                }
+                            }
+                        },
+                        "description": "Too many requests"
+                    }
+                },
+                "summary": "Change an OAuth client",
+                "tags": [
+                    "OAuthClient"
+                ]
+            }
+        },
+        "/oauth/clients/{client}/adopt": {
+            "post": {
+                "operationId": "guardian.oauth.clients.adopt",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "client",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/AdoptOAuthClientRequest"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "201": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/OAuthClientResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ],
+                                    "type": "object"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "429": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "message": {
+                                            "description": "Error overview.",
+                                            "type": "string"
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ],
+                                    "type": "object"
+                                }
+                            }
+                        },
+                        "description": "Too many requests"
+                    }
+                },
+                "summary": "Give an existing OAuth client a Guardian profile",
+                "tags": [
+                    "OAuthClient"
+                ]
+            }
+        },
+        "/oauth/grants": {
+            "get": {
+                "operationId": "guardian.oauth.grants.index",
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "data": {
+                                            "items": {
+                                                "$ref": "#/components/schemas/OAuthGrantResource"
+                                            },
+                                            "type": "array"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ],
+                                    "type": "object"
+                                }
+                            }
+                        },
+                        "description": "Array of `OAuthGrantResource`"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "429": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "message": {
+                                            "description": "Error overview.",
+                                            "type": "string"
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ],
+                                    "type": "object"
+                                }
+                            }
+                        },
+                        "description": "Too many requests"
+                    }
+                },
+                "summary": "List the caller's connected apps",
+                "tags": [
+                    "OAuthGrant"
+                ]
+            }
+        },
+        "/oauth/grants/{grant}": {
+            "delete": {
+                "operationId": "guardian.oauth.grants.destroy",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "grant",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No content"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "429": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "message": {
+                                            "description": "Error overview.",
+                                            "type": "string"
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ],
+                                    "type": "object"
+                                }
+                            }
+                        },
+                        "description": "Too many requests"
+                    }
+                },
+                "summary": "Disconnect one of the caller's apps",
+                "tags": [
+                    "OAuthGrant"
                 ]
             }
         },
@@ -9182,6 +9863,141 @@
                 "summary": "List a user's abilities, optionally within a scope",
                 "tags": [
                     "UserAbility"
+                ]
+            }
+        },
+        "/users/{user}/oauth-grants": {
+            "delete": {
+                "operationId": "guardian.users.oauth-grants.destroy",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "user",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "revoked": {
+                                            "type": "integer"
+                                        }
+                                    },
+                                    "required": [
+                                        "revoked"
+                                    ],
+                                    "type": "object"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "429": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "message": {
+                                            "description": "Error overview.",
+                                            "type": "string"
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ],
+                                    "type": "object"
+                                }
+                            }
+                        },
+                        "description": "Too many requests"
+                    }
+                },
+                "summary": "Disconnect every app of a user",
+                "tags": [
+                    "OAuthGrant"
+                ]
+            },
+            "get": {
+                "operationId": "guardian.users.oauth-grants.index",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "user",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "data": {
+                                            "items": {
+                                                "$ref": "#/components/schemas/OAuthGrantResource"
+                                            },
+                                            "type": "array"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ],
+                                    "type": "object"
+                                }
+                            }
+                        },
+                        "description": "Array of `OAuthGrantResource`"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "429": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "message": {
+                                            "description": "Error overview.",
+                                            "type": "string"
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ],
+                                    "type": "object"
+                                }
+                            }
+                        },
+                        "description": "Too many requests"
+                    }
+                },
+                "summary": "List a user's connected apps",
+                "tags": [
+                    "OAuthGrant"
                 ]
             }
         },

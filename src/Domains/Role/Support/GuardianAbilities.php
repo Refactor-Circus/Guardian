@@ -33,6 +33,7 @@ final class GuardianAbilities
         'guardian.approvals.view' => ['View action approvals and their trail.', []],
         'guardian.approvals.bypass' => ['Run an approval-protected action for another user without their approval (always recorded).', []],
         'guardian.approval-policies.manage' => ['Set which actions need approval, from whom and how strongly.', []],
+        'guardian.oauth.manage' => ["Manage OAuth clients and users' connected apps.", []],
     ];
 
     /**

@@ -15,6 +15,10 @@ use RefactorCircus\Guardian\Domains\Approval\Policies\ApprovalPolicyPolicy;
 use RefactorCircus\Guardian\Domains\Approval\Policies\VerifiedDestinationPolicy;
 use RefactorCircus\Guardian\Domains\LoginProtection\Models\IpRuleModel;
 use RefactorCircus\Guardian\Domains\LoginProtection\Policies\IpRulePolicy;
+use RefactorCircus\Guardian\Domains\OAuth\Models\OAuthClientModel;
+use RefactorCircus\Guardian\Domains\OAuth\Models\OAuthGrantModel;
+use RefactorCircus\Guardian\Domains\OAuth\Policies\OAuthClientPolicy;
+use RefactorCircus\Guardian\Domains\OAuth\Policies\OAuthGrantPolicy;
 use RefactorCircus\Guardian\Domains\Password\Models\PasswordHistoryModel;
 use RefactorCircus\Guardian\Domains\Password\Policies\PasswordHistoryPolicy;
 use RefactorCircus\Guardian\Domains\Permission\Models\PermissionModel;
@@ -210,6 +214,8 @@ it('maps every model to its policy and every table to its default name', functio
         ApprovalPolicyModel::class => ApprovalPolicyPolicy::class,
         ApprovalConsentModel::class => ApprovalConsentPolicy::class,
         VerifiedDestinationModel::class => VerifiedDestinationPolicy::class,
+        OAuthClientModel::class => OAuthClientPolicy::class,
+        OAuthGrantModel::class => OAuthGrantPolicy::class,
     ])->and($config['tables'])->toBe([
         'sso_connections' => 'guardian_sso_connections',
         'sso_identities' => 'guardian_sso_identities',
@@ -236,6 +242,9 @@ it('maps every model to its policy and every table to its default name', functio
         'approval_policies' => 'guardian_approval_policies',
         'approval_consents' => 'guardian_approval_consents',
         'verified_destinations' => 'guardian_verified_destinations',
+        'oauth_clients' => 'guardian_oauth_clients',
+        'oauth_grants' => 'guardian_oauth_grants',
+        'oauth_token_resources' => 'guardian_oauth_token_resources',
     ]);
 });
 
@@ -353,7 +362,7 @@ it('has exactly the documented sections, each under a banner', function (): void
     $source = (string) file_get_contents(dirname(__DIR__, 2).'/config/guardian.php');
 
     expect(array_keys(shippedGuardianConfig()))->toBe([
-        'sso', 'scim', 'super_admins', 'permission_cache', 'rate_limit', 'users', 'labels', 'roles', 'adopt', 'security_log', 'two_factor', 'delivery', 'approvals', 'sessions', 'devices', 'passwords', 'tokens', 'login', 'ip_rules', 'tables', 'routes', 'mcp', 'authorization', 'role_store', 'policies', 'audit', 'cortex', 'migrations',
+        'sso', 'scim', 'super_admins', 'permission_cache', 'rate_limit', 'users', 'labels', 'roles', 'adopt', 'security_log', 'two_factor', 'delivery', 'approvals', 'sessions', 'devices', 'passwords', 'tokens', 'login', 'ip_rules', 'tables', 'routes', 'mcp', 'authorization', 'role_store', 'policies', 'audit', 'cortex', 'resource_server', 'oauth', 'migrations',
     ])->and(substr_count($source, '|--------------------------------------------------------------------------'))
         ->toBe(2 * count(shippedGuardianConfig()));
 });
@@ -363,7 +372,7 @@ it('puts a banner over each section criterion 56 names', function (string $secti
     $rule = '    \|-{74}\n';
 
     expect(preg_match('/'.$rule.'    \| [^\n]+\n'.$rule.'(?:    \|[^\n]*\n)+    \*\/\n\n    \''.preg_quote($section, '/').'\' =>/', $source))->toBe(1, "config/guardian.php has no banner over '{$section}'");
-})->with(['authorization', 'role_store', 'users', 'labels', 'roles', 'super_admins', 'permission_cache', 'adopt', 'two_factor', 'delivery', 'sessions', 'devices', 'passwords', 'tokens', 'login', 'ip_rules', 'approvals', 'security_log']);
+})->with(['authorization', 'role_store', 'users', 'labels', 'roles', 'super_admins', 'permission_cache', 'adopt', 'two_factor', 'delivery', 'sessions', 'devices', 'passwords', 'tokens', 'login', 'ip_rules', 'approvals', 'security_log', 'resource_server', 'oauth']);
 
 /**
  * The comment banner right above a section of the shipped file.

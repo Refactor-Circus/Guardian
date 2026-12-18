@@ -11,6 +11,13 @@ import fixture from '@refactor-circus/atrium/fixtures/integrations/guardian.json
  * settings panel or search source (D-057).
  */
 
+/**
+ * Screens `src/integration.json` declares that the Atrium SDK's fixture, a
+ * snapshot taken at the pinned Atrium commit, does not have yet: drop each
+ * once Atrium's fixture is regenerated from this manifest.
+ */
+const AWAITING_FIXTURE = ['guardian.oauth-clients']
+
 /** The name Nuxt gives the page at a declared path: `/guardian/roles/:role` is `guardian-roles-role`. */
 function routeNameFor(path: string): string {
   return path.slice(1).split('/').map(part => part.replace(/^:/, '')).join('-')
@@ -48,7 +55,7 @@ describe('the guardian screens map', () => {
   it('has an entry for every screen key in the fixture, and no other', () => {
     const declared = fixture.screens.map(screen => screen.key)
 
-    expect(Object.keys(screens).sort()).toEqual([...declared].sort())
+    expect(Object.keys(screens).sort()).toEqual([...declared, ...AWAITING_FIXTURE].sort())
     expect(declared).toHaveLength(15)
   })
 

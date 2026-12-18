@@ -14,6 +14,7 @@ use RefactorCircus\Guardian\GuardianServiceProvider;
 use RefactorCircus\Guardian\Mcp\GuardianServer;
 use RefactorCircus\Guardian\Tests\HandoverPendingTestCase;
 use RefactorCircus\Guardian\Tests\Modes\SsoUnavailable\SsoUnavailableTestCase;
+use RefactorCircus\Guardian\Tests\OAuthTestCase;
 use RefactorCircus\Guardian\Tests\RenamedTablesTestCase;
 use RefactorCircus\Guardian\Tests\StandaloneTestCase;
 use RefactorCircus\Guardian\Tests\TestCase;
@@ -32,6 +33,8 @@ use Workbench\Database\Factories\UserFactory;
 uses(TestCase::class)->beforeEach(fn () => Http::preventStrayRequests())->in('Feature');
 
 uses(RenamedTablesTestCase::class)->in('Modes/RenamedTables');
+// Guardian's OAuth authorization server on, over Passport's tables.
+uses(OAuthTestCase::class)->beforeEach(fn () => Http::preventStrayRequests())->in('Modes/OAuth');
 uses(SsoUnavailableTestCase::class)->in('Modes/SsoUnavailable');
 uses(HandoverPendingTestCase::class)->in('Modes/HandoverPending');
 // Also run by the `standalone` CI job, with Roster uninstalled: nothing it
@@ -218,6 +221,16 @@ const PARITY_EXCEPTIONS = [
     'RecordApprovalOptOutAction' => ['mcp'],
     'StartDestinationVerificationAction' => ['mcp'],
     'VerifyDestinationAction' => ['mcp'],
+    // Creating a client answers its secret: an agent must never receive one
+    // (shape S17). Staff change, adopt and revoke clients over MCP.
+    'CreateOAuthClientAction' => ['mcp'],
+    // OAuth protocol endpoints: the client, not a user, calls them, with its
+    // own credentials and RFC-shaped answers (RFC 7591, 7009, 7662).
+    'RegisterOAuthClientAction' => ['mcp'],
+    'RevokeOAuthTokenAction' => ['mcp'],
+    'IntrospectOAuthTokenAction' => ['mcp'],
+    // Only the authorization flow records consent, as the user approves.
+    'RecordOAuthGrantAction' => ['http', 'mcp'],
 ];
 
 /**

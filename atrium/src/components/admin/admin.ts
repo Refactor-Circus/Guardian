@@ -10,6 +10,7 @@ type Schemas = components['schemas']
 
 export type GuardianSecurityEventType = Schemas['SecurityEventType']
 export type GuardianIpRule = Schemas['IpRuleResource']
+export type GuardianOAuthClient = Schemas['OAuthClientResource']
 export type GuardianPasswordPolicy = Schemas['PasswordPolicyResource']
 export type GuardianTwoFactorPolicy = Schemas['TwoFactorPolicyResource']
 
@@ -51,7 +52,15 @@ export const SECURITY_EVENT_TYPES = [
   'approval.opt_out_recorded',
   'approval.opt_out_revoked',
   'destination.verified',
-  'destination.removed'
+  'destination.removed',
+  'oauth.client_registered',
+  'oauth.client_updated',
+  'oauth.client_revoked',
+  'oauth.grant_approved',
+  'oauth.grant_revoked',
+  'oauth.token_issued',
+  'oauth.token_revoked',
+  'oauth.refresh_token_reused'
 ] as const satisfies readonly GuardianSecurityEventType[]
 
 type Listed = typeof SECURITY_EVENT_TYPES[number]

@@ -28,13 +28,14 @@ Use this skill when a Laravel application uses `refactor-circus/guardian` v3, th
 - `guardian.session` on authenticated routes with a session (tracks sessions; 401 `session_revoked`).
 - `guardian.password-fresh` on authenticated routes when `passwords.max_age_days` is set (403 `password_expired`).
 - `guardian.ip` where IP rules should apply (403 `ip_denied`).
+- `guardian.resource` (`guardian.resource:{key},{scope}`) on routes that take OAuth access tokens (401 with `WWW-Authenticate: Bearer resource_metadata="…"`, 403 `insufficient_scope`). Register resources in `guardian.resource_server.resources` or with `Guardian::protectResource(ProtectedResource::make($key, $uri))`.
 - Contracts a host may bind: `Domains\TwoFactor\Contracts\TwoFactorRequirement` (who must use two-factor), `Domains\TwoFactor\Contracts\OneTimeCodeChannel` (mail by default; bind one for SMS), `Domains\Token\Contracts\TokenDriver` (or set `guardian.tokens.driver` to `sanctum`, `passport` or a class).
 
 ## Permissions
 
 - `guardian.authorization.enabled` (on) makes every API route and MCP tool check abilities; off, any signed-in caller passes (guests still get 401). A legacy plain bool `authorization` is read too.
 - Guardian is Keystone's role store: with `guardian.role_store.bind` on (default; legacy `guardian.authorization.bind` false still unbinds) it answers `app(Permissions::class)->allows($user, $ability, $scope)` and `Roles` for every package, from its role tables, over scope chains, plus a `Gate::before` for super-admins. Set it false to keep Keystone's defaults.
-- Abilities: `guardian.roles.view`, `guardian.roles.manage`, `guardian.roles.assign`, `guardian.sso.view`, `guardian.sso.manage`, `guardian.scim.manage`, `guardian.two-factor.manage`, `guardian.sessions.manage`, `guardian.tokens.manage`, `guardian.security.view`, `guardian.security.manage`. `admin` gets the roles view/assign, SSO and SCIM ones.
+- Abilities: `guardian.roles.view`, `guardian.roles.manage`, `guardian.roles.assign`, `guardian.sso.view`, `guardian.sso.manage`, `guardian.scim.manage`, `guardian.two-factor.manage`, `guardian.sessions.manage`, `guardian.tokens.manage`, `guardian.security.view`, `guardian.security.manage`, `guardian.oauth.manage`. `admin` gets the roles view/assign, SSO and SCIM ones.
 - Existing built-in roles do not gain new abilities automatically: run `php artisan guardian:sync-permissions`, then grant them by hand.
 - `guardian.super_admins` lists verified emails that may do anything. Escalation is guarded: assigning a role needs all its permissions in that scope.
 
@@ -48,6 +49,7 @@ Use this skill when a Laravel application uses `refactor-circus/guardian` v3, th
 - Passwords: `PasswordPolicy::rules($user)` in the host's own requests; `guardian.password-policy.show`, `guardian.passwords.check`.
 - API tokens: `guardian.tokens.*`, `guardian.users.tokens.*`; the plain token is shown once.
 - Login protection: `guardian.lockouts.destroy`, `guardian.ip-rules.*` (`guardian.security.manage`).
+- OAuth: `guardian.oauth.enabled` (off) makes Passport an OAuth 2.1 server (S256 PKCE for all, RFC 8707 `resource`, RFC 9068 JWTs, RFC 9207 `iss`, refresh reuse detection; RFC 8414 metadata, JWKS, RFC 7009 revoke, RFC 7662 introspect, optional RFC 7591 register and Client ID Metadata Documents, as `guardian.protocol.*`). Clients get only their profile's scopes; set `oauth.clients.unprofiled_scopes` to `[]` for Passport clients made before Guardian. `guardian.oauth.grants.*` (own connected apps), `guardian.users.oauth-grants.*` and `guardian.oauth.clients.*` (`guardian.oauth.manage`). Scopes: `oauth.scopes` and `Guardian::oauthScopes()`. With laravel/mcp, call `Mcp::oauthRoutes(registration: false)` or not at all.
 - SSO and SCIM: `guardian.organizations.sso-connections.*`, `guardian.sso-connections.*`, `guardian.users.sso-identities.index`, `guardian.sso-identities.destroy`, `guardian.organizations.scim-tokens.*`, `guardian.scim-tokens.destroy`; sign-in routes under `guardian.sso.prefix` (`roster/sso`, kept from Roster); SCIM 2.0 server at `/scim/v2/{organization}` (`guardian.scim.*`).
 
 ## OpenAPI and client
@@ -57,7 +59,7 @@ Use this skill when a Laravel application uses `refactor-circus/guardian` v3, th
 
 ### MCP
 
-- `GuardianServer` has 65 tools (roles, permissions, security log, two-factor status and policies, sessions, devices, password policy, token list/revoke, lockouts, IP rules, SSO, SCIM, action approvals and approval policies), found through `search_tools`, plus Keen's `list-guardian-history-tool` while Guardian audits. Enrolment, challenges and token issuing are HTTP-only. Enable `mcp.web` or `mcp.local` in config. Cortex 3 picks the server and tools up on its own while `guardian.cortex.enabled` is on.
+- `GuardianServer` has 73 tools (roles, permissions, security log, two-factor status and policies, sessions, devices, password policy, token list/revoke, lockouts, IP rules, SSO, SCIM, action approvals and approval policies, connected apps, OAuth clients), found through `search_tools`, plus Keen's `list-guardian-history-tool` while Guardian audits. Enrolment, challenges and token issuing and OAuth client creation are HTTP-only. Enable `mcp.web` or `mcp.local` in config. Cortex 3 picks the server and tools up on its own while `guardian.cortex.enabled` is on.
 - Upgrading to 3.1: Guardian stops loading its migrations. Apps that already ran them copy the files with their original names (`cp vendor/refactor-circus/guardian/database/migrations/*.php database/migrations/`, plus `roster/*.php` if Roster was installed), and Keen's the same way (`cp vendor/refactor-circus/keen/database/migrations/*.php database/migrations/`, Keen 3.1); never `vendor:publish` them, which re-dates them. See `UPGRADE.md`.
 - Upgrading to 3.0 from 2.x: see `UPGRADE.md`. Require the suite together at `^3.0`, run Keen's migrations, grant `guardian.security.view` to roles that read Guardian's whole history (or switch it off), keep `guardian.routes.middleware` a list of strings with an auth middleware, re-run `route:cache`. Audit imports are `RefactorCircus\Keen\Audit\AuditHooks` and `RefactorCircus\Keen\Audit\Contracts\AuditTrail`.
 

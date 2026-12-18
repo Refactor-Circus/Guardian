@@ -1,10 +1,12 @@
 # Action approvals — References
 
-## Source being ported: legacy app `app/Domains/Authorization`
+## Requirements source (not a contract): legacy app `app/Domains/Authorization`
+
+The legacy app is read for what the gate must do and the lessons it learned. Its names, outcome shapes and OTP-only model are not carried over (see shape.md, Revision 2).
 
 Root: `<legacy-app>/app/Domains/Authorization/`.
 
-| Location | Relevance | Pattern to borrow |
+| Location | Relevance | What to take |
 |---|---|---|
 | `Services/AuthorizationGate.php` | The gate's `run()`: assert registered; ungated when the feature is off for actor and subject; prepare (subject → canonical JSON → hash, target, channel constraint, effective policy); staff bypass; current opt-out → skip; code given → confirm; else request or resend | The decision order, and the closure that must return `Produced` |
 | `Contracts/ActionDefinitionContract.php` | Per-action definition: `key`, `subject`, `target`, `channels`, `policy`, `allowsStaffBypass`, `messages`, `optOutNotice`, `results`, `llmCopy` | Shape of Guardian's `ApprovalDefinition` contract |
@@ -35,6 +37,7 @@ Root: `<legacy-app>/app/Domains/Authorization/`.
 | `src/Domains/TwoFactor/Contracts/OneTimeCodeChannel.php`, `Channels/MailOneTimeCodeChannel.php` | Delivery seam | The Twilio driver implements it |
 | `src/Domains/TwoFactor/Models/TwoFactorPolicyModel.php`, `Services/PolicyTwoFactorRequirement.php`, `Contracts/TwoFactorRequirement.php`, migration `2026_11_24_000006_create_guardian_two_factor_policy_tables.php` | Policy scopes (scope type/id, role) and the replaceable requirement | Approval policies (D-002) |
 | `src/Domains/Token/Drivers/PassportTokenDriver.php`, `SanctumTokenDriver.php`, `guardian.tokens.driver` | Config-selected driver | SMS driver selection |
+| `src/Domains/TwoFactor/Passkeys/*` | WebAuthn registration and assertion | Passkey approval with a challenge bound to the transaction (D-004); confirm in write-spec that the WebAuthn library accepts a caller-built challenge |
 | `src/Domains/SecurityEvent` (`RecordSecurityEventAction`) | Security log | Log approval events (HMACs only) |
 | `src/Domains/Role/Support/GuardianAbilities.php` | Abilities | `guardian.approvals.view`, `guardian.approvals.bypass`, `guardian.approval-policies.manage` |
 | `tests/Pest.php` `PARITY_EXCEPTIONS`, `tests/ArchTest.php` | HTTP/MCP parity, arch | New actions reachable on both surfaces |
@@ -46,3 +49,13 @@ Root: `<legacy-app>/app/Domains/Authorization/`.
 - Planned Payments package (the host app's `docs/agent/product/parity/new-packages/payments/`): pay or store a card.
 - Planned Addressbook package (`…/new-packages/addressbook/`): SMS channel verification as a destination source (D-004).
 - The host app: action definitions, hub push listener, notice text.
+
+## Industry references
+
+- OWASP Transaction Authorization Cheat Sheet: https://cheatsheetseries.owasp.org/cheatsheets/Transaction_Authorization_Cheat_Sheet.html
+- OWASP ASVS 5.0: https://owasp.org/www-project-application-security-verification-standard/
+- NIST SP 800-63B-4: https://pages.nist.gov/800-63-4/sp800-63b.html
+- Commission Delegated Regulation (EU) 2018/389 (PSD2 RTS on SCA), Art. 5 dynamic linking: https://eur-lex.europa.eu/eli/reg_del/2018/389/oj
+- W3C Web Authentication Level 3: https://www.w3.org/TR/webauthn-3/
+- W3C Secure Payment Confirmation (later method): https://www.w3.org/TR/secure-payment-confirmation/
+- RFC 8785 JSON Canonicalization Scheme; RFC 9457 Problem Details; RFC 2104 HMAC.

@@ -42,6 +42,6 @@ depends on: 4
 files: openapi.json, client/**, atrium/src/**, dist/atrium/**, README.md, CHANGELOG.md, AGENTS.md, CLAUDE.md, .agents/skills (none), tests/Feature/ConfigTest.php, tests/Feature/DocsTest.php, tests/Feature/PackageShapeTest.php, tests/Feature/Mcp/GuardianServerTest.php
 criteria: 33
 
-- [ ] 5.1 Update the wiring tests (config sections, tables, policies, abilities, tool catalog, docs)
-- [ ] 5.2 Regenerate `openapi.json` and the client, add the Atrium Approvals screen and rebuild `dist/atrium`, write the README section, CHANGELOG and CLAUDE.md/AGENTS.md lines
-- [ ] 5.3 Run composer test; all green
+- [x] 5.1 Update the wiring tests (config sections, tables, policies, abilities, tool catalog, docs)
+- [x] 5.2 Regenerate `openapi.json` and the client, add the Atrium Approvals screen and rebuild `dist/atrium`, write the README section, CHANGELOG and CLAUDE.md/AGENTS.md lines
+- [x] 5.3 Run composer test; all green

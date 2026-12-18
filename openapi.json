@@ -158,6 +158,8 @@
                             "bypassed",
                             "skipped",
                             "consumed",
+                            "completed",
+                            "work_failed",
                             "rate_limited"
                         ],
                         "type": "string"

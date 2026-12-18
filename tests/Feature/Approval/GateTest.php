@@ -113,15 +113,16 @@ it('uses an approval approved elsewhere once, by its id alone', function (): voi
         ->and($ran)->toBe(1);
 });
 
-it('leaves the approval approved when the work fails, so nothing is half done', function (): void {
+it('leaves the approval used when the work fails, recording the failure, and never runs it again', function (): void {
     $asked = payoutChange($this->holder);
     $code = $this->channel->lastCode();
 
     expect(fn () => Approvals::run('payouts.account.change', $this->holder, ['account' => 'GB33BUKB20201555555555', 'amount' => '250.00'], fn () => throw new RuntimeException('bank down'), ApprovalAnswer::fromArray(['approval_id' => $asked->approval['id'], 'approval_code' => $code])))
         ->toThrow(RuntimeException::class, 'bank down');
 
-    expect(approvalOf($asked)->status)->toBe(ApprovalStatus::Approved)
-        ->and(payoutChange($this->holder, ['approval_id' => $asked->approval['id']]))->toBe('changed');
+    expect(approvalOf($asked))->status->toBe(ApprovalStatus::Consumed)->end_reason->toBe('work_failed')
+        ->and(payoutChange($this->holder, ['approval_id' => $asked->approval['id']], ran: $ran))->toBeInstanceOf(ApprovalFailedException::class)
+        ->and($ran)->toBe(0);
 });
 
 it('refuses another holder\'s approval id', function (): void {
@@ -182,7 +183,7 @@ it('keeps a trail and logs approvals and failures, never the code', function ():
     payoutChange($this->holder, ['approval_id' => $asked->approval['id'], 'approval_code' => $code]);
 
     expect(ApprovalEventModel::query()->orderBy('id')->pluck('type')->map->value->all())
-        ->toBe(['requested', 'challenge_sent', 'wrong_code', 'approved', 'consumed'])
+        ->toBe(['requested', 'challenge_sent', 'wrong_code', 'approved', 'consumed', 'completed'])
         ->and(SecurityEventModel::query()->pluck('type')->map(fn ($type) => $type->value)->all())->toContain('approval.failed', 'approval.approved')
         ->and(json_encode([ApprovalEventModel::query()->get(), SecurityEventModel::query()->get(), DB::table('guardian_approvals')->get()]))->not->toContain($code);
 });

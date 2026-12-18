@@ -1180,7 +1180,7 @@ export interface components {
             id: string;
             method: string | null;
             /** @enum {string} */
-            type: "requested" | "challenge_sent" | "delivery_failed" | "approved" | "wrong_code" | "denied" | "expired" | "cancelled" | "bypassed" | "skipped" | "consumed" | "rate_limited";
+            type: "requested" | "challenge_sent" | "delivery_failed" | "approved" | "wrong_code" | "denied" | "expired" | "cancelled" | "bypassed" | "skipped" | "consumed" | "completed" | "work_failed" | "rate_limited";
         };
         /**
          * ApprovalMode

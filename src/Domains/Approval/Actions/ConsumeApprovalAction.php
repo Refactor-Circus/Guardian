@@ -4,9 +4,7 @@ declare(strict_types=1);
 
 namespace RefactorCircus\Guardian\Domains\Approval\Actions;
 
-use Closure;
 use Illuminate\Support\Facades\DB;
-use RefactorCircus\Guardian\Domains\Approval\Data\ApprovalOutcome;
 use RefactorCircus\Guardian\Domains\Approval\Data\ConsumeApprovalData;
 use RefactorCircus\Guardian\Domains\Approval\Enums\ApprovalEventType;
 use RefactorCircus\Guardian\Domains\Approval\Enums\ApprovalStatus;
@@ -19,11 +17,13 @@ use RefactorCircus\Guardian\Domains\Approval\Support\ApprovalPayload;
 use RefactorCircus\Keystone\Actions\Action;
 
 /**
- * Use an approved approval to run its action (criteria 3 and 6, D-004):
- * one conditional update moves it from approved to consumed only while
- * its binding still matches and it has not expired, and the action's work
- * runs in the same transaction. Two callers racing get one run; if the
- * work throws, the approval stays approved. Called by the gate.
+ * Use an approved approval, once (criteria 3 and 6, D-004): one
+ * conditional update moves it from approved to consumed only while its
+ * binding still matches and it has not expired, in a short transaction of
+ * its own that commits before the action's work runs. Two callers racing
+ * get one consumed approval; the other is refused. The work runs after,
+ * outside any transaction of Guardian's, and its outcome is recorded by
+ * RecordApprovalOutcomeAction. Called by the gate.
  */
 final class ConsumeApprovalAction extends Action
 {
@@ -32,11 +32,11 @@ final class ConsumeApprovalAction extends Action
     /**
      * @throws ApprovalFailedException when it was used, changed or ran out meanwhile
      */
-    protected function handle(ApprovalModel $approval, ConsumeApprovalData $data, Closure $work): ApprovalOutcome
+    protected function handle(ApprovalModel $approval, ConsumeApprovalData $data): ApprovalModel
     {
         ApprovalConsumingActionEvent::dispatch($approval);
 
-        $result = DB::transaction(function () use ($approval, $data, $work): mixed {
+        DB::transaction(function () use ($approval, $data): void {
             $updated = ApprovalModel::query()->whereKey($approval->id)
                 ->where('status', ApprovalStatus::Approved->value)
                 ->where('binding', $data->binding)
@@ -47,15 +47,11 @@ final class ConsumeApprovalAction extends Action
                 throw ApprovalFailedException::invalid(__('guardian::guardian.approval_used'), ApprovalPayload::of($approval->refresh()));
             }
 
-            $approval->refresh();
-            $result = $work();
-            $this->trail->record($approval, ApprovalEventType::Consumed);
-
-            return $result;
+            $this->trail->record($approval->refresh(), ApprovalEventType::Consumed);
         });
 
         ApprovalConsumedActionEvent::dispatch($approval);
 
-        return new ApprovalOutcome($approval, $result);
+        return $approval;
     }
 }

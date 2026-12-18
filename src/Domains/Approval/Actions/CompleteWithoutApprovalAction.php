@@ -4,10 +4,8 @@ declare(strict_types=1);
 
 namespace RefactorCircus\Guardian\Domains\Approval\Actions;
 
-use Closure;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Support\Facades\DB;
-use RefactorCircus\Guardian\Domains\Approval\Data\ApprovalOutcome;
 use RefactorCircus\Guardian\Domains\Approval\Data\CompleteWithoutApprovalData;
 use RefactorCircus\Guardian\Domains\Approval\Enums\ApprovalEventType;
 use RefactorCircus\Guardian\Domains\Approval\Enums\ApprovalStatus;
@@ -23,18 +21,20 @@ use RefactorCircus\Keystone\Actions\Action;
  * (criteria 19 to 21): `bypassed` when staff with
  * `guardian.approvals.bypass` act for another user, `skipped` when the
  * holder opted out (with the consent and notice version). The record, its
- * trail entry, the security log entry and the work share one transaction.
- * Called by the gate.
+ * trail entry and the security log entry commit in one short transaction
+ * before the action's work runs, outside any transaction of Guardian's;
+ * RecordApprovalOutcomeAction records how the work went. Called by the
+ * gate.
  */
 final class CompleteWithoutApprovalAction extends Action
 {
     public function __construct(private readonly ApprovalTrail $trail) {}
 
-    protected function handle(Authenticatable $holder, CompleteWithoutApprovalData $data, Closure $work, ?Authenticatable $actor = null): ApprovalOutcome
+    protected function handle(Authenticatable $holder, CompleteWithoutApprovalData $data, ?Authenticatable $actor = null): ApprovalModel
     {
         ApprovalCompletingActionEvent::dispatch($data);
 
-        [$approval, $result] = DB::transaction(function () use ($holder, $data, $work, $actor): array {
+        $approval = DB::transaction(function () use ($holder, $data, $actor): ApprovalModel {
             $approval = ApprovalModel::query()->create([
                 'action' => $data->action,
                 'holder_id' => (string) UserKeys::of($holder),
@@ -57,11 +57,11 @@ final class CompleteWithoutApprovalAction extends Action
                 array_filter(['consent_id' => $data->consentId, 'notice_version' => $data->noticeVersion]),
             );
 
-            return [$approval, $work()];
+            return $approval;
         });
 
         ApprovalCompletedActionEvent::dispatch($approval);
 
-        return new ApprovalOutcome($approval, $result);
+        return $approval;
     }
 }

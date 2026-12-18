@@ -10,17 +10,18 @@ use RefactorCircus\Guardian\Domains\Approval\Actions\ApproveApprovalAction;
 use RefactorCircus\Guardian\Domains\Approval\Actions\CancelApprovalAction;
 use RefactorCircus\Guardian\Domains\Approval\Actions\CompleteWithoutApprovalAction;
 use RefactorCircus\Guardian\Domains\Approval\Actions\ConsumeApprovalAction;
+use RefactorCircus\Guardian\Domains\Approval\Actions\RecordApprovalOutcomeAction;
 use RefactorCircus\Guardian\Domains\Approval\Actions\RequestApprovalAction;
 use RefactorCircus\Guardian\Domains\Approval\Actions\SendApprovalChallengeAction;
 use RefactorCircus\Guardian\Domains\Approval\Contracts\ApprovalDefinition;
 use RefactorCircus\Guardian\Domains\Approval\Contracts\ApprovalRequirement;
 use RefactorCircus\Guardian\Domains\Approval\Data\ApprovalAnswer;
-use RefactorCircus\Guardian\Domains\Approval\Data\ApprovalOutcome;
 use RefactorCircus\Guardian\Domains\Approval\Data\ApproveApprovalData;
 use RefactorCircus\Guardian\Domains\Approval\Data\CancelApprovalData;
 use RefactorCircus\Guardian\Domains\Approval\Data\CompleteWithoutApprovalData;
 use RefactorCircus\Guardian\Domains\Approval\Data\ConsumeApprovalData;
 use RefactorCircus\Guardian\Domains\Approval\Data\PendingApproval;
+use RefactorCircus\Guardian\Domains\Approval\Data\RecordApprovalOutcomeData;
 use RefactorCircus\Guardian\Domains\Approval\Data\RequestApprovalData;
 use RefactorCircus\Guardian\Domains\Approval\Data\SendApprovalChallengeData;
 use RefactorCircus\Guardian\Domains\Approval\Enums\ApprovalMode;
@@ -35,6 +36,7 @@ use RefactorCircus\Guardian\Domains\Approval\Support\ApprovalPayload;
 use RefactorCircus\Guardian\Domains\Approval\Support\ApprovalSettings;
 use RefactorCircus\Guardian\Domains\TwoFactor\Support\UserKeys;
 use RefactorCircus\Keystone\Authorization\Contracts\Permissions;
+use Throwable;
 
 /**
  * The approval gate (D-001, criteria 1 to 7, 19 to 21): decides whether a
@@ -45,9 +47,17 @@ use RefactorCircus\Keystone\Authorization\Contracts\Permissions;
  * out (under `optional_opt_out`, with opt-outs on and the current notice
  * accepted) runs it, recorded as skipped; otherwise the caller's answer is
  * checked against an approval bound to this exact action, or one is asked
- * for. The work runs only inside the consuming transaction. Do not call
- * it inside a database transaction: a 403 asking for approval would roll
- * back the approval it asked for.
+ * for.
+ *
+ * Running is three steps, never one transaction: the approval is used (or
+ * the bypass or skip recorded) and committed; the work runs, outside any
+ * transaction Guardian opens, so its side effects (a payment provider's
+ * call, a message) are never "undone" by a rollback that leaves the
+ * approval reusable; then the outcome, `completed` or `work_failed`, is
+ * recorded. A failed run leaves the approval used: it is never replayed.
+ * Callers that want their own database writes atomic wrap them in their own
+ * transaction inside the work, and call `run()` outside theirs (a 403 asking
+ * for approval would otherwise roll back the approval it asked for).
  */
 final class ApprovalGate
 {
@@ -70,20 +80,36 @@ final class ApprovalGate
      */
     public function run(string $action, Authenticatable $holder, array $parameters, Closure $work, ?ApprovalAnswer $answer = null, ?Authenticatable $actor = null): mixed
     {
-        $outcome = $this->decide($action, $holder, $parameters, $work, $answer, $actor);
+        $approval = $this->decide($action, $holder, $parameters, $answer, $actor);
 
-        return $outcome === null ? $work() : $outcome->result;
+        if ($approval === null) {
+            return $work();
+        }
+
+        try {
+            $result = $work();
+        } catch (Throwable $exception) {
+            $this->recordOutcome($approval, new RecordApprovalOutcomeData(RecordApprovalOutcomeData::WORK_FAILED, $exception::class));
+
+            throw $exception;
+        }
+
+        $this->recordOutcome($approval, new RecordApprovalOutcomeData(RecordApprovalOutcomeData::COMPLETED));
+
+        return $result;
     }
 
     /**
-     * The approval the action ran under, or null when it ran ungated (the
-     * kill switch or an `off` requirement): call `$work` yourself then.
+     * The approval the action may run under, already used and committed (or
+     * the bypass or skip already recorded), or null when it runs ungated
+     * (the kill switch or an `off` requirement). The caller runs the work
+     * next and records its outcome.
      *
      * @param  array<string, mixed>  $parameters
      *
      * @throws ApprovalException
      */
-    public function decide(string $action, Authenticatable $holder, array $parameters, Closure $work, ?ApprovalAnswer $answer = null, ?Authenticatable $actor = null): ?ApprovalOutcome
+    public function decide(string $action, Authenticatable $holder, array $parameters, ?ApprovalAnswer $answer = null, ?Authenticatable $actor = null): ?ApprovalModel
     {
         $definition = $this->definitions->get($action);
 
@@ -104,13 +130,13 @@ final class ApprovalGate
         $binding = ApprovalBinding::of($action, $holderKey, $title, $summary, $parameters);
 
         if ($actor !== null && $actorKey !== $holderKey && $definition->allowsStaffBypass() && $this->mayBypass($actor)) {
-            return app(CompleteWithoutApprovalAction::class)->execute($holder, new CompleteWithoutApprovalData($action, $title, $summary, $binding, ApprovalStatus::Bypassed), $work, $actor);
+            return app(CompleteWithoutApprovalAction::class)->execute($holder, new CompleteWithoutApprovalData($action, $title, $summary, $binding, ApprovalStatus::Bypassed), $actor);
         }
 
         $consent = $actorKey === $holderKey && $rule->mode === ApprovalMode::OptionalOptOut ? $this->consent($definition, $holderKey) : null;
 
         if ($consent !== null) {
-            return app(CompleteWithoutApprovalAction::class)->execute($holder, new CompleteWithoutApprovalData($action, $title, $summary, $binding, ApprovalStatus::Skipped, $consent->id, $consent->notice_version), $work, $holder);
+            return app(CompleteWithoutApprovalAction::class)->execute($holder, new CompleteWithoutApprovalData($action, $title, $summary, $binding, ApprovalStatus::Skipped, $consent->id, $consent->notice_version), $holder);
         }
 
         $answer ??= new ApprovalAnswer;
@@ -142,7 +168,7 @@ final class ApprovalGate
             app(ApproveApprovalAction::class)->execute($holder, $approval, new ApproveApprovalData($answer->code, $answer->assertion));
         }
 
-        return app(ConsumeApprovalAction::class)->execute($approval, new ConsumeApprovalData($binding), $work);
+        return app(ConsumeApprovalAction::class)->execute($approval, new ConsumeApprovalData($binding));
     }
 
     /**
@@ -172,6 +198,20 @@ final class ApprovalGate
             : app(RequestApprovalAction::class)->execute($holder, new RequestApprovalData($definition->key(), $title, $summary, $binding, $answer->method), $actor);
 
         throw $this->required($pending, $forSomeoneElse);
+    }
+
+    /**
+     * Record how the work went. A failure to record it is reported, never
+     * thrown: the work already ran, and its result or its own exception is
+     * what the caller must see.
+     */
+    private function recordOutcome(ApprovalModel $approval, RecordApprovalOutcomeData $data): void
+    {
+        try {
+            app(RecordApprovalOutcomeAction::class)->execute($approval, $data);
+        } catch (Throwable $exception) {
+            report($exception);
+        }
     }
 
     private function required(PendingApproval $pending, bool $forSomeoneElse): ApprovalRequiredException

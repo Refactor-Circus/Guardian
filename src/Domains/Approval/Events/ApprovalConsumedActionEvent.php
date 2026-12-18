@@ -10,7 +10,7 @@ use RefactorCircus\Guardian\Domains\Approval\Models\ApprovalModel;
 use RefactorCircus\Keystone\Contracts\ActionFinishedEvent;
 
 /**
- * An approval was used and its action ran, in the same transaction.
+ * An approval was used: consumed and committed, before its action runs.
  */
 final class ApprovalConsumedActionEvent implements ActionFinishedEvent
 {

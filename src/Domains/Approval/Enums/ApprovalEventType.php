@@ -20,6 +20,8 @@ enum ApprovalEventType: string
     case Bypassed = 'bypassed';
     case Skipped = 'skipped';
     case Consumed = 'consumed';
+    case Completed = 'completed';
+    case WorkFailed = 'work_failed';
     case RateLimited = 'rate_limited';
 
     /**

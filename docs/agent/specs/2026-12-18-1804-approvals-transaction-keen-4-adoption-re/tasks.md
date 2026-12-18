@@ -14,9 +14,9 @@ depends on: 1
 files: composer.json, config/guardian.php, src/Domains/SecurityEvent/routes.php, src/Mcp/GuardianServer.php, src/Domains/TwoFactor/TwoFactorServiceProvider.php, src/Domains/Approval/ApprovalServiceProvider.php, tests/Feature/KeenTest.php, tests/Feature/ConfigTest.php, tests/Feature/ComposerTest.php
 criteria: 11, 12, 13, 14, 15, 16, 17
 
-- [ ] 2.1 Write tests: history route and tool follow the flags; per-model redaction keeps secrets out of approvals' and destinations' audit entries
-- [ ] 2.2 Require keen ^4.0, add the `keen` config section, register the route and tool, switch to redactFor()
-- [ ] 2.3 Run composer test:unit; all green
+- [x] 2.1 Write tests: history route and tool follow the flags; per-model redaction keeps secrets out of approvals' and destinations' audit entries
+- [x] 2.2 Require keen ^4.0, add the `keen` config section, register the route and tool, switch to redactFor()
+- [x] 2.3 Run composer test:unit; all green
 
 ## Group 3: Housekeeping, docs and generated files
 depends on: 2

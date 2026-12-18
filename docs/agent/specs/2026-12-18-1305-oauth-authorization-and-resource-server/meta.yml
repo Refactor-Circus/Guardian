@@ -1,4 +1,10 @@
 id: 2026-12-18-1305-oauth-authorization-and-resource-server
 title: 'OAuth authorization and resource server'
-status: shaping
+status: approved
 created: '2026-12-18 13:05'
+standards:
+  refactor-circus/standards:
+    version: dev-main
+    reference: d295e8d37ff0
+runs:
+  - { workflow: direct, result: approved, date: 2026-12-18, note: 'shaped, specified and built from the orchestrator brief; spec review not in the requested chain, S-decisions pending owner review' }

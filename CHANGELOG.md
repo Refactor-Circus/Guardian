@@ -5,6 +5,7 @@
 ### Changed
 
 - **Guardian no longer loads its migrations; applications publish them.** The service provider registers no migration path, the Roster-backed ones (`database/migrations/roster`) included. `php artisan vendor:publish --tag="guardian-migrations"` copies them flat into `database/migrations` (with Roster installed, the SSO, SCIM and upgrade migrations too, and never as a `roster/` subfolder), then `php artisan migrate`. The new `guardian-roster-migrations` tag publishes only the Roster-backed ones, while Roster is installed.
+- Require `refactor-circus/keen` `^3.1`, up from `^3.0`. Keen 3.1 no longer loads its migrations either: publish them with `php artisan vendor:publish --tag="keen-migrations"` before Guardian's, then `php artisan migrate`.
 - Require `laravel/mcp` `^1.3`, up from its earlier minimum: past both fixed advisories (the OAuth redirect, fixed in 1.0.1, and the client redirect SSRF, fixed in 1.2.1).
 
 ### Fixed

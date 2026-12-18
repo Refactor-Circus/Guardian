@@ -133,6 +133,29 @@
           "methods": "Methods",
           "grace_days": "Grace days"
         }
+      },
+      "approvals": {
+        "title": "Action approvals",
+        "empty": "No approvals found.",
+        "any_status": "Any status",
+        "asked_by": "asked by {actor}",
+        "statuses": {
+          "pending": "Pending",
+          "approved": "Approved",
+          "consumed": "Consumed",
+          "denied": "Denied",
+          "expired": "Expired",
+          "cancelled": "Cancelled",
+          "bypassed": "Bypassed",
+          "skipped": "Skipped"
+        },
+        "fields": {
+          "title": "Action",
+          "holder": "Holder",
+          "method": "Method",
+          "status": "Status",
+          "created_at": "Asked"
+        }
       }
     }
   }

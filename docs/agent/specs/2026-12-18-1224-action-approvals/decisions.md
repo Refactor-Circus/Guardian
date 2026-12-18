@@ -37,6 +37,7 @@ Final answers recorded during the build. The owner was not available to ask; eac
 - Rationale: decided during build, pending owner review. Guardian's screen keys must match Atrium's own fixture (`@refactor-circus/atrium/fixtures/integrations/guardian.json`, in the Atrium repo), which this job may not change. A draft staff screen is kept outside the repo for the follow-up in Atrium.
 - Date: 2026-12-18
 - Raised by: build agent
+- Resolved 2026-12-18 (suite 4.0 integration): Atrium's fixture now has `guardian.approvals`, so the staff screen landed from `drafts/atrium-approvals/` as `guardian.approvals` at `/guardian/approvals` ("Action approvals", Security nav sort 70). The security screen's section stays for the holder's own approvals.
 
 ## D-017: Phpstan analyses `tests/Fixtures/Approvals`
 - Choice: the path is added to `phpstan.neon.dist`.

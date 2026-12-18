@@ -1,7 +1,7 @@
 import { t as e } from "./GuardianErrors-mhgGBfyk.js";
 import { t } from "./GuardianPager-DnfHQ8Kk.js";
 import { i as n, n as r } from "./access-Ea_ryMId.js";
-import { a as i, s as a } from "./admin-BWJ91Hgg.js";
+import { c as i, o as a } from "./admin-CHqsLXw3.js";
 import { t as o } from "./GuardianState-DytBr9ih.js";
 import { d as s, f as c, i as l, o as u } from "./guardian-BXKFb2X7.js";
 import { AtriumIntegrationScreen as d, AtriumState as ee, useAtriumScreen as f, useHead as p } from "@refactor-circus/atrium";
@@ -20,7 +20,7 @@ var I = {
 	setup(b) {
 		let { t: H } = F(), U = s(), W = s();
 		p({ title: () => H("guardian.admin.ip_rules.title") });
-		let { data: G } = f("guardian.ip-rules"), K = m(() => a(G.value?.data.options)), q = C(1), J = m(() => ({
+		let { data: G } = f("guardian.ip-rules"), K = m(() => i(G.value?.data.options)), q = C(1), J = m(() => ({
 			per_page: 25,
 			...q.value > 1 ? { page: q.value } : {}
 		})), { client: Y, data: X, pending: ie, failed: ae, status: oe, reload: Z } = c(async (e) => u(await e.GET("/ip-rules", { params: { query: J.value } })), J), se = m(() => X.value?.data ?? []), Q = m(() => n(X.value)), ce = m(() => [
@@ -61,7 +61,7 @@ var I = {
 				cidr: $.cidr.trim(),
 				action: $.action,
 				description: r($.description),
-				expires_at: i($.expires)
+				expires_at: a($.expires)
 			};
 			await U.run(async () => u(await Y.POST("/ip-rules", { body: e }))) && (Object.assign($, {
 				cidr: "",

@@ -2,6 +2,8 @@
 
 ## [Unreleased](https://github.com/Refactor-Circus/Guardian/compare/v3.1.0...HEAD)
 
+To be released as v4.0.0, a major release: Guardian moves to Keystone 4 and Keen 4, adds the OAuth layer and action approvals. See [UPGRADE.md](UPGRADE.md).
+
 ### Added
 
 - **OAuth resource server.** A registry of protected resources (Guardian's API and MCP server, configured ones, and `Guardian::protectResource()`), each with RFC 9728 metadata at `/.well-known/oauth-protected-resource/{path}`, and the `guardian.resource[:{key}[,{scope}...]]` middleware: it checks an access token's signature (local JWKS, `jwt`) or asks the authorization server (RFC 7662, `introspection`), its expiry, issuer, audience and scopes, and answers 401/403 with `WWW-Authenticate: Bearer resource_metadata=...`. Config: `guardian.resource_server`.
@@ -11,6 +13,7 @@
 - Requires `lcobucci/jwt` `^5.3` directly (already installed through Passport).
 - Action approvals (transaction authorization): `Approvals::define()` and `Approvals::run()` gate an action on its holder's approval, bound to an HMAC of the action's RFC 8785 canonical content and used once. Passkey (transaction-bound challenge), authenticator app, email and SMS methods; approval policies by action, role and scope; staff bypass (`guardian.approvals.bypass`) and holder opt-outs, both recorded; send and failure caps; an append-only trail and security log entries; RFC 9457 problem responses. Routes `guardian.approvals.*`, `guardian.approval-policies.*`, `guardian.me.approvals.index`, `guardian.me.approval-opt-outs.*` and `guardian.me.destinations.*`; 14 MCP tools and the `RequiresApproval` concern for host tools; abilities `guardian.approvals.view`, `guardian.approvals.bypass` and `guardian.approval-policies.manage`; the `approvals` config section and six tables.
 - Verified destinations: a user proves an email address or phone number for approval codes without enabling two-factor (`me/destinations`), with `DestinationVerifiedActionEvent` and `DestinationRemovedActionEvent` for mirrors.
+- An "Action approvals" screen in Guardian's Atrium module (`guardian.approvals`, `/guardian/approvals`, Security nav sort 70): every holder's approvals, newest first, filtered by status, read-only. Its tests cover the WCAG 2.2 AA checks a component test can make.
 - SMS delivery: the default `OneTimeCodeChannel` texts codes through `delivery.sms.driver` (`twilio`, over Twilio's REST API with Laravel's HTTP client, or a class implementing `SmsTransport`), rerouted to `delivery.sms.debug_to` outside production. `DescribedOneTimeCodeChannel` sends a code with what it approves.
 
 ### Changed
@@ -20,6 +23,9 @@
 - `Approvals::run()` no longer runs the protected work inside the transaction that uses the approval: it uses the approval and commits that, runs the work outside any transaction of Guardian's, then records the outcome (`end_reason` `completed` or `work_failed`, trail entries `completed` / `work_failed` with the exception's class only, `RecordApprovalOutcomeAction` and its `ApprovalOutcomeRecording`/`RecordedActionEvent`). A failed run leaves the approval used and is never replayed. Staff bypasses and opt-out skips follow the same steps. `ApprovalGate::decide()` returns the approval and no longer takes the work; `ApprovalOutcome` is gone.
 - **Requires `refactor-circus/keen` `^4.0`.** Guardian declares its own history: `Keen::historyRoutes('guardian')` in its route group and `Keen::historyTools('guardian')` on `GuardianServer`, behind the new `keen.history.routes` / `keen.history.mcp` config (`GUARDIAN_KEEN_HISTORY_ROUTES`, `GUARDIAN_KEEN_HISTORY_MCP`, on by default, strict booleans). Redaction is per model (`AuditHooks::redactFor()`) instead of the removed global `redact()`.
 - `php artisan guardian:prune-oauth-resources` deletes the resource bindings of expired OAuth codes and tokens; Guardian schedules it daily while `oauth.enabled` is on (`oauth.prune.schedule`).
+- **Requires `refactor-circus/keystone` `^4.0`**, and develops against `refactor-circus/roster` `^4.0` (still optional, for SSO and SCIM). Keystone 4 lets no package add tools to another package's MCP server; Guardian's server already declared its own.
+- `dev-main` is now aliased to `4.0.x-dev`, so the suite's `^4.0` constraints resolve `main`.
+- The Atrium module builds against the Atrium 4 SDK, whose fixture has all 17 Guardian screens and 11 nav items.
 - Every test case base refuses stray HTTP requests (`Http::preventStrayRequests()`), in every suite.
 ## [v3.1.0](https://github.com/Refactor-Circus/Guardian/compare/v3.0.2...v3.1.0) - 2026-12-18
 

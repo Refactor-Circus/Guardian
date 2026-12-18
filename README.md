@@ -353,7 +353,7 @@ It exports `createGuardianClient`, `GuardianClient`, `GuardianClientOptions` and
 
 ## Atrium module
 
-Guardian ships its Atrium front end as a JavaScript module: its pages (security, where a user also approves or refuses the actions waiting for them, two-factor setup and challenge, roles, permissions, role assignments, users, SSO connections, the security log, lockouts, IP rules, the password policy and two-factor policies) and its tabs on Roster's screens. It is built into `dist/atrium/` (committed, so hosts never run Node) and declared in `composer.json`:
+Guardian ships its Atrium front end as a JavaScript module: its pages (security, where a user also approves or refuses the actions waiting for them, two-factor setup and challenge, roles, permissions, role assignments, users, SSO connections, the security log, lockouts, IP rules, OAuth clients, action approvals (staff's read-only list of every holder's approvals), the password policy and two-factor policies) and its tabs on Roster's screens. It is built into `dist/atrium/` (committed, so hosts never run Node) and declared in `composer.json`:
 
 ```json
 "extra": {
@@ -368,7 +368,7 @@ Guardian ships its Atrium front end as a JavaScript module: its pages (security,
 
 With Atrium v2 installed (2.1 or later: the module is built against the Atrium 2.1 SDK, shared module API `2.0`, which Atrium 2.0 refuses), `php artisan atrium:discover` finds it and Atrium injects the script and stylesheet into its page while the `guardian` integration is active. Guardian has no Composer dependency on Atrium and no PHP of its own knows it.
 
-Guardian declares its integration in a static JSON manifest, `atrium/src/integration.json` (validated against Atrium's schema and copied to `dist/atrium/integration.json` by the build): the `guardian.atrium` feature, the nine Security nav items, its screens (with options read from `guardian.tokens.*`, `guardian.ip_rules.mode` and the scope-type map, `atrium.integrations.guardian.scope_types` falling back to `guardian.adopt.scope_types`), and the tabs and section it adds to Roster's screens (`guardian.access`, `guardian.user-security`, `guardian.sso`, `guardian.scim`, and the `guardian.sso-identities` aside; a host moves them with `atrium.integrations.guardian.screens`). To change what Guardian declares, edit `atrium/src/integration.json` and rebuild.
+Guardian declares its integration in a static JSON manifest, `atrium/src/integration.json` (validated against Atrium's schema and copied to `dist/atrium/integration.json` by the build): the `guardian.atrium` feature, the eleven Security nav items, its screens (with options read from `guardian.tokens.*`, `guardian.ip_rules.mode` and the scope-type map, `atrium.integrations.guardian.scope_types` falling back to `guardian.adopt.scope_types`), and the tabs and section it adds to Roster's screens (`guardian.access`, `guardian.user-security`, `guardian.sso`, `guardian.scim`, and the `guardian.sso-identities` aside; a host moves them with `atrium.integrations.guardian.screens`). To change what Guardian declares, edit `atrium/src/integration.json` and rebuild.
 
 Contributors edit the Vue sources in `atrium/` (not in the dist archive) and rebuild with pnpm:
 

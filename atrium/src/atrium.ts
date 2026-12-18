@@ -64,6 +64,7 @@ export const screens: Record<string, string> = {
   'guardian.lockouts': 'guardian-lockouts',
   'guardian.ip-rules': 'guardian-ip-rules',
   'guardian.oauth-clients': 'guardian-oauth-clients',
+  'guardian.approvals': 'guardian-approvals',
   'guardian.two-factor-policies': 'guardian-two-factor-policies',
   'guardian.password-policy': 'guardian-password-policy',
   'guardian.sso-connection': 'guardian-sso-connections-connection'

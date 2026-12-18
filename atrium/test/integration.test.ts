@@ -11,13 +11,6 @@ import fixture from '@refactor-circus/atrium/fixtures/integrations/guardian.json
  * settings panel or search source (D-057).
  */
 
-/**
- * Screens `src/integration.json` declares that the Atrium SDK's fixture, a
- * snapshot taken at the pinned Atrium commit, does not have yet: drop each
- * once Atrium's fixture is regenerated from this manifest.
- */
-const AWAITING_FIXTURE = ['guardian.oauth-clients']
-
 /** The name Nuxt gives the page at a declared path: `/guardian/roles/:role` is `guardian-roles-role`. */
 function routeNameFor(path: string): string {
   return path.slice(1).split('/').map(part => part.replace(/^:/, '')).join('-')
@@ -55,8 +48,8 @@ describe('the guardian screens map', () => {
   it('has an entry for every screen key in the fixture, and no other', () => {
     const declared = fixture.screens.map(screen => screen.key)
 
-    expect(Object.keys(screens).sort()).toEqual([...declared, ...AWAITING_FIXTURE].sort())
-    expect(declared).toHaveLength(15)
+    expect(Object.keys(screens).sort()).toEqual([...declared].sort())
+    expect(declared).toHaveLength(17)
   })
 
   it('names, for each screen, the page at its declared path', () => {
@@ -76,7 +69,7 @@ describe('the guardian screens map', () => {
 })
 
 describe('the guardian declarations', () => {
-  it('declares nine nav items in one Security group, under /guardian/', () => {
+  it('declares eleven nav items in one Security group, under /guardian/', () => {
     expect(fixture.navigation.map(item => item.link?.path)).toEqual([
       '/guardian/security',
       '/guardian/roles',
@@ -86,7 +79,9 @@ describe('the guardian declarations', () => {
       '/guardian/lockouts',
       '/guardian/ip-rules',
       '/guardian/two-factor-policies',
-      '/guardian/password-policy'
+      '/guardian/password-policy',
+      '/guardian/oauth-clients',
+      '/guardian/approvals'
     ])
 
     expect(new Set(fixture.navigation.map(item => item.group))).toEqual(new Set(['Security']))

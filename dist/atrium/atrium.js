@@ -890,6 +890,29 @@ var _e = {
 			methods: "Methods",
 			grace_days: "Grace days"
 		}
+	},
+	approvals: {
+		title: "Action approvals",
+		empty: "No approvals found.",
+		any_status: "Any status",
+		asked_by: "asked by {actor}",
+		statuses: {
+			pending: "Pending",
+			approved: "Approved",
+			consumed: "Consumed",
+			denied: "Denied",
+			expired: "Expired",
+			cancelled: "Cancelled",
+			bypassed: "Bypassed",
+			skipped: "Skipped"
+		},
+		fields: {
+			title: "Action",
+			holder: "Holder",
+			method: "Method",
+			status: "Status",
+			created_at: "Asked"
+		}
 	}
 } } }, Xe = { guardian: { security: {
 	title: "My security",
@@ -1130,14 +1153,19 @@ var _e = {
 	load_failed: "Guardian could not be loaded."
 } } }, et = [
 	{
+		path: "/guardian/approvals",
+		name: "guardian-approvals",
+		component: () => import("./chunks/approvals-b0x_MuN-.js")
+	},
+	{
 		path: "/guardian/ip-rules",
 		name: "guardian-ip-rules",
-		component: () => import("./chunks/ip-rules-COPOjhe8.js")
+		component: () => import("./chunks/ip-rules-vt9mOf2j.js")
 	},
 	{
 		path: "/guardian/lockouts",
 		name: "guardian-lockouts",
-		component: () => import("./chunks/lockouts-D5n08Ykc.js")
+		component: () => import("./chunks/lockouts-BB4Q3yzw.js")
 	},
 	{
 		path: "/guardian/oauth-clients",
@@ -1172,12 +1200,12 @@ var _e = {
 	{
 		path: "/guardian/security-events/:event",
 		name: "guardian-security-events-event",
-		component: () => import("./chunks/_event_-Coi8pYqJ.js")
+		component: () => import("./chunks/_event_-VYvT_LYL.js")
 	},
 	{
 		path: "/guardian/security-events",
 		name: "guardian-security-events",
-		component: () => import("./chunks/security-events-C_u3AngW.js")
+		component: () => import("./chunks/security-events-KTwIvaJ4.js")
 	},
 	{
 		path: "/guardian/security",
@@ -1192,7 +1220,7 @@ var _e = {
 	{
 		path: "/guardian/two-factor-policies",
 		name: "guardian-two-factor-policies",
-		component: () => import("./chunks/two-factor-policies-mWVpnfVz.js")
+		component: () => import("./chunks/two-factor-policies-DaJqHjkH.js")
 	},
 	{
 		path: "/guardian/two-factor/challenge",
@@ -1225,6 +1253,7 @@ var _e = {
 	"guardian.lockouts": "guardian-lockouts",
 	"guardian.ip-rules": "guardian-ip-rules",
 	"guardian.oauth-clients": "guardian-oauth-clients",
+	"guardian.approvals": "guardian-approvals",
 	"guardian.two-factor-policies": "guardian-two-factor-policies",
 	"guardian.password-policy": "guardian-password-policy",
 	"guardian.sso-connection": "guardian-sso-connections-connection"

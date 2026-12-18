@@ -1,5 +1,9 @@
 # Upgrade guide
 
+## Upgrading to 4.0 from 3.x
+
+Guardian 4 requires `refactor-circus/keystone` `^4.0` and `refactor-circus/keen` `^4.0`, and SSO and SCIM need `refactor-circus/roster` `^4.0`. Upgrade the suite packages you use together, once each has its Keystone 4 release: `composer require refactor-circus/guardian:^4.0 refactor-circus/keystone:^4.0 refactor-circus/keen:^4.0` (add `refactor-circus/roster:^4.0` with SSO or SCIM). Keystone 4 lets no package add tools to another package's MCP server; Guardian's tools are unchanged. Then follow the two sections below.
+
 ## Unreleased: Keen 4, and approvals that never run inside Guardian's transaction
 
 - Require `refactor-circus/keen` `^4.0` with Guardian. Guardian keeps serving its history (`GET {prefix}/history`, `guardian.history.index`, and `list-guardian-history-tool`) under the same rule (`guardian.security.view` for the whole history, a record's `view` policy for its own, `viewAny` for a gone record's class): it now declares them itself. To serve neither, set `guardian.keen.history.routes` and `guardian.keen.history.mcp` (`GUARDIAN_KEEN_HISTORY_ROUTES`, `GUARDIAN_KEEN_HISTORY_MCP`) to false instead of adding `guardian` to Keen's removed `keen.history.except`, and re-run `php artisan route:cache`. Add the `keen` section to a published `config/guardian.php`.

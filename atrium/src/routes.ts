@@ -6,6 +6,7 @@ import type { RouteRecordRaw } from 'vue-router'
  * `{pkg}-runs-run`), which the screen declarations name.
  */
 export const routes: RouteRecordRaw[] = [
+  { path: '/guardian/approvals', name: 'guardian-approvals', component: () => import('./pages/approvals/index.vue') },
   { path: '/guardian/ip-rules', name: 'guardian-ip-rules', component: () => import('./pages/ip-rules/index.vue') },
   { path: '/guardian/lockouts', name: 'guardian-lockouts', component: () => import('./pages/lockouts/index.vue') },
   { path: '/guardian/oauth-clients', name: 'guardian-oauth-clients', component: () => import('./pages/oauth-clients/index.vue') },

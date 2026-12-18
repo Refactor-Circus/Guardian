@@ -85,7 +85,7 @@ describe('composer.json', function (): void {
         expect($composer['require']['refactor-circus/keen'] ?? null)->toBe('^4.0')
             ->and($requireDev)->not->toHaveKey('refactor-circus/keen');
 
-        foreach (['roster' => '^3.0', 'ringside' => 'dev-main', 'standards' => 'dev-main'] as $package => $constraint) {
+        foreach (['roster' => '^4.0', 'ringside' => 'dev-main', 'standards' => 'dev-main'] as $package => $constraint) {
             expect($requireDev['refactor-circus/'.$package] ?? null)->toBe($constraint, 'refactor-circus/'.$package);
         }
 

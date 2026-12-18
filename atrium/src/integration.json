@@ -76,6 +76,13 @@
       "icon": "i-lucide-app-window",
       "group": "Security",
       "sort": 69
+    },
+    {
+      "label": "Action approvals",
+      "path": "/guardian/approvals",
+      "icon": "i-lucide-badge-check",
+      "group": "Security",
+      "sort": 70
     }
   ],
   "screens": [
@@ -270,6 +277,11 @@
       "key": "guardian.sso-connection",
       "kind": "detail",
       "path": "/guardian/sso-connections/:connection"
+    },
+    {
+      "key": "guardian.approvals",
+      "kind": "list",
+      "path": "/guardian/approvals"
     }
   ],
   "hooks": [

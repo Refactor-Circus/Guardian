@@ -282,7 +282,7 @@ it('says in CLAUDE.md\'s role in the suite that Keen is required and standalone 
     $role = (string) guardianDocSection(guardianDoc('CLAUDE.md'), 'Role in the suite');
 
     expect(guardianDocLinesWith($role, ['requires', 'refactor-circus/keen']))->not->toBe([])
-        ->and($role)->toContain('Guardian v3', 'Standalone (no Roster)', '`list-guardian-history-tool`', 'Keen::authorizeHistory');
+        ->and($role)->toContain('Guardian v4', 'Standalone (no Roster)', '`list-guardian-history-tool`', 'Keen::authorizeHistory');
 });
 
 it('documents the OAuth servers and how they sit beside laravel/mcp', function (string $file): void {

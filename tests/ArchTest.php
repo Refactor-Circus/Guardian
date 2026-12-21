@@ -88,7 +88,7 @@ arch('tables are named through Tables, never as literals')
     ->expect(fn (): array => Arch::literalTableNames(
         [...array_values(array_filter(
             phpFiles(__DIR__.'/../src'),
-            fn (string $path): bool => ! str_ends_with($path, 'Support/Tables.php'),
+            fn (string $path): bool => ! str_ends_with(str_replace('\\', '/', $path), 'Support/Tables.php'),
         )), ...phpFiles(__DIR__.'/../database/migrations')],
         array_values(Tables::DEFAULTS),
     ))

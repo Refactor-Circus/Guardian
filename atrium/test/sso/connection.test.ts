@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import Page from '../../src/pages/sso-connections/[connection].vue'
-import { settle } from '@refactor-circus/atrium/testing'
+import { expectAccessible, settle } from '@refactor-circus/atrium/testing'
 import { mockPackageApi, reply, resetPackageApis, type PackageRoutes } from '@refactor-circus/atrium/testing'
 import { confirmWith, guardianCalls, guardianScreensApi, resetGuardianPages } from '../support'
 import { asResource, mountSso, oidc, saml, unmountSso } from './support'
@@ -64,6 +64,8 @@ describe('guardian.sso-connection', () => {
     expect((wrapper.find('[data-testid="guardian-sso-client_secret"]').element as HTMLInputElement).value).toBe('')
     expect(isChecked(wrapper, 'guardian-sso-jit')).toBe(true)
     expect(isChecked(wrapper, 'guardian-sso-enforced')).toBe(false)
+
+    await expectAccessible(wrapper)
   })
 
   it('updates the name, flags and settings, keeping a blank secret', async () => {
@@ -88,6 +90,8 @@ describe('guardian.sso-connection', () => {
       client_id: 'client-1'
     })
     expect(wrapper.find('[data-testid="guardian-sso-saved"]').exists()).toBe(true)
+
+    await expectAccessible(wrapper)
   })
 
   it('sends a new secret, and clears a blanked setting', async () => {
@@ -99,6 +103,8 @@ describe('guardian.sso-connection', () => {
     await settle()
 
     expect(guardianCalls('PATCH', '/sso-connections/{connection}')[0]?.body).toMatchObject({ client_secret: 'rotated', client_id: null })
+
+    await expectAccessible(wrapper)
   })
 
   it('edits a SAML connection\'s own settings, the certificate as a textarea', async () => {
@@ -120,6 +126,8 @@ describe('guardian.sso-connection', () => {
       entity_id: 'urn:acme',
       sso_url: 'https://idp.acme.test/sso'
     })
+
+    await expectAccessible(wrapper)
   })
 
   it('shows the field error of a 422', async () => {
@@ -130,17 +138,22 @@ describe('guardian.sso-connection', () => {
 
     expect(wrapper.text()).toContain('The issuer must be a valid URL.')
     expect(wrapper.find('[data-testid="guardian-sso-saved"]').exists()).toBe(false)
+
+    await expectAccessible(wrapper)
   })
 
   it('links back to the organization\'s SSO tab only while Roster is active', async () => {
     const alone = await mountPage()
     expect(alone.find('[data-testid="guardian-sso-back"]').exists()).toBe(false)
+    await expectAccessible(alone)
     unmountSso()
     resetPackageApis()
     clearAtriumData()
 
     const withRoster = await mountPage({}, true)
     expect(withRoster.find('[data-testid="guardian-sso-back"]').attributes('href')).toBe('/roster/organizations/acme?tab=guardian.sso')
+
+    await expectAccessible(withRoster)
   })
 
   it('deletes the connection once confirmed, then returns to the organization', async () => {
@@ -158,6 +171,8 @@ describe('guardian.sso-connection', () => {
     expect(confirm.mock.calls[0]?.[0]).toContain('Acme Okta')
     expect(guardianCalls('DELETE', '/sso-connections/{connection}')[0]?.path).toBe('/sso-connections/acme-okta')
     expect(navigate.mock.calls.map(call => call[0])).toEqual(['/roster/organizations/acme?tab=guardian.sso'])
+
+    await expectAccessible(wrapper)
   })
 
   it('goes home after a delete without Roster', async () => {
@@ -168,6 +183,8 @@ describe('guardian.sso-connection', () => {
     await settle()
 
     expect(navigate.mock.calls.map(call => call[0])).toEqual(['/'])
+
+    await expectAccessible(wrapper)
   })
 
   it('shows no access when the delete answers 403', async () => {
@@ -179,22 +196,29 @@ describe('guardian.sso-connection', () => {
 
     expect(wrapper.find('[data-testid="atrium-no-access"]').exists()).toBe(true)
     expect(navigate).not.toHaveBeenCalled()
+
+    await expectAccessible(wrapper)
   })
 
   it('shows no access on a 403 and not found on a 404', async () => {
     const denied = await mountPage({ 'GET /sso-connections/{connection}': reply(403) })
     expect(denied.find('[data-testid="atrium-no-access"]').exists()).toBe(true)
+    await expectAccessible(denied)
     unmountSso()
     resetPackageApis()
     clearAtriumData()
 
     const missing = await mountPage({ 'GET /sso-connections/{connection}': reply(404) }, false, 'nope')
     expect(missing.find('[data-testid="guardian-not-found"]').exists()).toBe(true)
+
+    await expectAccessible(missing)
   })
 
   it('never links a sign-in URL that is not http(s)', async () => {
     const wrapper = await mountPage({ 'GET /sso-connections/{connection}': { data: asResource({ ...oidc, sign_in_url: 'javascript:alert(1)' }) } })
 
     expect(wrapper.find('[data-testid="guardian-sso-test-sign-in"]').exists()).toBe(false)
+
+    await expectAccessible(wrapper)
   })
 })

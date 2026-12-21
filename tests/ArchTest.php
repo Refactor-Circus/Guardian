@@ -88,7 +88,7 @@ arch('tables are named through Tables, never as literals')
     ->expect(fn (): array => Arch::literalTableNames(
         [...array_values(array_filter(
             phpFiles(__DIR__.'/../src'),
-            fn (string $path): bool => ! str_ends_with($path, 'Support/Tables.php'),
+            fn (string $path): bool => ! str_ends_with(str_replace('\\', '/', $path), 'Support/Tables.php'),
         )), ...phpFiles(__DIR__.'/../database/migrations')],
         array_values(Tables::DEFAULTS),
     ))
@@ -124,6 +124,8 @@ arch('the new domains use nothing in Roster')
         'RefactorCircus\Guardian\Domains\Token',
         'RefactorCircus\Guardian\Domains\LoginProtection',
         'RefactorCircus\Guardian\Domains\SecurityEvent',
+        'RefactorCircus\Guardian\Domains\ResourceServer',
+        'RefactorCircus\Guardian\Domains\OAuth',
     ])
     ->not->toUse('RefactorCircus\Roster');
 
@@ -144,7 +146,15 @@ arch('only the Sanctum adapter uses Laravel\\Sanctum')
 arch('only the Passport adapter uses Laravel\\Passport')
     ->expect('RefactorCircus\Guardian')
     ->not->toUse('Laravel\Passport')
-    ->ignoring(['RefactorCircus\Guardian\Domains\Token\Drivers\PassportTokenDriver', 'RefactorCircus\Guardian\Tests']);
+    ->ignoring(['RefactorCircus\Guardian\Domains\Token\Drivers\PassportTokenDriver', 'RefactorCircus\Guardian\Domains\OAuth\Passport', 'RefactorCircus\Guardian\Tests']);
+
+// The OAuth authorization server is a Passport adapter (shape S1): only its
+// Passport namespace names Passport or league/oauth2-server, so the rest of
+// the OAuth domain and the resource server stay engine-agnostic.
+arch('only the Passport adapter uses League\\OAuth2\\Server')
+    ->expect('RefactorCircus\Guardian')
+    ->not->toUse('League\OAuth2\Server')
+    ->ignoring(['RefactorCircus\Guardian\Domains\OAuth\Passport', 'RefactorCircus\Guardian\Tests']);
 
 // v2 has no PHP UI (criterion 2): no PHP of Guardian's uses Atrium. Its
 // Atrium module is JavaScript only (atrium/, dist/atrium: AtriumModuleTest).

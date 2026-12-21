@@ -3,7 +3,7 @@ import Page from '../../src/pages/two-factor/challenge.vue'
 import { screens } from '../../src/atrium'
 import { guardianApiBase } from '../../src/components/two-factor/client'
 import { guardedRedirect } from '../../src/components/two-factor/guardian'
-import { settle, shell, withSetup } from '@refactor-circus/atrium/testing'
+import { expectAccessible, settle, shell, withSetup } from '@refactor-circus/atrium/testing'
 import { integrationEntry, mockPackageApi, reply, resetPackageApis, type PackageRoutes } from '@refactor-circus/atrium/testing'
 import { enabledStatus, guardianCalls, leakSurfaces, stubWebAuthn, totpMethod, unstubWebAuthn } from './support'
 import { useAtrium, useAtriumShellStore } from '@refactor-circus/atrium'
@@ -97,6 +97,8 @@ describe('guardian.two-factor-challenge', () => {
     expect(wrapper.html()).not.toContain('screen-key')
     expect(wrapper.findAll('[data-testid^="guardian-challenge-method-"]').map(button => button.attributes('data-testid')))
       .toEqual(['totp', 'email', 'sms', 'recovery'].map(method => `guardian-challenge-method-${method}`))
+
+    await expectAccessible(wrapper)
   })
 
   it('finds Guardian at a loaded shell\'s api_base, even an inactive one', async () => {
@@ -126,6 +128,8 @@ describe('guardian.two-factor-challenge', () => {
     expect(api).toHaveBeenCalledWith('/shell')
     // The first navigation to /settings loads its page, which takes a while.
     await vi.waitFor(() => expect(useRouter().currentRoute.value.fullPath).toBe('/settings?tab=profile'))
+
+    await expectAccessible(wrapper)
   })
 
   it.each(['email', 'sms'] as const)('sends a %s code, then passes with it', async (method) => {
@@ -143,6 +147,8 @@ describe('guardian.two-factor-challenge', () => {
 
     expect(guardianCalls('POST', '/two-factor/challenge')[0]?.body).toEqual({ method, code: CODE })
     await vi.waitFor(() => expect(useRouter().currentRoute.value.path).toBe('/settings'))
+
+    await expectAccessible(wrapper)
   })
 
   it('passes with a recovery code', async () => {
@@ -153,6 +159,8 @@ describe('guardian.two-factor-challenge', () => {
     await answer(wrapper, 'aaaaa-11111')
 
     expect(guardianCalls('POST', '/two-factor/challenge')[0]?.body).toEqual({ method: 'recovery', code: 'aaaaa-11111' })
+
+    await expectAccessible(wrapper)
   })
 
   it('passes with a passkey: the options, navigator.credentials.get(), then the assertion', async () => {
@@ -175,6 +183,8 @@ describe('guardian.two-factor-challenge', () => {
       assertion: { id: 'cred-1', rawId: 'cred-1', type: 'public-key', response: { clientDataJSON: 'e30', authenticatorData: 'YXV0aA', signature: 'c2ln' }, clientExtensionResults: {} }
     })
     await vi.waitFor(() => expect(useRouter().currentRoute.value.path).toBe('/settings'))
+
+    await expectAccessible(wrapper)
   })
 
   it('offers no passkey without PublicKeyCredential, or while Guardian says passkeys are unavailable', async () => {
@@ -195,6 +205,8 @@ describe('guardian.two-factor-challenge', () => {
     const wrapper = await mountPage()
 
     expect(wrapper.findAll('[data-testid^="guardian-challenge-method-"]').map(button => button.text())).toEqual(['Authenticator app'])
+
+    await expectAccessible(wrapper)
   })
 
   it('shows the error of a 422 and stays', async () => {
@@ -206,6 +218,8 @@ describe('guardian.two-factor-challenge', () => {
     expect(wrapper.find('[data-testid="guardian-challenge-error"]').text()).toBe('That code is not valid.')
     expect(useRouter().currentRoute.value.path).toBe('/guardian/two-factor/challenge')
     expect(api).not.toHaveBeenCalled()
+
+    await expectAccessible(wrapper)
   })
 
   it('shows a "too many attempts" state on a 429', async () => {
@@ -216,6 +230,8 @@ describe('guardian.two-factor-challenge', () => {
 
     expect(wrapper.find('[data-testid="guardian-challenge-throttled"]').text()).toContain('42')
     expect(wrapper.find('[data-testid="guardian-challenge-form"]').exists()).toBe(false)
+
+    await expectAccessible(wrapper)
   })
 
   it('calls onUnauthorized() on a 401', async () => {
@@ -264,5 +280,7 @@ describe('guardian.two-factor-challenge', () => {
     expect(guardianCalls('POST', '/two-factor/challenge')[0]?.query).toEqual({})
     expect(leakSurfaces()).not.toContain(CODE)
     expect((wrapper.find('[data-testid="guardian-challenge-code"]').element as HTMLInputElement).value).toBe('')
+
+    await expectAccessible(wrapper)
   })
 })

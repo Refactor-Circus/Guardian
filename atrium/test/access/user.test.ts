@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { components } from '../../../client/src/schema'
 import Page from '../../src/pages/users/[user].vue'
-import { settle } from '@refactor-circus/atrium/testing'
+import { expectAccessible, settle } from '@refactor-circus/atrium/testing'
 import { mockPackageApi, reply, resetPackageApis, type PackageRoutes } from '@refactor-circus/atrium/testing'
 import { confirmWith, cursorPage, guardianCalls, guardianScreensApi, mountGuardianPage, page, resetGuardianPages, screenOptions } from '../support'
 import { assignment, editor, SCOPE_TYPES } from './support'
@@ -89,6 +89,8 @@ describe('guardian.user', () => {
     expect(wrapper.find('[data-testid="guardian-user-event-evt-1"]').text()).toContain('login.failed')
     // No other user's two-factor status: Guardian has no route for it.
     expect(guardianCalls('GET', '/two-factor')).toHaveLength(0)
+
+    await expectAccessible(wrapper)
   })
 
   it('assigns a role to the user globally, and in a scope', async () => {
@@ -111,6 +113,8 @@ describe('guardian.user', () => {
       { user: '7', role: 'editor', scope_type: null, scope_id: null },
       { user: '7', role: 'editor', scope_type: 'team', scope_id: 'ops' }
     ])
+
+    await expectAccessible(wrapper)
   })
 
   it('revokes an assignment once confirmed', async () => {
@@ -121,6 +125,8 @@ describe('guardian.user', () => {
     await settle()
 
     expect(guardianCalls('DELETE', '/role-assignments/{assignment}')[0]?.path).toBe('/role-assignments/asg-1')
+
+    await expectAccessible(wrapper)
   })
 
   it('shows the abilities in a scope', async () => {
@@ -133,12 +139,16 @@ describe('guardian.user', () => {
     await settle()
 
     expect(guardianCalls('GET', '/users/{user}/abilities').at(-1)?.query).toEqual({ scope_type: 'org', scope_id: 'acme' })
+
+    await expectAccessible(wrapper)
   })
 
   it('says super admin for a super admin', async () => {
     const wrapper = await mountUser({ 'GET /users/{user}/abilities': { data: { ...abilities, super_admin: true, abilities: null } } })
 
     expect(wrapper.find('[data-testid="guardian-abilities-super"]').exists()).toBe(true)
+
+    await expectAccessible(wrapper)
   })
 
   it('revokes every session once confirmed', async () => {
@@ -151,6 +161,8 @@ describe('guardian.user', () => {
     expect(confirm.mock.calls[0]?.[0]).toContain('7')
     expect(guardianCalls('DELETE', '/users/{user}/sessions')[0]?.path).toBe('/users/7/sessions')
     expect(wrapper.find('[data-testid="guardian-user-sessions-notice"]').text()).toContain('3')
+
+    await expectAccessible(wrapper)
   })
 
   it('revokes every token once confirmed', async () => {
@@ -162,6 +174,8 @@ describe('guardian.user', () => {
 
     expect(guardianCalls('DELETE', '/users/{user}/tokens')[0]?.path).toBe('/users/7/tokens')
     expect(guardianCalls('GET', '/users/{user}/tokens')).toHaveLength(2)
+
+    await expectAccessible(wrapper)
   })
 
   it('hides the tokens block on a 501', async () => {
@@ -169,6 +183,8 @@ describe('guardian.user', () => {
 
     expect(wrapper.find('[data-testid="guardian-user-tokens"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="guardian-user-sessions"]').exists()).toBe(true)
+
+    await expectAccessible(wrapper)
   })
 
   it('resets two-factor only once a confirmation naming the user is accepted', async () => {
@@ -186,6 +202,8 @@ describe('guardian.user', () => {
 
     expect(guardianCalls('DELETE', '/users/{user}/two-factor')[0]?.path).toBe('/users/7/two-factor')
     expect(wrapper.find('[data-testid="guardian-user-two-factor-done"]').exists()).toBe(true)
+
+    await expectAccessible(wrapper)
   })
 
   it.each([
@@ -210,5 +228,7 @@ describe('guardian.user', () => {
 
     expect(wrapper.find('[data-testid="guardian-user-two-factor"] [data-testid="atrium-no-access"]').exists()).toBe(true)
     expect(wrapper.findAll('[data-testid="atrium-no-access"]')).toHaveLength(1)
+
+    await expectAccessible(wrapper)
   })
 })

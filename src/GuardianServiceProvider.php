@@ -174,7 +174,7 @@ class GuardianServiceProvider extends PackageServiceProvider
     }
 
     /**
-     * Who may read Guardian's history, which Keen serves (`GET
+     * Who may read Guardian's history, which Guardian declares and Keen serves (`GET
      * {prefix}/history`, `list-guardian-history-tool`, D-003): never a
      * guest; the whole history needs `guardian.security.view`; one record's
      * history follows that record's `view` policy, and a record that is gone

@@ -2,8 +2,22 @@
 
 declare(strict_types=1);
 
+use RefactorCircus\Guardian\Domains\Approval\Models\ApprovalCodeModel;
+use RefactorCircus\Guardian\Domains\Approval\Models\ApprovalConsentModel;
+use RefactorCircus\Guardian\Domains\Approval\Models\ApprovalEventModel;
+use RefactorCircus\Guardian\Domains\Approval\Models\ApprovalModel;
+use RefactorCircus\Guardian\Domains\Approval\Models\ApprovalPolicyModel;
+use RefactorCircus\Guardian\Domains\Approval\Models\VerifiedDestinationModel;
+use RefactorCircus\Guardian\Domains\Approval\Policies\ApprovalConsentPolicy;
+use RefactorCircus\Guardian\Domains\Approval\Policies\ApprovalPolicy;
+use RefactorCircus\Guardian\Domains\Approval\Policies\ApprovalPolicyPolicy;
+use RefactorCircus\Guardian\Domains\Approval\Policies\VerifiedDestinationPolicy;
 use RefactorCircus\Guardian\Domains\LoginProtection\Models\IpRuleModel;
 use RefactorCircus\Guardian\Domains\LoginProtection\Policies\IpRulePolicy;
+use RefactorCircus\Guardian\Domains\OAuth\Models\OAuthClientModel;
+use RefactorCircus\Guardian\Domains\OAuth\Models\OAuthGrantModel;
+use RefactorCircus\Guardian\Domains\OAuth\Policies\OAuthClientPolicy;
+use RefactorCircus\Guardian\Domains\OAuth\Policies\OAuthGrantPolicy;
 use RefactorCircus\Guardian\Domains\Password\Models\PasswordHistoryModel;
 use RefactorCircus\Guardian\Domains\Password\Policies\PasswordHistoryPolicy;
 use RefactorCircus\Guardian\Domains\Permission\Models\PermissionModel;
@@ -319,9 +333,9 @@ return [
     | issuer:   The name authenticator apps show; null uses `app.name`.
     | one_time_codes.ttl_minutes: How long an email or SMS code is valid.
     |           Each code is six digits, single use, with five attempts;
-    |           at most one is sent per minute per user. Email codes go out
-    |           as a mail notification; bind your own `OneTimeCodeChannel`
-    |           to send SMS.
+    |           at most one is sent per minute per user. Codes go out
+    |           through Code Delivery below (SMS needs a driver there), or
+    |           your own bound `OneTimeCodeChannel`.
     | passkeys: Need web-auth/webauthn-lib (without it every passkey
     |           endpoint answers 501). `rp_id` is the relying party id
     |           (null: the host of `app.url`), `rp_name` the name shown
@@ -345,6 +359,140 @@ return [
             'rp_name' => null,
             'origins' => null,
         ],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Code Delivery
+    |--------------------------------------------------------------------------
+    |
+    | How one-time codes reach people: two-factor sign-in codes, approval
+    | codes and destination checks all go through the bound
+    | `OneTimeCodeChannel` (Guardian's default sends email as a mail
+    | notification and SMS through the transport below).
+    |
+    | email.refuse_mailers: In production, a code is never sent through a
+    |           mailer whose transport is one of these (`log` and `array`
+    |           would write the code to a log or drop it): the send fails
+    |           closed instead. Outside production they work, for local
+    |           development.
+    | sms.driver: null (no SMS: SMS methods are not offered), 'twilio'
+    |           (Twilio's Messages REST API through Laravel's HTTP client,
+    |           no SDK), or the class name of your own `SmsTransport`.
+    | sms.debug_to: Outside production every text goes to this number
+    |           instead (GUARDIAN_SMS_DEBUG_TO); with none set, nothing is
+    |           sent. Ignored in production.
+    | sms.twilio: The account SID and auth token (TWILIO_ACCOUNT_SID,
+    |           TWILIO_AUTH_TOKEN), the sender (`from`, an E.164 number or
+    |           alphanumeric id) or a Messaging Service SID (which wins),
+    |           the request timeout and the API base URL.
+    |
+    | SECURITY: keep the Twilio auth token in the environment, never in the
+    | file. Guardian never logs a code, a message body or a full number; a
+    | failed send fails closed (the code is not usable).
+    |
+    */
+
+    'delivery' => [
+        'email' => [
+            'refuse_mailers' => ['log', 'array'],
+        ],
+        'sms' => [
+            'driver' => env('GUARDIAN_SMS_DRIVER'),
+            'debug_to' => env('GUARDIAN_SMS_DEBUG_TO'),
+            'twilio' => [
+                'account_sid' => env('TWILIO_ACCOUNT_SID'),
+                'auth_token' => env('TWILIO_AUTH_TOKEN'),
+                'from' => env('TWILIO_FROM'),
+                'messaging_service_sid' => env('TWILIO_MESSAGING_SERVICE_SID'),
+                'timeout_seconds' => 10,
+                'base_url' => 'https://api.twilio.com',
+            ],
+        ],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Action Approvals
+    |--------------------------------------------------------------------------
+    |
+    | Transaction authorization: before an action you protect runs (a
+    | payment, a payout change, an API token), its holder approves exactly
+    | that action with a factor the caller cannot reach. Register each
+    | action with `Approvals::define()` and run it through
+    | `Approvals::run()`; the approval is bound to an HMAC of the action's
+    | canonical content (RFC 8785), checked again when it is used, and used
+    | once. Staff read approvals and their trail through the
+    | `guardian.approvals.*` routes and MCP tools (`guardian.approvals.view`)
+    | and set policies (`guardian.approval-policies.manage`).
+    |
+    | enabled:      Off only when strictly false (GUARDIAN_APPROVALS_ENABLED):
+    |               every protected action then runs without approval.
+    | default_mode: For an action no policy covers: `required`,
+    |               `optional_opt_out` (unless the holder opted out) or
+    |               `off`.
+    | methods.order: The preference among `passkey` (bound to the
+    |               transaction, phishing-resistant), `totp`, `email` and
+    |               `sms`; a definition may reorder or narrow it.
+    | methods.sms.enabled: SMS approvals, only when strictly true
+    |               (GUARDIAN_APPROVALS_SMS_ENABLED). SMS also needs a
+    |               driver under Code Delivery; NIST treats it as restricted.
+    | methods.account_email: Let a holder with no enrolled method approve
+    |               by a code to their verified account email.
+    | code:         Email and SMS codes: digits (6 to 10), minutes valid (at
+    |               most 10) and wrong answers allowed (at most 5). Values
+    |               past these NIST SP 800-63B-4 floors are held to them.
+    | resend:       Seconds between sends of one approval's code, and how
+    |               many sends it gets.
+    | caps:         Sends per holder and per destination per hour, texts
+    |               per day across the app (past it, email is used, or the
+    |               approval is refused), and wrong answers per holder per
+    |               hour. Null turns a cap off.
+    | opt_outs.enabled: Honour holders' opt-outs for actions under an
+    |               `optional_opt_out` policy whose definition offers a
+    |               notice. Off unless strictly true
+    |               (GUARDIAN_APPROVALS_OPT_OUTS_ENABLED).
+    | retention_days: Ended approvals older than this are pruned with their
+    |               trail by `php artisan model:prune`. Null keeps them.
+    |
+    | SECURITY: codes are kept only as HMACs bound to their approval and
+    | compared in constant time; destinations are stored encrypted and
+    | shown masked; the trail, events, security log and audit never hold a
+    | code or challenge. Delivery failures fail closed. Staff bypass needs
+    | `guardian.approvals.bypass`, read from the role store even when
+    | Authorization is off, and is always recorded.
+    |
+    */
+
+    'approvals' => [
+        'enabled' => filter_var(env('GUARDIAN_APPROVALS_ENABLED', true), FILTER_VALIDATE_BOOLEAN),
+        'default_mode' => 'required',
+        'methods' => [
+            'order' => ['passkey', 'totp', 'email', 'sms'],
+            'sms' => [
+                'enabled' => filter_var(env('GUARDIAN_APPROVALS_SMS_ENABLED', true), FILTER_VALIDATE_BOOLEAN),
+            ],
+            'account_email' => true,
+        ],
+        'code' => [
+            'length' => 6,
+            'ttl_minutes' => 10,
+            'max_attempts' => 5,
+        ],
+        'resend' => [
+            'interval_seconds' => 60,
+            'limit' => 3,
+        ],
+        'caps' => [
+            'per_user_hourly' => 10,
+            'per_destination_hourly' => 5,
+            'sms_daily' => 500,
+            'failed_attempts_hourly' => 10,
+        ],
+        'opt_outs' => [
+            'enabled' => filter_var(env('GUARDIAN_APPROVALS_OPT_OUTS_ENABLED', false), FILTER_VALIDATE_BOOLEAN),
+        ],
+        'retention_days' => 365,
     ],
 
     /*
@@ -546,6 +694,15 @@ return [
         'sessions' => 'guardian_sessions',
         'password_histories' => 'guardian_password_histories',
         'ip_rules' => 'guardian_ip_rules',
+        'approvals' => 'guardian_approvals',
+        'approval_events' => 'guardian_approval_events',
+        'approval_codes' => 'guardian_approval_codes',
+        'approval_policies' => 'guardian_approval_policies',
+        'approval_consents' => 'guardian_approval_consents',
+        'verified_destinations' => 'guardian_verified_destinations',
+        'oauth_clients' => 'guardian_oauth_clients',
+        'oauth_grants' => 'guardian_oauth_grants',
+        'oauth_token_resources' => 'guardian_oauth_token_resources',
     ],
 
     /*
@@ -718,6 +875,14 @@ return [
         SessionModel::class => SessionPolicy::class,
         PasswordHistoryModel::class => PasswordHistoryPolicy::class,
         IpRuleModel::class => IpRulePolicy::class,
+        ApprovalModel::class => ApprovalPolicy::class,
+        ApprovalEventModel::class => ApprovalPolicy::class,
+        ApprovalCodeModel::class => ApprovalPolicy::class,
+        ApprovalPolicyModel::class => ApprovalPolicyPolicy::class,
+        ApprovalConsentModel::class => ApprovalConsentPolicy::class,
+        VerifiedDestinationModel::class => VerifiedDestinationPolicy::class,
+        OAuthClientModel::class => OAuthClientPolicy::class,
+        OAuthGrantModel::class => OAuthGrantPolicy::class,
     ],
 
     /*
@@ -725,35 +890,67 @@ return [
     | Auditing
     |--------------------------------------------------------------------------
     |
-    | Guardian keeps no audit log of its own: refactor-circus/keen (Keen 3),
+    | Guardian keeps no audit log of its own: refactor-circus/keen (Keen 4),
     | installed with Guardian, records every change Guardian makes as
-    | package `guardian`, with two-factor secrets redacted. Run Keen's
-    | migrations (`php artisan migrate`) for its tables. Keen also serves
-    | Guardian's history: `GET {prefix}/history` (`guardian.history.index`,
-    | behind the HTTP API Routes middleware) and `list-guardian-history-tool`
-    | on the MCP server.
+    | package `guardian`, with each model's secrets (two-factor secrets and
+    | destinations, code hashes, passkey keys, approval bindings and
+    | destinations) redacted. Run Keen's migrations (`php artisan migrate`)
+    | for its tables. Guardian serves its history through Keen (see Keen
+    | History below).
     |
     | enabled: On by default (GUARDIAN_AUDIT_ENABLED). Set
     |          `guardian.audit.enabled` to false to keep Guardian out of the
     |          audit log: Keen records nothing of Guardian's, the history
     |          route answers 404 and the tool is not offered. To keep
-    |          recording but serve no history, add `guardian` to Keen's
-    |          `keen.history.except`.
+    |          recording but serve no history, turn off the flags under
+    |          `keen.history` below.
     |
     | SECURITY: the history holds role, permission, SSO, SCIM, two-factor,
-    | session and token changes. Guardian sets its own rule for reading it
-    | (Keen::authorizeHistory): the whole history needs the global
-    | `guardian.security.view`; one record's history follows that record's
-    | `view` policy, and a record that is gone `viewAny` on its class;
-    | guests never read it. Keen's `keen.entries.view` and `viewAuditLog`
-    | do not open Guardian's history route or tool, but `keen.entries.view`
-    | still reads every entry, Guardian's too, through Keen's own API. Keep
-    | an authentication middleware in `routes.middleware`.
+    | session, token and approval changes. Guardian sets its own rule for
+    | reading it (Keen::authorizeHistory): the whole history needs the
+    | global `guardian.security.view`; one record's history follows that
+    | record's `view` policy, and a record that is gone `viewAny` on its
+    | class; guests never read it. Keen's `keen.entries.view` and
+    | `viewAuditLog` do not open Guardian's history route or tool, but
+    | `keen.entries.view` still reads every entry, Guardian's too, through
+    | Keen's own API. Keep an authentication middleware in
+    | `routes.middleware`.
     |
     */
 
     'audit' => [
         'enabled' => filter_var(env('GUARDIAN_AUDIT_ENABLED', true), FILTER_VALIDATE_BOOLEAN),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Keen History
+    |--------------------------------------------------------------------------
+    |
+    | Keen 4 serves a package's history only where the package asks for it.
+    | Guardian asks on both of its surfaces, which are signed-in or staff
+    | only: the HTTP route `GET {prefix}/history` (`guardian.history.index`,
+    | in Guardian's route group, behind the HTTP API Routes middleware) and
+    | `list-guardian-history-tool` on Guardian's MCP server. Both serve only
+    | while `audit.enabled` is on, and Keen's `keen.history.enabled` is the
+    | host's switch for every package's history.
+    |
+    | history.routes: Serve the history route (GUARDIAN_KEEN_HISTORY_ROUTES,
+    |                 on by default). Read strictly: only true serves it. Re-run
+    |                 `php artisan route:cache` after changing it.
+    | history.mcp:    Offer the history tool (GUARDIAN_KEEN_HISTORY_MCP, on by
+    |                 default). Read strictly: only true offers it.
+    |
+    | SECURITY: who may read it is Guardian's rule above (Auditing), on both
+    | surfaces; keep an authentication middleware in `routes.middleware`.
+    |
+    */
+
+    'keen' => [
+        'history' => [
+            'routes' => filter_var(env('GUARDIAN_KEEN_HISTORY_ROUTES', true), FILTER_VALIDATE_BOOLEAN),
+            'mcp' => filter_var(env('GUARDIAN_KEEN_HISTORY_MCP', true), FILTER_VALIDATE_BOOLEAN),
+        ],
     ],
 
     /*
@@ -781,6 +978,153 @@ return [
         'enabled' => filter_var(env('GUARDIAN_CORTEX_ENABLED', true), FILTER_VALIDATE_BOOLEAN),
         'server' => 'guardian',
         'tools' => null,
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Resource Server
+    |--------------------------------------------------------------------------
+    |
+    | Guardian protects resources with OAuth access tokens, whoever issued
+    | them (Guardian's own authorization server below, or another one). Each
+    | protected resource (an MCP server, an API prefix) publishes RFC 9728
+    | metadata at /.well-known/oauth-protected-resource/{its path}, and the
+    | `guardian.resource[:{key}[,{scope},...]]` middleware checks the bearer
+    | token: signature, expiry, issuer, audience (the resource) and scopes,
+    | answering 401/403 with a `WWW-Authenticate` challenge that points at the
+    | metadata. Guardian's own JSON API (`guardian-api`) and web MCP server
+    | (`guardian-mcp`) are registered while they are on; packages and the host
+    | add theirs here or with Guardian::protectResource().
+    |
+    | enabled:               Serve the metadata routes (public, read-only).
+    | resources:             key => [uri, name, scopes, paths,
+    |                        authorization_servers, documentation]. `uri` is
+    |                        the resource indicator (a path is resolved
+    |                        against APP_URL); `paths` are the request paths
+    |                        it covers, for the middleware without a key.
+    | authorization_servers: Issuers trusted when a resource names none
+    |                        (empty: Guardian's own issuer).
+    | verifier:              `jwt` (local signature check), `introspection`
+    |                        (RFC 7662, asks the authorization server) or a
+    |                        class implementing AccessTokenVerifier.
+    | jwt.jwks_uri:          Another server's JWKS; null uses Guardian's own
+    |                        key while its authorization server is on.
+    | introspection.*:       The endpoint and this resource server's client
+    |                        credentials, and how long an answer is cached.
+    |
+    | SECURITY: put `guardian.resource` before `auth:api` on routes that
+    | accept OAuth tokens, so a token minted for another resource is refused.
+    |
+    */
+
+    'resource_server' => [
+        'enabled' => filter_var(env('GUARDIAN_RESOURCE_SERVER_ENABLED', true), FILTER_VALIDATE_BOOLEAN),
+        'resources' => [],
+        'authorization_servers' => [],
+        'verifier' => env('GUARDIAN_RESOURCE_SERVER_VERIFIER', 'jwt'),
+        'jwt' => [
+            'jwks_uri' => env('GUARDIAN_RESOURCE_SERVER_JWKS_URI'),
+            'require_typ' => true,
+            'leeway_seconds' => 60,
+            'cache_seconds' => 3600,
+        ],
+        'introspection' => [
+            'endpoint' => env('GUARDIAN_INTROSPECTION_ENDPOINT'),
+            'client_id' => env('GUARDIAN_INTROSPECTION_CLIENT_ID'),
+            'client_secret' => env('GUARDIAN_INTROSPECTION_CLIENT_SECRET'),
+            'cache_seconds' => 60,
+        ],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | OAuth Authorization Server
+    |--------------------------------------------------------------------------
+    |
+    | With `enabled` on, Guardian runs Passport's authorization server the
+    | OAuth 2.1 way: authorization code with S256 PKCE for every client,
+    | refresh tokens rotated with reuse detection, client credentials and
+    | device code; never implicit or password. Access tokens are RFC 9068
+    | JWTs whose `aud` is the resource the client asked for (RFC 8707);
+    | authorization responses carry `iss` (RFC 9207). It serves RFC 8414
+    | metadata at /.well-known/oauth-authorization-server, a JWKS, token
+    | revocation (RFC 7009) and introspection (RFC 7662), and optionally
+    | dynamic client registration (RFC 7591) and Client ID Metadata
+    | Documents. Users list and revoke their connected apps; staff with
+    | `guardian.oauth.manage` manage clients, through the API under
+    | `routes.prefix` and MCP.
+    |
+    | enabled:     Off by default: Passport keeps its own behaviour.
+    | issuer:      This server's identifier; null uses APP_URL.
+    | prefix:      Where the protocol endpoints live, beside Passport's
+    |              `oauth/token` and `oauth/authorize`.
+    | scopes:      scope => description offered to clients, merged into
+    |              Passport::tokensCan(). Packages add theirs with
+    |              Guardian::oauthScopes().
+    | scopes_from_abilities: Offer every Keystone ability as a scope too.
+    | tokens.default_audience: `aud` when a client names no resource; null
+    |              uses APP_URL.
+    | resource_indicators.required: Refuse /authorize without `resource`.
+    | resource_indicators.allow_unregistered: Accept resources not in the
+    |              registry (off: unknown ones are `invalid_target`).
+    | clients.unprofiled_scopes: Scopes for clients Guardian never
+    |              registered (made by passport:client). null keeps
+    |              Passport's rule, where a client without a scope list
+    |              may be granted every scope; set [] to close that.
+    | registration.*: RFC 7591 dynamic registration, off by default. Public
+    |              clients only unless `confidential`; redirect hosts must
+    |              be listed (`*` is refused; loopback is always allowed);
+    |              `default_scopes` when a client asks none, never more
+    |              than `allowed_scopes`; `per_minute` per IP;
+    |              `initial_access_token` required when set.
+    | client_metadata_documents.*: Accept HTTPS client ids whose JSON
+    |              document describes the client (MCP's preferred way).
+    |              `allowed_hosts` limits where (empty: any public host).
+    | prune.schedule: While `enabled` is on, run
+    |              `guardian:prune-oauth-resources` daily (on by default,
+    |              GUARDIAN_OAUTH_PRUNE_SCHEDULE): it deletes the resource
+    |              bindings of expired codes and access tokens. Set false to
+    |              schedule the command yourself.
+    |
+    | SECURITY: clients get only the scopes their profile allows. Never list
+    | `*` in redirect hosts. Keep `initial_access_token` secret.
+    |
+    */
+
+    'oauth' => [
+        'enabled' => filter_var(env('GUARDIAN_OAUTH_ENABLED', false), FILTER_VALIDATE_BOOLEAN),
+        'issuer' => env('GUARDIAN_OAUTH_ISSUER'),
+        'prefix' => 'oauth',
+        'scopes' => [],
+        'scopes_from_abilities' => false,
+        'tokens' => [
+            'default_audience' => null,
+        ],
+        'resource_indicators' => [
+            'required' => false,
+            'allow_unregistered' => false,
+        ],
+        'clients' => [
+            'unprofiled_scopes' => null,
+        ],
+        'registration' => [
+            'enabled' => filter_var(env('GUARDIAN_OAUTH_REGISTRATION_ENABLED', false), FILTER_VALIDATE_BOOLEAN),
+            'confidential' => false,
+            'redirect_hosts' => [],
+            'custom_schemes' => [],
+            'default_scopes' => [],
+            'allowed_scopes' => [],
+            'per_minute' => 10,
+            'initial_access_token' => env('GUARDIAN_OAUTH_INITIAL_ACCESS_TOKEN'),
+        ],
+        'client_metadata_documents' => [
+            'enabled' => filter_var(env('GUARDIAN_OAUTH_CLIENT_METADATA_DOCUMENTS', false), FILTER_VALIDATE_BOOLEAN),
+            'allowed_hosts' => [],
+            'allow_private_hosts' => false,
+        ],
+        'prune' => [
+            'schedule' => filter_var(env('GUARDIAN_OAUTH_PRUNE_SCHEDULE', true), FILTER_VALIDATE_BOOLEAN),
+        ],
     ],
 
     /*

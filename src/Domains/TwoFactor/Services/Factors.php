@@ -110,8 +110,45 @@ final class Factors
             return null;
         }
 
+        return $this->counted($user, $passkey, fn (): int => $this->ceremony->verifyAssertion($user, $passkey, $assertion));
+    }
+
+    /**
+     * Whether an assertion by one of the user's passkeys approves the
+     * transaction an approval is bound to (criterion 12): verified against
+     * the options kept for that approval, whose challenge must carry the
+     * binding given. The counter moves forward as at sign-in.
+     *
+     * @param  array<string, mixed>|null  $assertion
+     */
+    public function verifyApprovalAssertion(Authenticatable $user, ?array $assertion, string $approval, string $binding): bool
+    {
+        if ($assertion === null || $assertion === [] || ! $this->passkeys->available()) {
+            return false;
+        }
+
+        $credentialId = $this->ceremony->credentialIdOf($assertion);
+        $passkey = $credentialId === null ? null : PasskeyModel::query()->ownedBy(UserKeys::of($user))->where('credential_id', $credentialId)->first();
+
+        if ($passkey === null) {
+            return false;
+        }
+
+        return $this->counted($user, $passkey, fn (): int => $this->ceremony->verifyApprovalAssertion($user, $passkey, $assertion, $approval, $binding)) !== null;
+    }
+
+    /**
+     * Run a verification and record the passkey's new counter: `passkey`
+     * when it verified and the counter moved forward (or stays at a zero
+     * the authenticator does not keep), else null. A counter that did not
+     * move is recorded as `passkey.sign_count_mismatch`.
+     *
+     * @param  callable(): int  $verify
+     */
+    private function counted(Authenticatable $user, PasskeyModel $passkey, callable $verify): ?string
+    {
         try {
-            $count = $this->ceremony->verifyAssertion($user, $passkey, $assertion);
+            $count = $verify();
         } catch (PasskeyException $e) {
             if ($e->signCountMismatch) {
                 $this->log->record(SecurityEventType::PasskeySignCountMismatch, $user, ['passkey_id' => $passkey->id]);
@@ -120,8 +157,6 @@ final class Factors
             return null;
         }
 
-        // Only a counter that moves forward (or a zero counter the
-        // authenticator does not keep) is recorded.
         $updated = PasskeyModel::query()->whereKey($passkey->id)
             ->where(fn (Builder $query): Builder => $query->where('sign_count', '<', $count)->orWhere(fn (Builder $zero): Builder => $zero->where('sign_count', 0)->where('sign_count', $count)))
             ->update(['sign_count' => $count, 'last_used_at' => now()]);

@@ -49,7 +49,7 @@ describe('the guardian screens map', () => {
     const declared = fixture.screens.map(screen => screen.key)
 
     expect(Object.keys(screens).sort()).toEqual([...declared].sort())
-    expect(declared).toHaveLength(15)
+    expect(declared).toHaveLength(17)
   })
 
   it('names, for each screen, the page at its declared path', () => {
@@ -69,7 +69,7 @@ describe('the guardian screens map', () => {
 })
 
 describe('the guardian declarations', () => {
-  it('declares nine nav items in one Security group, under /guardian/', () => {
+  it('declares eleven nav items in one Security group, under /guardian/', () => {
     expect(fixture.navigation.map(item => item.link?.path)).toEqual([
       '/guardian/security',
       '/guardian/roles',
@@ -79,7 +79,9 @@ describe('the guardian declarations', () => {
       '/guardian/lockouts',
       '/guardian/ip-rules',
       '/guardian/two-factor-policies',
-      '/guardian/password-policy'
+      '/guardian/password-policy',
+      '/guardian/oauth-clients',
+      '/guardian/approvals'
     ])
 
     expect(new Set(fixture.navigation.map(item => item.group))).toEqual(new Set(['Security']))

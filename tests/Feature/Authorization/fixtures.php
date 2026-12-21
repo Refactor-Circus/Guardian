@@ -2,6 +2,10 @@
 
 declare(strict_types=1);
 
+use RefactorCircus\Guardian\Domains\Approval\Enums\ApprovalStatus;
+use RefactorCircus\Guardian\Domains\Approval\Models\ApprovalModel;
+use RefactorCircus\Guardian\Domains\Approval\Models\ApprovalPolicyModel;
+use RefactorCircus\Guardian\Domains\Approval\Models\VerifiedDestinationModel;
 use RefactorCircus\Guardian\Domains\LoginProtection\Models\IpRuleModel;
 use RefactorCircus\Guardian\Domains\Role\Models\RoleAssignmentModel;
 use RefactorCircus\Guardian\Domains\Role\Models\RoleModel;
@@ -56,9 +60,13 @@ function authorizationWorld(): array
 
     $ipRule = IpRuleModel::query()->create(['cidr' => '192.0.2.0/24', 'action' => 'deny']);
 
+    $approval = ApprovalModel::query()->create(['action' => 'payouts.account.change', 'holder_id' => (string) $target->getKey(), 'status' => ApprovalStatus::Pending, 'binding' => str_repeat('a', 64), 'title' => 'Change payout account', 'summary' => [], 'expires_at' => now()->addMinutes(10), 'max_attempts' => 5]);
+    $approvalPolicy = ApprovalPolicyModel::query()->create(['action' => '*', 'mode' => 'required']);
+    $destination = VerifiedDestinationModel::query()->create(['user_id' => (string) $target->getKey(), 'type' => 'email', 'destination' => 'target@example.com', 'destination_masked' => 't***@example.com', 'destination_hash' => str_repeat('b', 64), 'verified_at' => now()]);
+
     $securityEvent = app(RecordSecurityEventAction::class)->execute(new RecordSecurityEventData(type: SecurityEventType::LoginSucceeded, user: (string) $target->getKey()));
 
-    return compact('acme', 'target', 'connection', 'identity', 'scimToken', 'role', 'assignment', 'securityEvent', 'twoFactorMethod', 'passkey', 'twoFactorPolicy', 'device', 'session', 'ipRule');
+    return compact('acme', 'target', 'connection', 'identity', 'scimToken', 'role', 'assignment', 'securityEvent', 'twoFactorMethod', 'passkey', 'twoFactorPolicy', 'device', 'session', 'ipRule', 'approval', 'approvalPolicy', 'destination');
 }
 
 /**
@@ -144,6 +152,32 @@ function apiRoutes(): array
         'ip-rules.destroy' => ['DELETE', 'guardian.ip-rules.destroy', fn (array $w): array => [$w['ipRule']->id], []],
         'users.two-factor.destroy' => ['DELETE', 'guardian.users.two-factor.destroy', $user, []],
         'scim-tokens.destroy' => ['DELETE', 'guardian.scim-tokens.destroy', fn (array $w): array => [$w['scimToken']->id], []],
+        'approvals.index' => ['GET', 'guardian.approvals.index', fn (): array => [], []],
+        'approvals.show' => ['GET', 'guardian.approvals.show', fn (array $w): array => [$w['approval']->id], []],
+        'approvals.approve' => ['POST', 'guardian.approvals.approve', fn (array $w): array => [$w['approval']->id], ['code' => '123456']],
+        'approvals.deny' => ['POST', 'guardian.approvals.deny', fn (array $w): array => [$w['approval']->id], []],
+        'approvals.challenge' => ['POST', 'guardian.approvals.challenge', fn (array $w): array => [$w['approval']->id], []],
+        'approvals.cancel' => ['POST', 'guardian.approvals.cancel', fn (array $w): array => [$w['approval']->id], []],
+        'me.approvals.index' => ['GET', 'guardian.me.approvals.index', fn (): array => [], []],
+        'approval-policies.index' => ['GET', 'guardian.approval-policies.index', fn (): array => [], []],
+        'approval-policies.store' => ['POST', 'guardian.approval-policies.store', fn (): array => [], ['mode' => 'required']],
+        'approval-policies.destroy' => ['DELETE', 'guardian.approval-policies.destroy', fn (array $w): array => [$w['approvalPolicy']->id], []],
+        'me.approval-opt-outs.index' => ['GET', 'guardian.me.approval-opt-outs.index', fn (): array => [], []],
+        'me.approval-opt-outs.store' => ['POST', 'guardian.me.approval-opt-outs.store', fn (): array => [], ['action' => 'payouts.account.change', 'notice_version' => '1']],
+        'me.approval-opt-outs.destroy' => ['DELETE', 'guardian.me.approval-opt-outs.destroy', fn (): array => ['payouts.account.change'], []],
+        'me.destinations.index' => ['GET', 'guardian.me.destinations.index', fn (): array => [], []],
+        'me.destinations.store' => ['POST', 'guardian.me.destinations.store', fn (): array => [], ['type' => 'email', 'destination' => 'me@example.com']],
+        'me.destinations.verify' => ['POST', 'guardian.me.destinations.verify', fn (array $w): array => [$w['destination']->id], ['code' => '123456']],
+        'me.destinations.destroy' => ['DELETE', 'guardian.me.destinations.destroy', fn (array $w): array => [$w['destination']->id], []],
+        'oauth.grants.index' => ['GET', 'guardian.oauth.grants.index', fn (): array => [], []],
+        'oauth.grants.destroy' => ['DELETE', 'guardian.oauth.grants.destroy', fn (): array => ['x'], []],
+        'users.oauth-grants.index' => ['GET', 'guardian.users.oauth-grants.index', $user, []],
+        'users.oauth-grants.destroy' => ['DELETE', 'guardian.users.oauth-grants.destroy', $user, []],
+        'oauth.clients.index' => ['GET', 'guardian.oauth.clients.index', fn (): array => [], []],
+        'oauth.clients.store' => ['POST', 'guardian.oauth.clients.store', fn (): array => [], ['name' => 'App', 'redirect_uris' => ['https://app.example.com/callback']]],
+        'oauth.clients.update' => ['PATCH', 'guardian.oauth.clients.update', fn (): array => ['x'], ['name' => 'App']],
+        'oauth.clients.adopt' => ['POST', 'guardian.oauth.clients.adopt', fn (): array => ['x'], ['scopes' => []]],
+        'oauth.clients.destroy' => ['DELETE', 'guardian.oauth.clients.destroy', fn (): array => ['x'], []],
     ];
 }
 
@@ -175,6 +209,20 @@ const SELF_SERVICE_ROUTES = [
     'tokens.index',
     'tokens.store',
     'tokens.destroy',
+    'me.approvals.index',
+    'approvals.approve',
+    'approvals.deny',
+    'approvals.challenge',
+    'approvals.cancel',
+    'me.approval-opt-outs.index',
+    'me.approval-opt-outs.store',
+    'me.approval-opt-outs.destroy',
+    'me.destinations.index',
+    'me.destinations.store',
+    'me.destinations.verify',
+    'me.destinations.destroy',
+    'oauth.grants.index',
+    'oauth.grants.destroy',
 ];
 
 /**

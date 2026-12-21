@@ -193,7 +193,7 @@ void load()
     <div v-else class="space-y-4">
       <UAlert v-if="methods.length === 0" color="neutral" variant="subtle" :title="t('guardian.two_factor.challenge.no_methods')" data-testid="guardian-challenge-none" />
 
-      <div v-else class="flex flex-wrap gap-1" role="tablist" data-testid="guardian-challenge-methods">
+      <div v-else class="flex flex-wrap gap-1" role="group" :aria-label="t('guardian.two_factor.challenge.method_choice')" data-testid="guardian-challenge-methods">
         <UButton
           v-for="candidate in methods"
           :key="candidate"

@@ -28,7 +28,7 @@ php artisan migrate
 
 Guardian does not load its migrations from the package: publish them into your app, then migrate. `guardian-migrations` copies every migration flat into `database/migrations`, with new dates. With Roster installed it also copies the SSO and SCIM migrations and the upgrade from Roster (the package's `database/migrations/roster`); `php artisan vendor:publish --tag="guardian-roster-migrations"` publishes only those, for an app that installs Roster after publishing Guardian's migrations or that is upgrading from Roster (see [Upgrading from Roster](#upgrading-from-roster)). An app that already ran Guardian's migrations from the package, before v3.1, must not publish them: see [UPGRADE.md](UPGRADE.md).
 
-Keen is installed with Guardian: it records every change Guardian makes as package `guardian` and serves Guardian's history (see [Audit history](#audit-history)). Keen 3.1, which Guardian requires, does not load its migrations from the package either: publish `keen-migrations` before `guardian-migrations`, as above, so Keen's tables exist before Guardian's migrations run. Set `guardian.audit.enabled` (`GUARDIAN_AUDIT_ENABLED`) to false to keep Guardian out of the audit log.
+Keen is installed with Guardian: it records every change Guardian makes as package `guardian` and serves the history Guardian declares (see [Audit history](#audit-history)). Keen 4, which Guardian requires, does not load its migrations from the package either: publish `keen-migrations` before `guardian-migrations`, as above, so Keen's tables exist before Guardian's migrations run. Set `guardian.audit.enabled` (`GUARDIAN_AUDIT_ENABLED`) to false to keep Guardian out of the audit log.
 
 Guardian's JSON API and MCP endpoint sign callers in through Passport (`auth:api`), as Atrium 2.1 does. Finish Passport's install as its docs say: give the `api` guard the `passport` driver in `config/auth.php`, and add `HasApiTokens` (with the `OAuthenticatable` contract) to your user model:
 
@@ -142,6 +142,10 @@ Guardian's abilities, defined in Keystone's `Abilities`:
 | `guardian.tokens.manage` | Listing and revoking other users' API tokens | |
 | `guardian.security.view` | Reading the security log | |
 | `guardian.security.manage` | IP rules and clearing lockouts | |
+| `guardian.approvals.view` | Reading every user's action approvals and their trail | |
+| `guardian.approvals.bypass` | Running an approval-protected action for another user without their approval (always recorded) | |
+| `guardian.approval-policies.manage` | Setting which actions need approval, from whom and how strongly | |
+| `guardian.oauth.manage` | Managing OAuth clients and other users' connected apps | |
 
 `php artisan guardian:sync-permissions` (also run by the migration) creates a permission for every ability any package defines and any missing built-in role (`roles.built_in`). A role is granted its packages' `grantTo` abilities only when it is created, so your edits survive: grant new abilities to existing roles by hand. `php artisan guardian:grant-super-admin {email}` assigns `super-admin` to an existing user.
 
@@ -153,18 +157,18 @@ Guardian records security events in its own table (`guardian_security_events`): 
 
 ## Audit history
 
-Guardian keeps no audit log of its own: Keen records every change Guardian makes (roles, permissions and assignments, SSO and SCIM, two-factor, sessions and tokens) as package `guardian`, with two-factor secrets, destinations and keys redacted. Keen also serves Guardian's history: `GET {prefix}/history` (`guardian.history.index`, `GET /guardian/history` as shipped), in Guardian's route group behind `routes.middleware`, and `list-guardian-history-tool` on `GuardianServer`. Both filter by `subject_type` and `subject_id` and page by cursor. Guardian declares neither, and `openapi.json` does not document the route (Keen does).
+Guardian keeps no audit log of its own: Keen records every change Guardian makes (roles, permissions and assignments, SSO and SCIM, two-factor, sessions, tokens and approvals) as package `guardian`, with each model's secrets redacted on that model (`AuditHooks::redactFor()`: two-factor secrets and destinations, code hashes, passkey keys and credential ids, approval bindings and destinations). Guardian declares its history and Keen 4 serves it: `GET {prefix}/history` (`guardian.history.index`, `GET /guardian/history` as shipped), registered with `Keen::historyRoutes('guardian')` in Guardian's route group behind `routes.middleware`, and `list-guardian-history-tool`, added with `Keen::historyTools('guardian')` to `GuardianServer`. Both filter by `subject_type` and `subject_id` and page by cursor. `keen.history.routes` and `keen.history.mcp` in Guardian's config (`GUARDIAN_KEEN_HISTORY_ROUTES`, `GUARDIAN_KEEN_HISTORY_MCP`, on by default, read strictly: only `true` serves) turn each off. `openapi.json` does not document the route (Keen's controller answers it).
 
 Guardian sets the history rule itself (`Keen::authorizeHistory('guardian', ...)`): guests get 401; reading the whole history needs the global `guardian.security.view`; one record's history follows that record's `view` policy, and a record that is gone follows `viewAny` on its class, whatever `guardian.security.view` says. Keen's `keen.entries.view` and `viewAuditLog` do not open Guardian's history route or tool; `keen.entries.view` still reads every entry, Guardian's too, through Keen's own API.
 
-With `audit.enabled` (`GUARDIAN_AUDIT_ENABLED`) false Keen records nothing of Guardian's, the route answers 404 and the tool is not offered. To keep recording but serve no history, add `guardian` to Keen's `keen.history.except`.
+With `audit.enabled` (`GUARDIAN_AUDIT_ENABLED`) false Keen records nothing of Guardian's, the route answers 404 and the tool is not offered. To keep recording but serve no history, set `guardian.keen.history.routes` and `guardian.keen.history.mcp` to false (and re-run `route:cache`).
 
 ## Two-factor authentication
 
 Users enrol through the `guardian.two-factor.*` routes:
 
 - **Authenticator apps (TOTP).** `POST two-factor/totp` answers the secret and an `otpauth://` URI (issuer `two_factor.issuer`, or the app name); `POST two-factor/totp/confirm` with a code confirms it. Codes are accepted one step either side and never twice.
-- **Email and SMS codes.** `POST two-factor/one-time-codes` (`{type, destination}`) sends a six-digit code, `.../confirm` confirms it. Codes expire after `two_factor.one_time_codes.ttl_minutes`, allow five attempts, and are sent at most once a minute. The default `OneTimeCodeChannel` emails codes as a mail notification and sends no SMS; bind your own to add SMS:
+- **Email and SMS codes.** `POST two-factor/one-time-codes` (`{type, destination}`) sends a six-digit code, `.../confirm` confirms it. Codes expire after `two_factor.one_time_codes.ttl_minutes`, allow five attempts, and are sent at most once a minute. The default `OneTimeCodeChannel` emails codes as a mail notification and texts them through the SMS driver in `delivery.sms.driver` (`twilio`, over Twilio's REST API with Laravel's HTTP client, or a class implementing `SmsTransport`); with no driver it sends no SMS. Outside production, texts go to `delivery.sms.debug_to` or nowhere, and in production a `log` or `array` mailer is refused (`delivery.email.refuse_mailers`) so codes never land in a log. Bind your own channel to deliver another way:
 
   ```php
   use RefactorCircus\Guardian\Domains\TwoFactor\Contracts\OneTimeCodeChannel;
@@ -193,6 +197,34 @@ $this->app->bind(TwoFactorRequirement::class, fn () => new class implements TwoF
     }
 });
 ```
+
+## Action approvals
+
+Transaction authorization (OWASP's Transaction Authorization cheat sheet, NIST SP 800-63B-4, PSD2 dynamic linking): before an action you protect runs (changing a payout account, a large refund, creating an API token), its holder approves exactly that action with a factor the caller cannot reach. Register the action, then run it through the gate:
+
+```php
+use RefactorCircus\Guardian\Domains\Approval\Data\ApprovalAnswer;
+use RefactorCircus\Guardian\Facades\Approvals;
+
+Approvals::define(ChangePayoutAccount::class); // implements ApprovalDefinition: key, title, summary, methods, minimum, code policy, bypass, opt-out notice
+
+return Approvals::run('payouts.account.change', $user, $parameters,
+    fn () => $this->changeAccount($user, $parameters),
+    ApprovalAnswer::fromRequest($request), $request->user());
+```
+
+The first call answers `403 approval_required` as an RFC 9457 problem (`application/problem+json`, `type` `urn:guardian:problem:approval_required`) with the approval: its `id`, the method, where the code went (masked), the expiry, and the `title` and `summary` the holder is shown. Call again with the same parameters plus `approval_id` and `approval_code` (or `approval_assertion` for a passkey), or with `approval_id` alone once the holder approved out of band (`POST approvals/{approval}/approve`). The other answers are `approval_invalid` (422), `approval_expired` (410), `approval_rate_limited` (429, with `Retry-After`) and `approval_unavailable` (503).
+
+**Guardian runs your work outside any transaction of its own.** `run()` takes three steps: it uses the approval (one conditional update) and commits that; it runs your work; it records the outcome on the approval (`end_reason` `completed` or `work_failed`, and a `completed` or `work_failed` trail entry naming only the exception's class). So a payment provider's call, an email or any other side effect your work makes is never "undone" by a rollback that leaves the approval usable again, and a run that failed is never replayed: the approval stays used, and the holder approves again if you retry. When your own database writes must be atomic, wrap them in your own `DB::transaction()` inside the work, and call `run()` outside your transactions (a 403 asking for approval would otherwise roll back the approval it asked for). If recording the outcome fails, the error is reported and your work's result, or its exception, still reaches you.
+
+- **Bound and single-use.** The approval holds an HMAC of the action's canonical content (RFC 8785 JSON of the key, holder, title, summary and parameters). A call whose parameters changed cancels it and asks again. Using it is one conditional update, committed before the work runs, so it runs once; a failure in the work leaves it used, with the failure recorded.
+- **Methods**, strongest first: a passkey (its challenge carries the binding, user verification required), an authenticator app, an email code, an SMS code (only while `approvals.methods.sms.enabled` is strictly true). A definition narrows or reorders them and sets a minimum; so can a policy. Codes go to the holder's confirmed two-factor destination, then a destination they verified for approvals (`me/destinations`, without enabling two-factor), then their verified account email. Codes are 6 to 10 digits, live at most 10 minutes and allow at most 5 wrong answers, whatever the config says.
+- **Limits.** Sends per holder and per destination an hour, texts a day across the app (past it, email takes over), wrong answers per holder an hour, and spaced, limited resends (`approvals.caps`, `approvals.resend`).
+- **Policies** (`guardian.approval-policies.*`, with `guardian.approval-policies.manage`) set the mode for an action or `*`, for everyone, a role's holders or a scope's members: `required`, `optional_opt_out` or `off`, and the weakest method allowed. The most restrictive matching policy wins; with none, `approvals.default_mode`. Bind your own `ApprovalRequirement` to decide another way.
+- **Staff bypass.** A caller with `guardian.approvals.bypass` (granted to no role by default, and read from the role store even with `authorization.enabled` off) acting for another user runs the action without their approval, where the definition allows it. It is recorded as `bypassed`, before the work runs, with the work's outcome after it.
+- **Opt-outs.** Under an `optional_opt_out` policy, with `approvals.opt_outs.enabled` strictly true and a definition that offers a notice, a holder may opt out (`me/approval-opt-outs`, HTTP only, tied to the notice version). The action then runs and is recorded as `skipped`.
+- **The record.** Every approval keeps an append-only trail (`approvals/{approval}`, with `guardian.approvals.view`; a holder lists their own at `me/approvals`), and approvals, denials, failures, bypasses, skips, opt-outs and destination changes go to the security log. Codes are stored only as HMACs; destinations are encrypted and shown masked. `approvals.enabled` set to false turns the gate off. Ended approvals are pruned after `approvals.retention_days` by `php artisan model:prune`.
+- **MCP.** Holders list, show, approve, deny, resend and cancel their own approvals through tools; staff list and manage policies. A host's tool adds the `RequiresApproval` concern: `approvalSchema()` for its arguments and `withApproval()` around its work, which answers the problem document as the tool's structured error.
 
 ## Sessions and devices
 
@@ -241,9 +273,46 @@ SSO and SCIM work on Roster's users and organizations: they are an existing cros
 
 Each organization has a SCIM 2.0 server at `/scim/v2/{organization}` (`Users`, `Groups`, `Bulk`, `ServiceProviderConfig`, `ResourceTypes`, `Schemas`; routes `guardian.scim.*`). Requests need one of the organization's SCIM tokens, issued through `guardian.organizations.scim-tokens.store` or MCP with `guardian.scim.manage`, and shown once. Members SCIM provisions join with the membership source `scim`.
 
+## OAuth
+
+Guardian has both halves of OAuth for the suite's APIs and MCP servers. The resource server works with any authorization server; the authorization server is Passport's, run the OAuth 2.1 way.
+
+### Resource server
+
+Every API that takes OAuth access tokens is a *protected resource* with a URI (its resource indicator, RFC 8707) and RFC 9728 metadata at `/.well-known/oauth-protected-resource/{its path}`, public and cacheable. Guardian registers its JSON API (`guardian-api`) and web MCP server (`guardian-mcp`) while they are on; add yours in `guardian.resource_server.resources` or from a service provider:
+
+```php
+use RefactorCircus\Guardian\Domains\ResourceServer\Support\ProtectedResource;
+use RefactorCircus\Guardian\Facades\Guardian;
+
+Guardian::protectResource(ProtectedResource::make('orders-api', '/api/orders')->name('Orders API')->scopes(['orders.read'])->covers('api/orders'));
+```
+
+Put `guardian.resource:{key}[,{scope}...]` on the routes (without a key it takes the resource covering the path). It checks the bearer token's signature, expiry, issuer (the resource's `authorization_servers`, else `resource_server.authorization_servers`, else Guardian's own issuer), audience (`aud` must name the resource) and scopes. A missing token answers 401 with `WWW-Authenticate: Bearer resource_metadata="…"`, so a client (an MCP client, say) can discover where to get one; a bad token answers 401 `invalid_token`, a missing scope 403 `insufficient_scope` with the `scope` to ask for. The claims are on the request as `guardian.access_token` (`AccessTokenClaims`). Tokens are checked locally (`verifier` `jwt`: RFC 9068 JWTs, `typ` `at+jwt`, RS/ES algorithms only, keys from `jwt.jwks_uri` or Guardian's own while its authorization server is on) or by asking the authorization server (`introspection`, RFC 7662, with this resource server's client credentials); bind your own `AccessTokenVerifier` by naming its class.
+
+### Authorization server
+
+`guardian.oauth.enabled` (off by default) turns Passport into an OAuth 2.1 authorization server; off, Passport keeps its own behaviour and none of these routes exist. On:
+
+- Grants: authorization code with PKCE `S256` required of every client, refresh tokens (rotated; a rotated token presented again revokes every token of that user and client and the grant, recorded as `oauth.refresh_token_reused`), client credentials and, if Passport enables it, device code. Implicit and password are never offered.
+- `resource` (RFC 8707) at `/oauth/authorize` and `/oauth/token`: unknown or relative resources are `invalid_target`, a token request may narrow the approved resources, never widen them, and refresh keeps them. `resource_indicators.required` refuses requests without one.
+- Access tokens are RFC 9068 JWTs (`typ` `at+jwt`, `iss`, `aud` = the resources or `tokens.default_audience`, `sub`, `client_id`, `jti`, `scope`), still accepted by Passport's `auth:api` guard. Authorization responses carry `iss` (RFC 9207).
+- Endpoints: `/.well-known/oauth-authorization-server` (RFC 8414, `scopes_supported` from the scope catalog), `{oauth.prefix}/jwks`, `/revoke` (RFC 7009) and `/introspect` (RFC 7662, for confidential clients whose profile has `can_introspect`), and `/register` (RFC 7591) while `registration.enabled`. They are named `guardian.protocol.*`.
+- The scope catalog is `oauth.scopes`, plus `Guardian::oauthScopes([...])` from other packages, plus every ability while `scopes_from_abilities` is on; it is merged into `Passport::tokensCan()`.
+- Each client has a Guardian profile listing the scopes it may be granted. A client Passport made before Guardian has none: `clients.unprofiled_scopes` decides what it gets (null keeps Passport's rule, every scope; set `[]` to close that, and adopt clients with explicit scopes).
+- Dynamic registration (RFC 7591, off by default) makes public clients only unless `registration.confidential`; redirect URIs must be HTTPS on a `registration.redirect_hosts` host (`*.example.com` works, `*` alone is refused at boot), loopback `http`, or a `custom_schemes` scheme; a client asking no scope gets `default_scopes`, never more than `allowed_scopes`, and never every scope; `per_minute` per address; `initial_access_token` when set.
+- Client ID Metadata Documents (MCP's preferred registration, off by default): an HTTPS `client_id` is fetched (5 s, 5 KB, no redirects, public addresses only, `allowed_hosts` when set), must name itself and use auth method `none`, and is profiled with `default_scopes`.
+- Users list and disconnect their connected apps (`guardian.oauth.grants.*`, `list-oauth-grants-tool`, `revoke-oauth-grant-tool`); each approval is recorded as a grant (consent) and `oauth.grant_approved`. Staff with `guardian.oauth.manage` list and revoke a user's (`guardian.users.oauth-grants.*`), and list, create (HTTP only: it answers the secret once), update, adopt and revoke clients (`guardian.oauth.clients.*` and the MCP tools). Token issue, revocation and client registration are in the security log, and the actions in Keen's history.
+- The resource indicators bound to codes and access tokens (`guardian_oauth_token_resources`) are pruned once they expire by `php artisan guardian:prune-oauth-resources`, which Guardian schedules daily (`oauth.prune.schedule`, `GUARDIAN_OAUTH_PRUNE_SCHEDULE`; set it false to schedule the command yourself). Run Laravel's scheduler (`schedule:run` or `schedule:work`).
+- Under Octane: Passport's authorize controllers take the session guard in their constructor, and Laravel keeps a route's controller instance; Octane flushes route controllers after every request, so each request builds them, and their guard, again. Guardian's grants are singletons that hold no request state past the call that sets it. Keep Octane's default listeners; a host that flushes nothing between requests would serve one request's guard to the next.
+
+### Beside laravel/mcp
+
+laravel/mcp's `Mcp::oauthRoutes()` registers its own `/.well-known/oauth-*` metadata (with only `mcp:use`) and an open registration endpoint that makes clients with every scope and any redirect host. Guardian's well-known routes are registered first and laravel/mcp skips a well-known route that already exists, but its registration endpoint would still be live: with Guardian's authorization server on, call `Mcp::oauthRoutes(registration: false)` or not at all, and protect MCP routes with `guardian.resource` in front of `auth:api`.
+
 ## Configuration
 
-`config/guardian.php` has a section per feature, each explained in its banner: `sso`, `scim`, `super_admins`, `permission_cache`, `rate_limit` (the `guardian` limiter, 120 a minute), `users` (`model`, and `key_type` for the user columns: `int`, `ulid` or `uuid`, set before migrating), `labels` (what role assignments' `user_label` and `scope_label` call your models: an attribute or an invokable class per model; `Guardian::label(Model::class, fn ($model) => ...)` takes a closure, and without either Guardian uses the model's Keen audit label (`AuditHooks::label()`), then its `name`, `title`, `label`, `display_name` or `email`), `roles`, `adopt`, `security_log`, `two_factor`, `sessions`, `devices`, `passwords`, `tokens`, `login`, `ip_rules`, `tables`, then the sections every suite package shares, in the suite's order: `routes` (the JSON API under `guardian`), `mcp`, `authorization`, `role_store` (Guardian's own: `bind`), `policies`, `audit` and `cortex`; and last `migrations`.
+`config/guardian.php` has a section per feature, each explained in its banner: `sso`, `scim`, `super_admins`, `permission_cache`, `rate_limit` (the `guardian` limiter, 120 a minute), `users` (`model`, and `key_type` for the user columns: `int`, `ulid` or `uuid`, set before migrating), `labels` (what role assignments' `user_label` and `scope_label` call your models: an attribute or an invokable class per model; `Guardian::label(Model::class, fn ($model) => ...)` takes a closure, and without either Guardian uses the model's Keen audit label (`AuditHooks::label()`), then its `name`, `title`, `label`, `display_name` or `email`), `roles`, `adopt`, `security_log`, `two_factor`, `delivery` (how codes are sent: the SMS driver and Twilio, `debug_to`, the refused mailers), `approvals`, `sessions`, `devices`, `passwords`, `tokens`, `login`, `ip_rules`, `tables`, then the sections every suite package shares, in the suite's order: `routes` (the JSON API under `guardian`), `mcp`, `authorization`, `role_store` (Guardian's own: `bind`), `policies`, `audit`, `keen` (which of Guardian's surfaces serve its Keen history) and `cortex`; then `resource_server` and `oauth`; and last `migrations`.
 
 | Switch | Default | Env |
 |---|---|---|
@@ -284,7 +353,7 @@ It exports `createGuardianClient`, `GuardianClient`, `GuardianClientOptions` and
 
 ## Atrium module
 
-Guardian ships its Atrium front end as a JavaScript module: its pages (security, two-factor setup and challenge, roles, permissions, role assignments, users, SSO connections, the security log, lockouts, IP rules, the password policy and two-factor policies) and its tabs on Roster's screens. It is built into `dist/atrium/` (committed, so hosts never run Node) and declared in `composer.json`:
+Guardian ships its Atrium front end as a JavaScript module: its pages (security, where a user also approves or refuses the actions waiting for them, two-factor setup and challenge, roles, permissions, role assignments, users, SSO connections, the security log, lockouts, IP rules, OAuth clients, action approvals (staff's read-only list of every holder's approvals), the password policy and two-factor policies) and its tabs on Roster's screens. It is built into `dist/atrium/` (committed, so hosts never run Node) and declared in `composer.json`:
 
 ```json
 "extra": {
@@ -299,7 +368,7 @@ Guardian ships its Atrium front end as a JavaScript module: its pages (security,
 
 With Atrium v2 installed (2.1 or later: the module is built against the Atrium 2.1 SDK, shared module API `2.0`, which Atrium 2.0 refuses), `php artisan atrium:discover` finds it and Atrium injects the script and stylesheet into its page while the `guardian` integration is active. Guardian has no Composer dependency on Atrium and no PHP of its own knows it.
 
-Guardian declares its integration in a static JSON manifest, `atrium/src/integration.json` (validated against Atrium's schema and copied to `dist/atrium/integration.json` by the build): the `guardian.atrium` feature, the nine Security nav items, its screens (with options read from `guardian.tokens.*`, `guardian.ip_rules.mode` and the scope-type map, `atrium.integrations.guardian.scope_types` falling back to `guardian.adopt.scope_types`), and the tabs and section it adds to Roster's screens (`guardian.access`, `guardian.user-security`, `guardian.sso`, `guardian.scim`, and the `guardian.sso-identities` aside; a host moves them with `atrium.integrations.guardian.screens`). To change what Guardian declares, edit `atrium/src/integration.json` and rebuild.
+Guardian declares its integration in a static JSON manifest, `atrium/src/integration.json` (validated against Atrium's schema and copied to `dist/atrium/integration.json` by the build): the `guardian.atrium` feature, the eleven Security nav items, its screens (with options read from `guardian.tokens.*`, `guardian.ip_rules.mode` and the scope-type map, `atrium.integrations.guardian.scope_types` falling back to `guardian.adopt.scope_types`), and the tabs and section it adds to Roster's screens (`guardian.access`, `guardian.user-security`, `guardian.sso`, `guardian.scim`, and the `guardian.sso-identities` aside; a host moves them with `atrium.integrations.guardian.screens`). To change what Guardian declares, edit `atrium/src/integration.json` and rebuild.
 
 Contributors edit the Vue sources in `atrium/` (not in the dist archive) and rebuild with pnpm:
 
@@ -315,7 +384,7 @@ The module's components compose Nuxt UI (`UTable`, `USelect`, `UCheckbox`, `UBut
 
 ## MCP
 
-`GuardianServer` offers 51 tools, one per action that suits an agent: roles, assignments, user abilities and permissions; the security log; two-factor status, removal, reset and policies; sessions and devices; the password policy; listing and revoking API tokens; lockouts and IP rules; SSO connections and identities; SCIM tokens. Enrolment, challenges, token issuing and the password check stay HTTP-only. Clients find tools through `search_tools`. The web endpoint (`mcp.web`, at `mcp/guardian`, behind `['api', 'auth:api']`) is on as shipped; the local server (`mcp.local`, `php artisan mcp:start guardian`) is on only while `APP_ENV` is `local`. Turn either off in config. Each tool checks the same permissions as the API. Keen adds `list-guardian-history-tool` to the server while Guardian audits (see [Audit history](#audit-history)). With refactor-circus/cortex 3 installed, Cortex picks Guardian's server and tools up on its own while `cortex.enabled` is on, and Cortex agents see them too.
+`GuardianServer` offers 73 tools, one per action that suits an agent: roles, assignments, user abilities and permissions; the security log; two-factor status, removal, reset and policies; sessions and devices; the password policy; listing and revoking API tokens; lockouts and IP rules; SSO connections and identities; SCIM tokens; action approvals, approval policies, and a user's own opt-outs and destinations; connected apps and OAuth clients. Enrolment, challenges, token issuing, OAuth client creation (it answers a secret), the password check, opting out and verifying a destination stay HTTP-only. Clients find tools through `search_tools`. The web endpoint (`mcp.web`, at `mcp/guardian`, behind `['api', 'auth:api']`) is on as shipped; the local server (`mcp.local`, `php artisan mcp:start guardian`) is on only while `APP_ENV` is `local`. Turn either off in config. Each tool checks the same permissions as the API. The server offers Keen's `list-guardian-history-tool` while Guardian audits and `keen.history.mcp` is on (see [Audit history](#audit-history)). With refactor-circus/cortex 3 installed, Cortex picks Guardian's server and tools up on its own while `cortex.enabled` is on, and Cortex agents see them too.
 
 ## Permissions
 

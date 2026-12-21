@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import PasswordPage from '../../src/pages/password-policy/index.vue'
 import Page from '../../src/pages/two-factor-policies/index.vue'
-import { settle } from '@refactor-circus/atrium/testing'
+import { expectAccessible, settle } from '@refactor-circus/atrium/testing'
 import { mockPackageApi, reply, resetPackageApis, type PackageRoutes } from '@refactor-circus/atrium/testing'
 import { editor, SCOPE_TYPES } from '../access/support'
 import { confirmWith, guardianCalls, guardianScreensApi, mountGuardianPage, page, resetGuardianPages, screenOptions } from '../support'
@@ -60,6 +60,8 @@ describe('guardian.password-policy', () => {
     expect(policy.find('[data-testid="guardian-password-max-age"]').text()).toBe('90 days')
     expect(policy.findAll('input, select, textarea, form, button')).toHaveLength(0)
     expect(guardianCalls('GET', '/password-policy')).toHaveLength(1)
+
+    await expectAccessible(wrapper)
   })
 
   it('says never for no maximum age and no for no history', async () => {
@@ -70,6 +72,8 @@ describe('guardian.password-policy', () => {
     expect(wrapper.find('[data-testid="guardian-password-max-age"]').text()).toBe('Never')
     expect(wrapper.find('[data-testid="guardian-password-history"]').text()).toBe('No')
     expect(wrapper.find('[data-testid="guardian-password-uncompromised"]').text()).toBe('No')
+
+    await expectAccessible(wrapper)
   })
 
   it('shows no access on a 403', async () => {
@@ -78,6 +82,8 @@ describe('guardian.password-policy', () => {
     const wrapper = await mountGuardianPage(PasswordPage, '/guardian/password-policy')
 
     expect(wrapper.find('[data-testid="atrium-no-access"]').exists()).toBe(true)
+
+    await expectAccessible(wrapper)
   })
 })
 
@@ -109,6 +115,8 @@ describe('guardian.two-factor-policies', () => {
     expect(isChecked(row, 'guardian-policy-method-totp')).toBe(true)
     expect(isChecked(row, 'guardian-policy-method-email')).toBe(false)
     expect((row.find('[data-testid="guardian-policy-grace"]').element as HTMLInputElement).value).toBe('7')
+
+    await expectAccessible(wrapper)
   })
 
   it('creates a policy with every field', async () => {
@@ -137,6 +145,8 @@ describe('guardian.two-factor-policies', () => {
       grace_days: 14
     })
     expect(guardianCalls('GET', '/two-factor-policies')).toHaveLength(2)
+
+    await expectAccessible(wrapper)
   })
 
   it('creates an everyone policy with no methods as null', async () => {
@@ -154,6 +164,8 @@ describe('guardian.two-factor-policies', () => {
       methods: null,
       grace_days: 0
     })
+
+    await expectAccessible(wrapper)
   })
 
   it('sends null again after the blank scope and role are chosen back', async () => {
@@ -171,6 +183,8 @@ describe('guardian.two-factor-policies', () => {
     await settle()
 
     expect(guardianCalls('POST', '/two-factor-policies')[0]?.body).toMatchObject({ scope_type: null, scope_id: null, role: null })
+
+    await expectAccessible(wrapper)
   })
 
   it('shows every message of a 422 on create', async () => {
@@ -182,6 +196,8 @@ describe('guardian.two-factor-policies', () => {
     await settle()
 
     expect(wrapper.find('[data-testid="guardian-policy-create-errors"]').text()).toContain('The scope id field is required')
+
+    await expectAccessible(wrapper)
   })
 
   it('updates required, methods and grace days', async () => {
@@ -199,6 +215,8 @@ describe('guardian.two-factor-policies', () => {
     const [call] = guardianCalls('PATCH', '/two-factor-policies/{policy}')
     expect(call?.path).toBe('/two-factor-policies/pol-1')
     expect(call?.body).toEqual({ required: false, methods: ['sms', 'passkey'], grace_days: 30 })
+
+    await expectAccessible(wrapper)
   })
 
   it('sends methods null when every method is unticked', async () => {
@@ -212,6 +230,8 @@ describe('guardian.two-factor-policies', () => {
     await settle()
 
     expect(guardianCalls('PATCH', '/two-factor-policies/{policy}')[0]?.body).toEqual({ required: true, methods: null, grace_days: 7 })
+
+    await expectAccessible(wrapper)
   })
 
   it('shows the 422 of an update', async () => {
@@ -222,6 +242,8 @@ describe('guardian.two-factor-policies', () => {
     await settle()
 
     expect(wrapper.find('[data-testid="guardian-policy-update-errors"]').text()).toContain('3650')
+
+    await expectAccessible(wrapper)
   })
 
   it('deletes a policy once confirmed, and not when declined', async () => {
@@ -239,6 +261,8 @@ describe('guardian.two-factor-policies', () => {
 
     expect(confirm.mock.calls[0]?.[0]).toContain('organization acme')
     expect(guardianCalls('DELETE', '/two-factor-policies/{policy}')[0]?.path).toBe('/two-factor-policies/pol-1')
+
+    await expectAccessible(wrapper)
   })
 
   it('shows no access on a 403', async () => {
@@ -247,5 +271,7 @@ describe('guardian.two-factor-policies', () => {
     const wrapper = await mountGuardianPage(Page, '/guardian/two-factor-policies')
 
     expect(wrapper.find('[data-testid="atrium-no-access"]').exists()).toBe(true)
+
+    await expectAccessible(wrapper)
   })
 })

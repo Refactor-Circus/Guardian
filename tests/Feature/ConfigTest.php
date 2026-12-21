@@ -3,8 +3,22 @@
 declare(strict_types=1);
 
 use Illuminate\Support\Facades\Route;
+use RefactorCircus\Guardian\Domains\Approval\Models\ApprovalCodeModel;
+use RefactorCircus\Guardian\Domains\Approval\Models\ApprovalConsentModel;
+use RefactorCircus\Guardian\Domains\Approval\Models\ApprovalEventModel;
+use RefactorCircus\Guardian\Domains\Approval\Models\ApprovalModel;
+use RefactorCircus\Guardian\Domains\Approval\Models\ApprovalPolicyModel;
+use RefactorCircus\Guardian\Domains\Approval\Models\VerifiedDestinationModel;
+use RefactorCircus\Guardian\Domains\Approval\Policies\ApprovalConsentPolicy;
+use RefactorCircus\Guardian\Domains\Approval\Policies\ApprovalPolicy;
+use RefactorCircus\Guardian\Domains\Approval\Policies\ApprovalPolicyPolicy;
+use RefactorCircus\Guardian\Domains\Approval\Policies\VerifiedDestinationPolicy;
 use RefactorCircus\Guardian\Domains\LoginProtection\Models\IpRuleModel;
 use RefactorCircus\Guardian\Domains\LoginProtection\Policies\IpRulePolicy;
+use RefactorCircus\Guardian\Domains\OAuth\Models\OAuthClientModel;
+use RefactorCircus\Guardian\Domains\OAuth\Models\OAuthGrantModel;
+use RefactorCircus\Guardian\Domains\OAuth\Policies\OAuthClientPolicy;
+use RefactorCircus\Guardian\Domains\OAuth\Policies\OAuthGrantPolicy;
 use RefactorCircus\Guardian\Domains\Password\Models\PasswordHistoryModel;
 use RefactorCircus\Guardian\Domains\Password\Policies\PasswordHistoryPolicy;
 use RefactorCircus\Guardian\Domains\Permission\Models\PermissionModel;
@@ -194,6 +208,14 @@ it('maps every model to its policy and every table to its default name', functio
         SessionModel::class => SessionPolicy::class,
         PasswordHistoryModel::class => PasswordHistoryPolicy::class,
         IpRuleModel::class => IpRulePolicy::class,
+        ApprovalModel::class => ApprovalPolicy::class,
+        ApprovalEventModel::class => ApprovalPolicy::class,
+        ApprovalCodeModel::class => ApprovalPolicy::class,
+        ApprovalPolicyModel::class => ApprovalPolicyPolicy::class,
+        ApprovalConsentModel::class => ApprovalConsentPolicy::class,
+        VerifiedDestinationModel::class => VerifiedDestinationPolicy::class,
+        OAuthClientModel::class => OAuthClientPolicy::class,
+        OAuthGrantModel::class => OAuthGrantPolicy::class,
     ])->and($config['tables'])->toBe([
         'sso_connections' => 'guardian_sso_connections',
         'sso_identities' => 'guardian_sso_identities',
@@ -214,6 +236,15 @@ it('maps every model to its policy and every table to its default name', functio
         'sessions' => 'guardian_sessions',
         'password_histories' => 'guardian_password_histories',
         'ip_rules' => 'guardian_ip_rules',
+        'approvals' => 'guardian_approvals',
+        'approval_events' => 'guardian_approval_events',
+        'approval_codes' => 'guardian_approval_codes',
+        'approval_policies' => 'guardian_approval_policies',
+        'approval_consents' => 'guardian_approval_consents',
+        'verified_destinations' => 'guardian_verified_destinations',
+        'oauth_clients' => 'guardian_oauth_clients',
+        'oauth_grants' => 'guardian_oauth_grants',
+        'oauth_token_resources' => 'guardian_oauth_token_resources',
     ]);
 });
 
@@ -253,6 +284,24 @@ it('has the two-factor defaults', function (): void {
     ]);
 });
 
+it('has the delivery defaults: no SMS driver, no debug number, log and array mailers refused in production', function (): void {
+    expect(shippedGuardianConfig()['delivery'])->toBe([
+        'email' => ['refuse_mailers' => ['log', 'array']],
+        'sms' => [
+            'driver' => null,
+            'debug_to' => null,
+            'twilio' => [
+                'account_sid' => null,
+                'auth_token' => null,
+                'from' => null,
+                'messaging_service_sid' => null,
+                'timeout_seconds' => 10,
+                'base_url' => 'https://api.twilio.com',
+            ],
+        ],
+    ]);
+});
+
 it('has the session and device defaults', function (): void {
     expect(shippedGuardianConfig()['sessions'])->toBe(['touch_seconds' => 60])
         ->and(shippedGuardianConfig()['devices'])->toBe(['notify' => true, 'notify_via' => ['mail']]);
@@ -272,6 +321,23 @@ it('has the password defaults', function (): void {
         'history' => 5,
         'max_age_days' => null,
         'check_per_minute' => 10,
+    ]);
+});
+
+it('has the action approval defaults: on, required, opt-outs off', function (): void {
+    expect(shippedGuardianConfig()['approvals'])->toBe([
+        'enabled' => true,
+        'default_mode' => 'required',
+        'methods' => [
+            'order' => ['passkey', 'totp', 'email', 'sms'],
+            'sms' => ['enabled' => true],
+            'account_email' => true,
+        ],
+        'code' => ['length' => 6, 'ttl_minutes' => 10, 'max_attempts' => 5],
+        'resend' => ['interval_seconds' => 60, 'limit' => 3],
+        'caps' => ['per_user_hourly' => 10, 'per_destination_hourly' => 5, 'sms_daily' => 500, 'failed_attempts_hourly' => 10],
+        'opt_outs' => ['enabled' => false],
+        'retention_days' => 365,
     ]);
 });
 
@@ -296,7 +362,7 @@ it('has exactly the documented sections, each under a banner', function (): void
     $source = (string) file_get_contents(dirname(__DIR__, 2).'/config/guardian.php');
 
     expect(array_keys(shippedGuardianConfig()))->toBe([
-        'sso', 'scim', 'super_admins', 'permission_cache', 'rate_limit', 'users', 'labels', 'roles', 'adopt', 'security_log', 'two_factor', 'sessions', 'devices', 'passwords', 'tokens', 'login', 'ip_rules', 'tables', 'routes', 'mcp', 'authorization', 'role_store', 'policies', 'audit', 'cortex', 'migrations',
+        'sso', 'scim', 'super_admins', 'permission_cache', 'rate_limit', 'users', 'labels', 'roles', 'adopt', 'security_log', 'two_factor', 'delivery', 'approvals', 'sessions', 'devices', 'passwords', 'tokens', 'login', 'ip_rules', 'tables', 'routes', 'mcp', 'authorization', 'role_store', 'policies', 'audit', 'keen', 'cortex', 'resource_server', 'oauth', 'migrations',
     ])->and(substr_count($source, '|--------------------------------------------------------------------------'))
         ->toBe(2 * count(shippedGuardianConfig()));
 });
@@ -306,7 +372,7 @@ it('puts a banner over each section criterion 56 names', function (string $secti
     $rule = '    \|-{74}\n';
 
     expect(preg_match('/'.$rule.'    \| [^\n]+\n'.$rule.'(?:    \|[^\n]*\n)+    \*\/\n\n    \''.preg_quote($section, '/').'\' =>/', $source))->toBe(1, "config/guardian.php has no banner over '{$section}'");
-})->with(['authorization', 'role_store', 'users', 'labels', 'roles', 'super_admins', 'permission_cache', 'adopt', 'two_factor', 'sessions', 'devices', 'passwords', 'tokens', 'login', 'ip_rules', 'security_log']);
+})->with(['authorization', 'role_store', 'users', 'labels', 'roles', 'super_admins', 'permission_cache', 'adopt', 'two_factor', 'delivery', 'sessions', 'devices', 'passwords', 'tokens', 'login', 'ip_rules', 'approvals', 'security_log', 'keen', 'resource_server', 'oauth']);
 
 /**
  * The comment banner right above a section of the shipped file.
@@ -326,20 +392,36 @@ it('describes the whole API, MCP server and Cortex reach in their banners, not o
 
 // Criterion 8: Keen 3 serves Guardian's history, under Guardian's own rule
 // (D-003), and Cortex 3 picks Guardian up by itself.
-it('says in the audit banner that Keen 3 serves Guardian\'s history, who may read it and how to turn it off', function (): void {
+it('says in the audit banner that Keen 4 records Guardian\'s changes, who may read the history and how to turn it off', function (): void {
     expect(guardianConfigBanner('audit'))->toContain(
-        'Keen 3',
-        '`GET {prefix}/history`',
-        '`guardian.history.index`',
-        '`list-guardian-history-tool`',
+        'Keen 4',
         '`guardian.security.view`',
         '`view`',
         '`viewAny`',
         '`keen.entries.view`',
         '`viewAuditLog`',
         '`guardian.audit.enabled`',
-        '`keen.history.except`',
-    )->not->toContain('Without Keen');
+        '`keen.history`',
+    )->not->toContain('Without Keen')->not->toContain('keen.history.except');
+});
+
+it('says in the keen banner which surfaces serve the history and that the flags are strict', function (): void {
+    expect(guardianConfigBanner('keen'))->toContain(
+        'Keen 4',
+        '`GET {prefix}/history`',
+        '`guardian.history.index`',
+        '`list-guardian-history-tool`',
+        'GUARDIAN_KEEN_HISTORY_ROUTES',
+        'GUARDIAN_KEEN_HISTORY_MCP',
+        'only true',
+        '`keen.history.enabled`',
+        '`routes.middleware`',
+    );
+});
+
+it('serves the history on both surfaces by default, as strict booleans from the environment', function (): void {
+    expect(config('guardian.keen.history'))->toBe(['routes' => true, 'mcp' => true])
+        ->and(shippedGuardianConfig()['keen']['history'])->toBe(['routes' => true, 'mcp' => true]);
 });
 
 it('says in the cortex banner that Cortex 3 offers Guardian\'s server on its own while cortex.enabled is on', function (): void {

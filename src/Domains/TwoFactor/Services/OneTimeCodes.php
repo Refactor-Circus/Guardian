@@ -13,6 +13,7 @@ use RefactorCircus\Guardian\Domains\TwoFactor\Exceptions\TwoFactorException;
 use RefactorCircus\Guardian\Domains\TwoFactor\Models\OneTimeCodeModel;
 use RefactorCircus\Guardian\Domains\TwoFactor\Models\TwoFactorMethodModel;
 use RefactorCircus\Guardian\Domains\TwoFactor\Support\CodeHash;
+use RefactorCircus\Guardian\Domains\TwoFactor\Support\Digits;
 use RefactorCircus\Guardian\Domains\TwoFactor\Support\UserKeys;
 use SensitiveParameter;
 
@@ -69,7 +70,7 @@ final class OneTimeCodes
 
         RateLimiter::hit($this->limiterKey($user), self::RESEND_SECONDS);
 
-        $code = str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
+        $code = Digits::random(6);
 
         DB::transaction(function () use ($method, $code): void {
             OneTimeCodeModel::query()->where('method_id', $method->id)->whereNull('consumed_at')->get()->each->delete();

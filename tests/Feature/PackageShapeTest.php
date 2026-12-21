@@ -70,6 +70,15 @@ it('names its tables through Tables, on Keystone\'s Tables', function (): void {
             'sessions' => 'guardian_sessions',
             'password_histories' => 'guardian_password_histories',
             'ip_rules' => 'guardian_ip_rules',
+            'approvals' => 'guardian_approvals',
+            'approval_events' => 'guardian_approval_events',
+            'approval_codes' => 'guardian_approval_codes',
+            'approval_policies' => 'guardian_approval_policies',
+            'approval_consents' => 'guardian_approval_consents',
+            'verified_destinations' => 'guardian_verified_destinations',
+            'oauth_clients' => 'guardian_oauth_clients',
+            'oauth_grants' => 'guardian_oauth_grants',
+            'oauth_token_resources' => 'guardian_oauth_token_resources',
         ]);
 
     config()->set('guardian.tables.scim_users', 'acme_scim_users');

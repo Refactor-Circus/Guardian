@@ -7,6 +7,7 @@ namespace RefactorCircus\Guardian\Tests;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\Auth\Factory as AuthFactory;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Http;
 use Laravel\Mcp\Server\McpServiceProvider;
 use Laravel\Passport\PassportServiceProvider;
 use Orchestra\Testbench\TestCase as Orchestra;
@@ -81,6 +82,18 @@ abstract class TestCase extends Orchestra
      * @var array{private: string, public: string}|null
      */
     private static ?array $passportKeys = null;
+
+    /**
+     * Every application a test boots, the first and any refreshed one,
+     * refuses an HTTP call nobody faked: no test reaches the network (the
+     * breach check, Twilio, a payment provider a protected action calls).
+     */
+    protected function refreshApplication(): void
+    {
+        parent::refreshApplication();
+
+        Http::preventStrayRequests();
+    }
 
     /**
      * Guardian, with Passport and Keen (which a host gets through package

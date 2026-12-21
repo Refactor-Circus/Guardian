@@ -4,14 +4,23 @@ declare(strict_types=1);
 
 require_once __DIR__.'/Permission/helpers.php';
 require_once __DIR__.'/TwoFactor/helpers.php';
+require_once __DIR__.'/Approval/helpers.php';
 
 use Illuminate\Routing\Route as RoutingRoute;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
+use RefactorCircus\Guardian\Domains\Approval\Models\ApprovalCodeModel;
+use RefactorCircus\Guardian\Domains\Approval\Models\ApprovalModel;
+use RefactorCircus\Guardian\Domains\Approval\Models\VerifiedDestinationModel;
 use RefactorCircus\Guardian\Domains\Role\Models\RoleModel;
+use RefactorCircus\Guardian\Domains\TwoFactor\Models\OneTimeCodeModel;
 use RefactorCircus\Guardian\Domains\TwoFactor\Models\PasskeyModel;
+use RefactorCircus\Guardian\Domains\TwoFactor\Models\RecoveryCodeModel;
+use RefactorCircus\Guardian\Domains\TwoFactor\Models\TwoFactorMethodModel;
 use RefactorCircus\Guardian\Mcp\GuardianServer;
+use RefactorCircus\Keen\Audit\AuditHooks;
 use RefactorCircus\Keen\Domains\Audit\Mcp\Tools\ListHistoryTool;
 use RefactorCircus\Keen\Domains\Audit\Models\AuditEntryModel;
 use RefactorCircus\Keen\Keen;
@@ -20,10 +29,11 @@ use RefactorCircus\Keystone\Packages\PackageRegistry;
 use Workbench\App\Models\User;
 
 /*
- * Guardian on Keen 3 (criteria 4, 5, 6 and 16). Keen is required, and the
- * base TestCase loads it as package discovery does (D-002): it records
- * Guardian's changes as package `guardian`, with the factors' secrets
- * redacted, and serves Guardian's history, `GET guardian/history` and
+ * Guardian on Keen 4 (criteria 4, 5, 6 and 16; 2026-12-18-1804 criteria
+ * 12 to 17). Keen is required, and the base TestCase loads it as package
+ * discovery does (D-002): it records Guardian's changes as package
+ * `guardian`, with each model's secrets redacted, and serves the history
+ * Guardian declares, `GET guardian/history` and
  * `list-guardian-history-tool`, under the rule Guardian sets (D-003).
  */
 
@@ -82,7 +92,29 @@ function unredactedFactorFields(array $values, string $path = ''): array
 }
 
 /**
- * The history tool Keen adds to GuardianServer.
+ * Boot again with the given environment, as a host's `.env` would set it.
+ *
+ * @param  array<string, string>  $variables
+ */
+function rebootWithEnv(array $variables): void
+{
+    foreach ($variables as $name => $value) {
+        $_SERVER[$name] = $_ENV[$name] = $value;
+        putenv($name.'='.$value);
+    }
+
+    try {
+        test()->refreshApplication();
+    } finally {
+        foreach (array_keys($variables) as $name) {
+            unset($_SERVER[$name], $_ENV[$name]);
+            putenv($name);
+        }
+    }
+}
+
+/**
+ * The history tool Guardian offers on GuardianServer, through Keen.
  */
 function guardianHistoryTool(): ListHistoryTool
 {
@@ -124,7 +156,47 @@ it('records two-factor enrolments as Guardian\'s, holding none of the factors\' 
     }
 });
 
-describe('Guardian\'s history, served by Keen', function (): void {
+// 2026-12-18-1804 criteria 16 and 17: redaction is scoped to each model.
+it('redacts each model\'s own secret fields, and none of them everywhere', function (string $model, array $fields): void {
+    $hooks = app(AuditHooks::class);
+
+    // What other packages (Roster's password column) redact everywhere is theirs.
+    expect(array_values(array_diff($hooks->redactedFor($model), $hooks->redacted())))->toEqualCanonicalizing($fields)
+        ->and(array_intersect($hooks->redacted(), $fields))->toBe([])
+        ->and(array_diff($hooks->redactedFor(RoleModel::class), $hooks->redacted()))->toBe([]);
+})->with([
+    'two-factor methods' => [TwoFactorMethodModel::class, ['secret', 'destination']],
+    'recovery codes' => [RecoveryCodeModel::class, ['code_hash']],
+    'one-time codes' => [OneTimeCodeModel::class, ['code_hash']],
+    'passkeys' => [PasskeyModel::class, ['public_key', 'credential_id']],
+    'approvals' => [ApprovalModel::class, ['binding', 'destination', 'destination_hash']],
+    'approval codes' => [ApprovalCodeModel::class, ['code_hash']],
+    'verified destinations' => [VerifiedDestinationModel::class, ['destination', 'destination_hash', 'code_hash']],
+]);
+
+it('records approvals and verified destinations without their bindings, codes or destinations', function (): void {
+    $channel = fakeOneTimeCodeChannel();
+    $ada = user(['email' => 'ada@example.com', 'email_verified_at' => now()]);
+    definePayoutChange();
+
+    $asked = payoutChange($ada);
+    payoutChange($ada, ['approval_id' => $asked->approval['id'], 'approval_code' => $channel->lastCode()]);
+
+    $this->actingAs($ada);
+    $this->postJson(route('guardian.me.destinations.store'), ['type' => 'email', 'destination' => 'ada.payouts@example.com'])->assertSuccessful();
+
+    $approval = DB::table('guardian_approvals')->sole();
+    $destination = DB::table('guardian_verified_destinations')->sole();
+    $log = (string) json_encode(AuditEntryModel::query()->get()->toArray());
+
+    expect(AuditEntryModel::query()->where('source', 'guardian')->where('subject_type', (new ApprovalModel)->getMorphClass())->exists())->toBeTrue();
+
+    foreach ([$approval->binding, $approval->destination, $approval->destination_hash, $destination->destination, $destination->destination_hash, 'ada.payouts@example.com', $channel->lastCode()] as $value) {
+        expect($log)->not->toContain((string) $value);
+    }
+});
+
+describe('Guardian\'s history, declared by Guardian and served by Keen', function (): void {
     it('is GET guardian/history, guardian.history.index, behind guardian.routes.middleware', function (): void {
         /** @var list<string> $middleware */
         $middleware = config('guardian.routes.middleware');
@@ -151,7 +223,7 @@ describe('Guardian\'s history, served by Keen', function (): void {
             ->and($guardians)->toBe([]);
     });
 
-    it('adds list-guardian-history-tool to GuardianServer once, beside every tool Guardian declares', function (): void {
+    it('offers list-guardian-history-tool on GuardianServer once, beside every tool Guardian declares', function (): void {
         $declared = array_map(fn (string $tool): string => app($tool)->name(), GuardianServer::TOOLS);
         $catalog = toolCatalog();
 
@@ -175,6 +247,19 @@ describe('Guardian\'s history, served by Keen', function (): void {
 
         mcpTool(guardianHistoryTool())->assertOk()->assertSee('role.created');
     });
+
+    it('registers no history route while guardian.keen.history.routes is not true', function (string $value): void {
+        rebootWithEnv(['GUARDIAN_KEEN_HISTORY_ROUTES' => $value]);
+
+        expect(Route::has('guardian.history.index'))->toBeFalse()
+            ->and(Route::has('guardian.security-events.index'))->toBeTrue();
+    })->with(['false', '0', 'off']);
+
+    it('offers no history tool while guardian.keen.history.mcp is not true', function (mixed $value): void {
+        config(['guardian.keen.history.mcp' => $value]);
+
+        expect(toolCatalog())->not->toContain('list-guardian-history-tool');
+    })->with([false, 'true', 1, null]);
 
     it('answers 404 and hides the tool while guardian.audit.enabled is off', function (): void {
         config(['guardian.audit.enabled' => false]);

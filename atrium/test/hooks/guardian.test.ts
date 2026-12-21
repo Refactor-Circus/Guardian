@@ -6,7 +6,7 @@ import GuardianSsoIdentitiesSection from '../../src/components/hooks/GuardianSso
 import GuardianSsoTab from '../../src/components/hooks/GuardianSsoTab.vue'
 import GuardianUserSecurityTab from '../../src/components/hooks/GuardianUserSecurityTab.vue'
 import { guardianAccessOf } from '../../src/components/hooks/hooks'
-import { settle } from '@refactor-circus/atrium/testing'
+import { expectAccessible, settle } from '@refactor-circus/atrium/testing'
 import { integrationEntry, mockPackageApi, mountIntegration, reply, resetPackageApis, type PackageRoutes } from '@refactor-circus/atrium/testing'
 import { assignment, editor, SCOPE_TYPES } from '../access/support'
 import { asResource, identity, mountSso, oidc, scimToken, unmountSso } from '../sso/support'
@@ -92,6 +92,8 @@ describe('the Guardian hooks', () => {
       expect(guardianCalls('GET', '/role-assignments')[0]?.query).toEqual({ scope_type: 'roster.organization', scope_id: 'acme', per_page: '25' })
       expect(wrapper.find('[data-testid="guardian-assignment-role"]').attributes('href')).toBe('/guardian/roles/editor')
       expect(wrapper.find('[data-testid="guardian-assign-scope-type"]').exists()).toBe(false)
+
+      await expectAccessible(wrapper)
     })
 
     it('names each user and the scope by their labels, linking the user by id', async () => {
@@ -102,6 +104,8 @@ describe('the Guardian hooks', () => {
       expect(user.attributes('href')).toBe('/guardian/users/7')
       expect(wrapper.find('[data-testid="guardian-assignments-table"]').text()).toContain('Acme Corp')
       expect(wrapper.find('[data-testid="guardian-assignments-table"]').text()).not.toContain('01m74yfnd6pc2b1j1p3h2e869w')
+
+      await expectAccessible(wrapper)
     })
 
     it('assigns a role to a user in that scope', async () => {
@@ -113,6 +117,8 @@ describe('the Guardian hooks', () => {
       await settle()
 
       expect(guardianCalls('POST', '/role-assignments')[0]?.body).toEqual({ user: '9', role: 'editor', scope_type: 'roster.organization', scope_id: 'acme' })
+
+      await expectAccessible(wrapper)
     })
 
     it('revokes an assignment once confirmed', async () => {
@@ -123,12 +129,16 @@ describe('the Guardian hooks', () => {
       await settle()
 
       expect(guardianCalls('DELETE', '/role-assignments/{assignment}')[0]?.path).toBe('/role-assignments/asg-1')
+
+      await expectAccessible(wrapper)
     })
 
     it('shows no access on a 403', async () => {
       const wrapper = await mountHook(GuardianAccessTab, { scope_type: 'roster.organization' }, 'acme', { 'GET /role-assignments': reply(403) })
 
       expect(wrapper.find('[data-testid="atrium-no-access"]').exists()).toBe(true)
+
+      await expectAccessible(wrapper)
     })
   })
 
@@ -150,6 +160,8 @@ describe('the Guardian hooks', () => {
       await settle()
 
       expect(guardianCalls('POST', '/role-assignments')[0]?.body).toEqual({ user: '7', role: 'editor', scope_type: 'org', scope_id: 'acme' })
+
+      await expectAccessible(wrapper)
     })
 
     it('assigns globally with no scope', async () => {
@@ -160,6 +172,8 @@ describe('the Guardian hooks', () => {
       await settle()
 
       expect(guardianCalls('POST', '/role-assignments')[0]?.body).toEqual({ user: '7', role: 'editor', scope_type: null, scope_id: null })
+
+      await expectAccessible(wrapper)
     })
 
     it('offers global only when the screen options cannot be read', async () => {
@@ -168,12 +182,16 @@ describe('the Guardian hooks', () => {
       const wrapper = await mountHook(GuardianAccessTab, { scope_type: null }, '7')
 
       expect(selectValues(wrapper, 'guardian-assign-scope-type')).toEqual([''])
+
+      await expectAccessible(wrapper)
     })
 
     it('shows no access on a 403', async () => {
       const wrapper = await mountHook(GuardianAccessTab, { scope_type: null }, '7', { 'GET /role-assignments': reply(403) })
 
       expect(wrapper.find('[data-testid="atrium-no-access"]').exists()).toBe(true)
+
+      await expectAccessible(wrapper)
     })
   })
 
@@ -186,6 +204,8 @@ describe('the Guardian hooks', () => {
       expect(guardianCalls('GET', '/users/{user}/tokens')[0]?.path).toBe('/users/7/tokens')
       expect(guardianCalls('GET', '/security-events')[0]?.query).toMatchObject({ user: '7' })
       expect(wrapper.find('[data-testid="guardian-user-two-factor"]').exists()).toBe(true)
+
+      await expectAccessible(wrapper)
     })
 
     it('shows no access on a 403, block by block', async () => {
@@ -193,6 +213,8 @@ describe('the Guardian hooks', () => {
 
       expect(wrapper.find('[data-testid="atrium-no-access"]').exists()).toBe(true)
       expect(guardianCalls('GET', '/users/{user}/tokens')).toHaveLength(1)
+
+      await expectAccessible(wrapper)
     })
   })
 
@@ -202,12 +224,16 @@ describe('the Guardian hooks', () => {
 
       expect(guardianCalls('GET', '/organizations/{organization}/sso-connections')[0]?.path).toBe('/organizations/acme/sso-connections')
       expect(wrapper.find('[data-testid="guardian-sso-connection-acme-okta"] a').attributes('href')).toBe('/guardian/sso-connections/acme-okta')
+
+      await expectAccessible(wrapper)
     })
 
     it('shows no access on a 403', async () => {
       const wrapper = await mountHook(GuardianSsoTab, { scim_path: '/scim/v2' }, 'acme', { 'GET /organizations/{organization}/sso-connections': reply(403) })
 
       expect(wrapper.find('[data-testid="atrium-no-access"]').exists()).toBe(true)
+
+      await expectAccessible(wrapper)
     })
   })
 
@@ -218,12 +244,16 @@ describe('the Guardian hooks', () => {
       expect(guardianCalls('GET', '/organizations/{organization}/scim-tokens')[0]?.path).toBe('/organizations/acme/scim-tokens')
       expect(wrapper.find('[data-testid="guardian-scim-base-url"]').text()).toBe(`${window.location.origin}/directory/acme`)
       expect(wrapper.find('[data-testid="guardian-scim-token-scim-1"]').exists()).toBe(true)
+
+      await expectAccessible(wrapper)
     })
 
     it('shows no access on a 403', async () => {
       const wrapper = await mountHook(GuardianScimTab, { scim_path: '/scim/v2' }, 'acme', { 'GET /organizations/{organization}/scim-tokens': reply(403) })
 
       expect(wrapper.find('[data-testid="atrium-no-access"]').exists()).toBe(true)
+
+      await expectAccessible(wrapper)
     })
   })
 
@@ -239,12 +269,16 @@ describe('the Guardian hooks', () => {
 
       const empty = await mountHook(GuardianSsoIdentitiesSection, {}, '7', { 'GET /users/{user}/sso-identities': page([]) as never })
       expect(empty.find('[data-testid="guardian-sso-identities"]').exists()).toBe(false)
+
+      await expectAccessible(wrapper)
     })
 
     it('shows no access on a 403', async () => {
       const wrapper = await mountHook(GuardianSsoIdentitiesSection, {}, '7', { 'GET /users/{user}/sso-identities': reply(403) })
 
       expect(wrapper.find('[data-testid="atrium-no-access"]').exists()).toBe(true)
+
+      await expectAccessible(wrapper)
     })
   })
 

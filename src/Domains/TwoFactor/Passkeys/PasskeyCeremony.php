@@ -50,6 +50,11 @@ final class PasskeyCeremony
     public const string ASSERTION = 'assertion';
 
     /**
+     * The random bytes an approval challenge starts with, before the binding.
+     */
+    public const int APPROVAL_NONCE_BYTES = 16;
+
+    /**
      * The longest credential id stored (base64url), so the unique index fits.
      */
     public const int MAX_CREDENTIAL_ID = 512;
@@ -150,6 +155,49 @@ final class PasskeyCeremony
     }
 
     /**
+     * Assertion options for approving one transaction (WebAuthn L3, OWASP
+     * transaction authorization): the challenge is 16 random bytes followed
+     * by the approval's 32-byte binding, so the authenticator signs over the
+     * transaction. Kept for five minutes under the approval, apart from the
+     * sign-in ceremony.
+     *
+     * @param  iterable<PasskeyModel>  $passkeys
+     * @return array<string, mixed>
+     */
+    public function approvalOptions(Authenticatable $user, iterable $passkeys, string $approval, string $binding): array
+    {
+        $options = PublicKeyCredentialRequestOptions::create(
+            random_bytes(self::APPROVAL_NONCE_BYTES).$binding,
+            $this->rpId(),
+            array_map(fn (PasskeyModel $passkey): PublicKeyCredentialDescriptor => $this->descriptor($passkey), [...$passkeys]),
+            AuthenticatorSelectionCriteria::USER_VERIFICATION_REQUIREMENT_REQUIRED,
+            PasskeyChallenges::TTL_SECONDS * 1000,
+        );
+
+        return $this->keep(self::approvalCeremony($approval), UserKeys::of($user), $options);
+    }
+
+    /**
+     * Verify an assertion for an approval, once: against the options kept
+     * for it, and only when their challenge carries the binding given (the
+     * transaction as it stands now). Answers the new signature counter.
+     *
+     * @param  array<string, mixed>  $assertion
+     *
+     * @throws PasskeyException
+     */
+    public function verifyApprovalAssertion(Authenticatable $user, PasskeyModel $passkey, array $assertion, string $approval, string $binding): int
+    {
+        $options = $this->taken(self::approvalCeremony($approval), $user, PublicKeyCredentialRequestOptions::class);
+
+        if (! hash_equals($binding, substr($options->challenge, self::APPROVAL_NONCE_BYTES))) {
+            throw PasskeyException::failed('assertion', __('guardian::guardian.passkey_invalid'));
+        }
+
+        return $this->assert($user, $passkey, $assertion, $options);
+    }
+
+    /**
      * The credential id an assertion names (base64url), or null.
      *
      * @param  array<string, mixed>  $assertion
@@ -173,6 +221,16 @@ final class PasskeyCeremony
     {
         $options = $this->taken(self::ASSERTION, $user, PublicKeyCredentialRequestOptions::class);
 
+        return $this->assert($user, $passkey, $assertion, $options);
+    }
+
+    /**
+     * @param  array<string, mixed>  $assertion
+     *
+     * @throws PasskeyException
+     */
+    private function assert(Authenticatable $user, PasskeyModel $passkey, array $assertion, PublicKeyCredentialRequestOptions $options): int
+    {
         try {
             $response = $this->credential($assertion)->response;
 
@@ -251,6 +309,11 @@ final class PasskeyCeremony
         $key = $this->config->get('app.key');
 
         return hash_hmac('sha256', 'passkey-user|'.UserKeys::of($user), is_string($key) ? $key : '', true);
+    }
+
+    private static function approvalCeremony(string $approval): string
+    {
+        return 'approval:'.$approval;
     }
 
     public static function base64Url(string $bytes): string

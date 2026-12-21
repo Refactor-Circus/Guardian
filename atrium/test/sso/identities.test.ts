@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import GuardianSsoIdentities from '../../src/components/sso/GuardianSsoIdentities.vue'
-import { settle } from '@refactor-circus/atrium/testing'
+import { expectAccessible, settle } from '@refactor-circus/atrium/testing'
 import { mockPackageApi, reply, resetPackageApis, type PackageRoutes } from '@refactor-circus/atrium/testing'
 import { confirmWith, guardianCalls, guardianScreensApi, page, resetGuardianPages } from '../support'
 import { identity, mountSso, unmountSso } from './support'
@@ -53,6 +53,8 @@ describe('the guardian.sso-identities section', () => {
     expect(call?.query).toEqual({ per_page: '50' })
     expect(wrapper.find('[data-testid="guardian-sso-identity-idn-1"]').text()).toContain('acme-okta')
     expect(wrapper.find('[data-testid="guardian-sso-identity-idn-1"]').text()).toContain('jane@acme.test')
+
+    await expectAccessible(wrapper)
   })
 
   it('renders nothing when the user has no identity', async () => {
@@ -77,6 +79,8 @@ describe('the guardian.sso-identities section', () => {
     expect(confirm.mock.calls[0]?.[0]).toContain('jane@acme.test')
     expect(guardianCalls('DELETE', '/sso-identities/{identity}')[0]?.path).toBe('/sso-identities/idn-1')
     expect(guardianCalls('GET', '/users/{user}/sso-identities')).toHaveLength(2)
+
+    await expectAccessible(wrapper)
   })
 
   it('shows the message of a 422 and of a 403 on unlink', async () => {
@@ -96,11 +100,15 @@ describe('the guardian.sso-identities section', () => {
     await settle()
 
     expect(denied.find('[data-testid="atrium-no-access"]').exists()).toBe(true)
+
+    await expectAccessible(wrapper)
   })
 
   it('shows no access when the list answers 403', async () => {
     const wrapper = await mountSection({ 'GET /users/{user}/sso-identities': reply(403) })
 
     expect(wrapper.find('[data-testid="atrium-no-access"]').exists()).toBe(true)
+
+    await expectAccessible(wrapper)
   })
 })

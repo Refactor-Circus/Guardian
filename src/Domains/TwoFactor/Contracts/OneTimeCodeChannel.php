@@ -9,8 +9,9 @@ use SensitiveParameter;
 
 /**
  * Delivers email and SMS one-time codes (criterion 29, D-011). Guardian
- * binds `MailOneTimeCodeChannel` (email only); a host binds its own to send
- * SMS, or to send email its own way.
+ * binds `DefaultOneTimeCodeChannel`: email, and SMS through the transport
+ * `guardian.delivery.sms.driver` selects; a host binds its own to send
+ * codes its own way. Approval codes need a `DescribedOneTimeCodeChannel`.
  */
 interface OneTimeCodeChannel
 {

@@ -48,7 +48,7 @@ it('requires php, Laravel, Keystone ^4.0 and Keen ^4.0, Passport, lcobucci/jwt a
     expect(array_keys($require))->toEqualCanonicalizing(['php', 'laravel/framework', 'laravel/passport', 'lcobucci/jwt', 'refactor-circus/keystone', 'refactor-circus/keen', 'pragmarx/google2fa'])
         ->and($require['lcobucci/jwt'])->toBe('^5.3')
         ->and($require['php'])->toBe('^8.5')
-        ->and($require['laravel/passport'])->toBe('^13.12')
+        ->and($require['laravel/passport'])->toBe('^13.13')
         ->and($require['refactor-circus/keystone'])->toBe('^4.0')
         ->and($require['refactor-circus/keen'])->toBe('^4.0');
 });

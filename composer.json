@@ -24,7 +24,7 @@
     "require": {
         "php": "^8.5",
         "laravel/framework": "^13.46",
-        "laravel/passport": "^13.12",
+        "laravel/passport": "^13.13",
         "lcobucci/jwt": "^5.3",
         "pragmarx/google2fa": "^9.1",
         "refactor-circus/keen": "^4.0",

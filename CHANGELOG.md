@@ -18,6 +18,7 @@ To be released as v4.0.0, a major release: Guardian moves to Keystone 4 and Keen
 
 ### Changed
 
+- Requires `laravel/passport` `^13.13`, the first release with `Passport::$clientResolver`, which the client metadata documents resolve through.
 - In production, the default channel refuses to send codes through a `log` or `array` mailer (`delivery.email.refuse_mailers`).
 - Run `php artisan migrate` and `php artisan guardian:sync-permissions` after upgrading. The three new abilities are granted to no role.
 - `Approvals::run()` no longer runs the protected work inside the transaction that uses the approval: it uses the approval and commits that, runs the work outside any transaction of Guardian's, then records the outcome (`end_reason` `completed` or `work_failed`, trail entries `completed` / `work_failed` with the exception's class only, `RecordApprovalOutcomeAction` and its `ApprovalOutcomeRecording`/`RecordedActionEvent`). A failed run leaves the approval used and is never replayed. Staff bypasses and opt-out skips follow the same steps. `ApprovalGate::decide()` returns the approval and no longer takes the work; `ApprovalOutcome` is gone.

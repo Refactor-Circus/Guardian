@@ -250,7 +250,7 @@ function phpFiles(string $directory): array
 
     foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($directory, FilesystemIterator::SKIP_DOTS)) as $file) {
         if ($file instanceof SplFileInfo && $file->getExtension() === 'php') {
-            $files[] = $file->getPathname();
+            $files[] = str_replace('\\', '/', $file->getPathname());
         }
     }
 

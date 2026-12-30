@@ -24,7 +24,6 @@ use RefactorCircus\Keystone\Testing\Parity;
 use RefactorCircus\Roster\Domains\Organization\Actions\CreateOrganizationAction;
 use RefactorCircus\Roster\Domains\Organization\Data\CreateOrganizationData;
 use RefactorCircus\Roster\Domains\Organization\Models\OrganizationModel;
-use RefactorCircus\Standards\Pest\ArchPreset;
 use Workbench\App\Models\User;
 use Workbench\Database\Factories\UserFactory;
 
@@ -40,8 +39,6 @@ uses(HandoverPendingTestCase::class)->in('Modes/HandoverPending');
 // Also run by the `standalone` CI job, with Roster uninstalled: nothing it
 // loads may name Roster. Keen is required, so it stays installed and loaded.
 uses(StandaloneTestCase::class)->in('Modes/Standalone');
-
-ArchPreset::register();
 
 /**
  * Call a Guardian tool as an MCP client does, through tool search, with its

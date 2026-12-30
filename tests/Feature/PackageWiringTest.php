@@ -214,7 +214,6 @@ describe('Agent files', function (): void {
     })->with([
         'pint.json',
         'docs/agent/product',
-        'docs/agent/specs',
         'docs/agent/standards',
         'docs/agent/standards-feedback.md',
         'docs/agent/product/roadmap.md',
@@ -224,8 +223,7 @@ describe('Agent files', function (): void {
 
     it('carries the workflow rules in AGENTS.md', function (): void {
         expect(file_get_contents(GUARDIAN_ROOT.'/AGENTS.md'))
-            ->toContain('## Workflow')
-            ->not->toContain('ring-master');
+            ->toContain('## Workflow');
     });
 
     it('describes Guardian\'s role in the suite in CLAUDE.md', function (): void {

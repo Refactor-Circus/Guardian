@@ -13,4 +13,3 @@ Guardian is the auth and security package of the Refactor Circus suite. It start
 - **Session policies**: idle and absolute session lifetimes, concurrent session limits and forced sign-out, per organization.
 - **IP rules**: allow and deny lists of IP ranges for sign-in and API access, per organization.
 
-Specs and decision logs: `docs/agent/specs/`.

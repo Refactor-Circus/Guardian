@@ -159,9 +159,14 @@ describe('local install', function (): void {
             ->and($scripts['local:update'])->toBe($keen['local:update']);
     });
 
-    it('ships Keen\'s bin/composer-local.php byte for byte', function (): void {
-        expect(file_get_contents(GUARDIAN_ROOT.'/bin/composer-local.php'))
-            ->toBe(file_get_contents(KEEN_ROOT.'/bin/composer-local.php'));
+    // Code only: the docblock may lag a Keen release, so comments are not compared.
+    it('ships Keen\'s bin/composer-local.php code', function (): void {
+        $code = fn (string $path): string => implode('', array_map(
+            fn (PhpToken $token): string => $token->text,
+            array_filter(PhpToken::tokenize((string) file_get_contents($path)), fn (PhpToken $token): bool => ! $token->is([T_COMMENT, T_DOC_COMMENT, T_WHITESPACE])),
+        ));
+
+        expect($code(GUARDIAN_ROOT.'/bin/composer-local.php'))->toBe($code(KEEN_ROOT.'/bin/composer-local.php'));
     });
 
     it('runs the Arch, Feature and Modes suites', function (): void {

@@ -62,11 +62,11 @@ it('develops against Roster ^4.0, Scramble, Sanctum and WebAuthn, with Keen out 
         ->and($requireDev)->not->toHaveKey('laravel/passport');
 });
 
-it('pins every suite package in require and require-dev to ^4.0, bar the dev-main tooling', function (): void {
+it('pins every suite package in require and require-dev to ^4.0', function (): void {
     $manifest = composerManifest();
 
     foreach ([...$manifest['require'], ...$manifest['require-dev']] as $package => $constraint) {
-        if (str_starts_with($package, 'refactor-circus/') && ! in_array($package, ['refactor-circus/ringside', 'refactor-circus/standards'], true)) {
+        if (str_starts_with($package, 'refactor-circus/')) {
             expect($constraint)->toBe('^4.0', $package);
         }
     }

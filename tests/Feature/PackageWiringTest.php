@@ -76,7 +76,7 @@ describe('composer.json', function (): void {
         }
     });
 
-    it('requires Keen and develops against Roster, Ringside, Standards, the SSO vendors and Keen\'s dev tools', function (): void {
+    it('requires Keen and develops against Roster, the SSO vendors and Keen\'s dev tools', function (): void {
         $composer = guardianComposer();
         $requireDev = $composer['require-dev'];
 
@@ -85,9 +85,7 @@ describe('composer.json', function (): void {
         expect($composer['require']['refactor-circus/keen'] ?? null)->toBe('^4.0')
             ->and($requireDev)->not->toHaveKey('refactor-circus/keen');
 
-        foreach (['roster' => '^4.0', 'ringside' => 'dev-main', 'standards' => 'dev-main'] as $package => $constraint) {
-            expect($requireDev['refactor-circus/'.$package] ?? null)->toBe($constraint, 'refactor-circus/'.$package);
-        }
+        expect($requireDev['refactor-circus/roster'] ?? null)->toBe('^4.0');
 
         // socialiteproviders/saml2 stays out until its chain allows patched
         // xmlseclibs 4 beside Socialite's phpseclib 4; it is still suggested.
@@ -120,7 +118,7 @@ describe('composer.json', function (): void {
 
         expect(array_values($urls))->toEqualCanonicalizing(array_map(
             fn (string $repo): string => 'https://github.com/Refactor-Circus/'.$repo.'.git',
-            ['Keystone', 'Roster', 'Keen', 'Impex', 'Ringside', 'Standards'],
+            ['Keystone', 'Roster', 'Keen', 'Impex'],
         ));
 
         $suite = array_filter(
@@ -183,14 +181,6 @@ describe('local install', function (): void {
         expect($ignored)->toContain('composer.local.json', 'composer.local.lock');
     });
 
-    it('checks the Ring Master files in CI', function (): void {
-        $workflow = Yaml::parseFile(GUARDIAN_ROOT.'/.github/workflows/tests.yml');
-
-        $runs = array_column($workflow['jobs']['tests']['steps'], 'run');
-
-        expect($runs)->toContain('vendor/bin/ringside check');
-    });
-
     // Criterion 12: Keen is required, so the standalone job removes only
     // Roster, and checks Roster is gone and Keen still there.
     it('runs the standalone suite with only Roster removed', function (): void {
@@ -218,11 +208,10 @@ describe('local install', function (): void {
     });
 });
 
-describe('Ring Master files', function (): void {
-    it('has the Ring Master layout', function (string $path): void {
+describe('Agent files', function (): void {
+    it('has the agent docs layout', function (string $path): void {
         expect(file_exists(GUARDIAN_ROOT.'/'.$path))->toBeTrue($path.' is missing');
     })->with([
-        'ring-master.yml',
         'pint.json',
         'docs/agent/product',
         'docs/agent/specs',
@@ -233,27 +222,10 @@ describe('Ring Master files', function (): void {
         'CLAUDE.md',
     ]);
 
-    it('uses Keen\'s commands block', function (): void {
-        expect(Yaml::parseFile(GUARDIAN_ROOT.'/ring-master.yml')['commands'])
-            ->toBe(Yaml::parseFile(KEEN_ROOT.'/ring-master.yml')['commands']);
-    });
-
-    it('ignores the generated files', function (): void {
-        $ignored = file(GUARDIAN_ROOT.'/.gitignore', FILE_IGNORE_NEW_LINES);
-
-        expect($ignored)->toContain(
-            '/docs/agent/standards.index.yml',
-            '/docs/agent/standards.summary.md',
-            '/.claude/skills/ring-master-*/',
-            '/.claude/agents/ring-master-*.md',
-            '/.agents/skills/ring-master-*/',
-            '/.agents/agents/ring-master-*.md',
-        );
-    });
-
-    it('carries the generated Ring Master block in AGENTS.md', function (): void {
+    it('carries the workflow rules in AGENTS.md', function (): void {
         expect(file_get_contents(GUARDIAN_ROOT.'/AGENTS.md'))
-            ->toContain('<!-- ring-master:start -->', '<!-- ring-master:end -->');
+            ->toContain('## Workflow')
+            ->not->toContain('ring-master');
     });
 
     it('describes Guardian\'s role in the suite in CLAUDE.md', function (): void {

@@ -2,6 +2,14 @@
 
 ## [Unreleased](https://github.com/Refactor-Circus/Guardian/compare/v4.0.1...HEAD)
 
+### Added
+
+- `guardian.role:{role}[,{role}...]` middleware (`EnsureGlobalRole`): admits a user who holds one of the roles globally, or a super-admin, and answers anyone else 403 `global_role_required` (a guest 401) before route model binding. A role held in an organization or team does not pass.
+
+### Changed
+
+- The password policy and password check routes stay open to guests when `guardian.routes.middleware` lists `guardian.role`, as they do for its authentication middleware.
+
 ## [v4.0.1](https://github.com/Refactor-Circus/Guardian/compare/v4.0.0...v4.0.1) - 2026-12-30
 
 Released as v4.0.1, a patch release with no change for consumers.

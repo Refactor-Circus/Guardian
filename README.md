@@ -93,6 +93,7 @@ The session routes are the signed-in user's own two-factor (the `guardian.two-fa
 | `guardian.session` | `TrackSession` | Authenticated routes with a session: keeps the session record current, signs a revoked session out with 401 `session_revoked` |
 | `guardian.password-fresh` | `EnsurePasswordFresh` | Authenticated routes, when `passwords.max_age_days` is set: 403 `password_expired` |
 | `guardian.ip` | `EnforceIpRules` | Any routes you want behind the IP rules: 403 `ip_denied` |
+| `guardian.role:{role}[,{role}...]` (`guardian.role`) | `EnsureGlobalRole` | Staff routes, after the authentication middleware: 403 `global_role_required` unless the user holds one of the roles **globally** or is a super-admin (with no role listed, super-admins only) |
 
 ```php
 Route::post('login', LoginController::class)->middleware('guardian.login-throttle');
@@ -105,6 +106,8 @@ Route::middleware('guardian.ip')->prefix('admin')->group(function () {
     // ...
 });
 ```
+
+`guardian.role` counts only roles held with no scope. The built-in `admin` and `member` can be held in an organization or a team, and holding them there does not pass. List roles whose `scope` is `global`. It runs before route model binding, so a refused user gets the same 403 whether or not the record exists. Added to `guardian.routes.middleware` it closes Guardian's JSON API to everyone else, apart from the password policy and password check, which stay open to guests; the session routes have their own list.
 
 Guardian's own two-factor enrolment, challenge and status routes are never blocked by `guardian.two-factor`.
 

@@ -29,6 +29,7 @@ return [
     'unknown_role' => 'No role here has this slug.',
     'cannot_grant' => 'You cannot grant permissions you do not hold here: :permissions.',
     'only_super_admins' => 'Only super-admins may give, take away or change a super role.',
+    'global_role_required' => 'Your account does not have access to this.',
     'global_role_shared' => 'A global role cannot belong to one scope.',
     'role_scope_owner' => 'A scope\'s own role may only be assigned in that scope.',
     'role_scope_unknown' => 'A role\'s scope is global, any, or a scope type.',

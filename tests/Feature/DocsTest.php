@@ -65,7 +65,7 @@ it('describes Guardian as the suite\'s security package, with Atrium v2 as the o
 it('names every middleware alias Guardian registers, in the README and the Boost skill', function (string $file): void {
     $aliases = array_keys(array_filter(app('router')->getMiddleware(), fn (string $alias): bool => str_starts_with($alias, 'guardian.'), ARRAY_FILTER_USE_KEY));
 
-    expect($aliases)->toEqualCanonicalizing(['guardian.two-factor', 'guardian.session', 'guardian.password-fresh', 'guardian.login-throttle', 'guardian.ip', 'guardian.resource']);
+    expect($aliases)->toEqualCanonicalizing(['guardian.two-factor', 'guardian.session', 'guardian.password-fresh', 'guardian.login-throttle', 'guardian.ip', 'guardian.role', 'guardian.resource']);
 
     foreach ($aliases as $alias) {
         expect(guardianDoc($file))->toContain('`'.$alias.'`');

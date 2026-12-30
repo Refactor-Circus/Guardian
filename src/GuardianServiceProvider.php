@@ -8,9 +8,12 @@ use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\Config\Repository;
 use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Contracts\Http\Kernel as HttpKernelContract;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Console\AboutCommand;
+use Illuminate\Foundation\Http\Kernel as HttpKernel;
 use Illuminate\Http\Request;
+use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Routing\Router;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
@@ -21,6 +24,7 @@ use RefactorCircus\Guardian\Domains\LoginProtection\Http\Middleware\EnforceIpRul
 use RefactorCircus\Guardian\Domains\LoginProtection\Http\Middleware\ThrottleLogins;
 use RefactorCircus\Guardian\Domains\Password\Http\Middleware\EnsurePasswordFresh;
 use RefactorCircus\Guardian\Domains\Permission\Services\GuardianPermissions;
+use RefactorCircus\Guardian\Domains\Role\Http\Middleware\EnsureGlobalRole;
 use RefactorCircus\Guardian\Domains\Role\Services\GuardianRoles;
 use RefactorCircus\Guardian\Domains\Session\Http\Middleware\TrackSession;
 use RefactorCircus\Guardian\Domains\TwoFactor\Http\Middleware\EnsureTwoFactor;
@@ -209,6 +213,15 @@ class GuardianServiceProvider extends PackageServiceProvider
         $router->aliasMiddleware('guardian.password-fresh', EnsurePasswordFresh::class);
         $router->aliasMiddleware('guardian.login-throttle', ThrottleLogins::class);
         $router->aliasMiddleware('guardian.ip', EnforceIpRules::class);
+        $router->aliasMiddleware(EnsureGlobalRole::ALIAS, EnsureGlobalRole::class);
+
+        // Ahead of route model binding, or a user without the role is told
+        // which records exist: 404 for a missing one, 403 for the rest.
+        $this->callAfterResolving(HttpKernelContract::class, function (HttpKernelContract $kernel): void {
+            if ($kernel instanceof HttpKernel) {
+                $kernel->addToMiddlewarePriorityBefore(SubstituteBindings::class, EnsureGlobalRole::class);
+            }
+        });
     }
 
     /**

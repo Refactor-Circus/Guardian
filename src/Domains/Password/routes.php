@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Illuminate\Auth\Middleware\Authenticate;
 use Illuminate\Support\Facades\Route;
 use RefactorCircus\Guardian\Domains\Password\Http\Controllers\PasswordController;
+use RefactorCircus\Guardian\Domains\Role\Http\Middleware\EnsureGlobalRole;
 use RefactorCircus\Keystone\Packages\PackageRegistry;
 
 // The password rules and a check against them, for anyone (a sign-up form):
@@ -15,10 +16,11 @@ use RefactorCircus\Keystone\Packages\PackageRegistry;
 // are read from the same place. Laravel matches an exclusion against the
 // resolved middleware string (`Authenticate:api`), not its class, so the
 // `auth` entries are excluded as written, with the class for an app that
-// names it directly.
+// names it directly. A global role the host asks of the API goes the same way:
+// it cannot be held by a guest.
 $authentication = array_values(array_filter(
     app(PackageRegistry::class)->get('guardian')->routeMiddleware(),
-    fn (string $entry): bool => $entry === 'auth' || str_starts_with($entry, 'auth:'),
+    fn (string $entry): bool => $entry === 'auth' || str_starts_with($entry, 'auth:') || EnsureGlobalRole::is($entry),
 ));
 $guest = [...$authentication, Authenticate::class];
 

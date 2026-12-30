@@ -28,6 +28,7 @@ Use this skill when a Laravel application uses `refactor-circus/guardian` v3, th
 - `guardian.session` on authenticated routes with a session (tracks sessions; 401 `session_revoked`).
 - `guardian.password-fresh` on authenticated routes when `passwords.max_age_days` is set (403 `password_expired`).
 - `guardian.ip` where IP rules should apply (403 `ip_denied`).
+- `guardian.role` (`guardian.role:{role},{role}`) on staff routes, after authentication: the role must be held globally, or the user a super-admin (403 `global_role_required`). A role held in an organization or team does not pass.
 - `guardian.resource` (`guardian.resource:{key},{scope}`) on routes that take OAuth access tokens (401 with `WWW-Authenticate: Bearer resource_metadata="…"`, 403 `insufficient_scope`). Register resources in `guardian.resource_server.resources` or with `Guardian::protectResource(ProtectedResource::make($key, $uri))`.
 - Contracts a host may bind: `Domains\TwoFactor\Contracts\TwoFactorRequirement` (who must use two-factor), `Domains\TwoFactor\Contracts\OneTimeCodeChannel` (mail by default; bind one for SMS), `Domains\Token\Contracts\TokenDriver` (or set `guardian.tokens.driver` to `sanctum`, `passport` or a class).
 

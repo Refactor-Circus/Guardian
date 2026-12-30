@@ -12,6 +12,7 @@ use RefactorCircus\Guardian\Domains\Password\Events\PasswordCheckingActionEvent;
 use RefactorCircus\Guardian\Domains\Password\Events\PasswordPolicyShowingActionEvent;
 use RefactorCircus\Guardian\Domains\Password\Events\PasswordPolicyShownActionEvent;
 use RefactorCircus\Guardian\Domains\Password\Mcp\Tools\ShowPasswordPolicyTool;
+use RefactorCircus\Guardian\Domains\Role\Http\Middleware\EnsureGlobalRole;
 use RefactorCircus\Guardian\Domains\SecurityEvent\Models\SecurityEventModel;
 use RefactorCircus\Guardian\Mcp\GuardianServer;
 use RefactorCircus\Guardian\Tests\TestCase;
@@ -60,6 +61,8 @@ it('stays open to guests whatever guardian.routes.middleware holds', function (m
     $this->postJson(route('guardian.passwords.check'), ['password' => 'a fine long passphrase'])->assertOk()->assertExactJson(['valid' => true, 'errors' => []]);
 })->with([
     'the shipped list' => [['api', 'auth:api', 'throttle:guardian']],
+    'a list asking for a global role' => [['api', 'auth:api', 'guardian.role:developer']],
+    'a list naming the role middleware by class' => [['api', 'auth:api', EnsureGlobalRole::class.':developer']],
     'a list naming auth:sanctum' => [['api', 'auth:sanctum']],
     'a string' => ['auth:sanctum'],
     'a keyed array' => [['api', 'auth' => 'auth:sanctum']],

@@ -9,8 +9,10 @@ use Illuminate\Validation\ValidationException;
 use RefactorCircus\Guardian\Domains\Permission\Data\UpdatePermissionData;
 use RefactorCircus\Guardian\Domains\Permission\Events\PermissionUpdatedActionEvent;
 use RefactorCircus\Guardian\Domains\Permission\Events\PermissionUpdatingActionEvent;
+use RefactorCircus\Guardian\Domains\Permission\Events\PermissionUpdatingFailedActionEvent;
 use RefactorCircus\Guardian\Domains\Permission\Models\PermissionModel;
 use RefactorCircus\Keystone\Actions\Action;
+use Throwable;
 
 final class UpdatePermissionAction extends Action
 {
@@ -33,11 +35,19 @@ final class UpdatePermissionAction extends Action
             }
         }
 
-        PermissionUpdatingActionEvent::dispatch($permission, $data);
+        $announced = [$permission, $data];
 
-        DB::transaction(fn (): bool => $permission->update($data->toArray()));
+        PermissionUpdatingActionEvent::dispatch(...$announced);
 
-        $permission = $permission->refresh();
+        try {
+            DB::transaction(fn (): bool => $permission->update($data->toArray()));
+
+            $permission = $permission->refresh();
+        } catch (Throwable $exception) {
+            PermissionUpdatingFailedActionEvent::dispatch($exception, ...$announced);
+
+            throw $exception;
+        }
 
         PermissionUpdatedActionEvent::dispatch($permission);
 

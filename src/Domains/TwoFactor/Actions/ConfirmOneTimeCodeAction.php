@@ -12,11 +12,13 @@ use RefactorCircus\Guardian\Domains\TwoFactor\Data\ConfirmedFactor;
 use RefactorCircus\Guardian\Domains\TwoFactor\Data\ConfirmOneTimeCodeData;
 use RefactorCircus\Guardian\Domains\TwoFactor\Events\OneTimeCodeConfirmedActionEvent;
 use RefactorCircus\Guardian\Domains\TwoFactor\Events\OneTimeCodeConfirmingActionEvent;
+use RefactorCircus\Guardian\Domains\TwoFactor\Events\OneTimeCodeConfirmingFailedActionEvent;
 use RefactorCircus\Guardian\Domains\TwoFactor\Models\TwoFactorMethodModel;
 use RefactorCircus\Guardian\Domains\TwoFactor\Services\OneTimeCodes;
 use RefactorCircus\Guardian\Domains\TwoFactor\Services\TwoFactorEnabling;
 use RefactorCircus\Guardian\Domains\TwoFactor\Support\UserKeys;
 use RefactorCircus\Keystone\Actions\Action;
+use Throwable;
 
 final class ConfirmOneTimeCodeAction extends Action
 {
@@ -40,12 +42,18 @@ final class ConfirmOneTimeCodeAction extends Action
 
         OneTimeCodeConfirmingActionEvent::dispatch($method);
 
-        // Outside the transaction, so a wrong code's attempt is kept.
-        if (! $this->codes->verify($method, trim($data->code))) {
-            throw ValidationException::withMessages(['code' => __('guardian::guardian.two_factor_invalid_code')]);
-        }
+        try {
+            // Outside the transaction, so a wrong code's attempt is kept.
+            if (! $this->codes->verify($method, trim($data->code))) {
+                throw ValidationException::withMessages(['code' => __('guardian::guardian.two_factor_invalid_code')]);
+            }
 
-        $codes = DB::transaction(fn (): ?array => $this->enabling->confirm($user, $method));
+            $codes = DB::transaction(fn (): ?array => $this->enabling->confirm($user, $method));
+        } catch (Throwable $exception) {
+            OneTimeCodeConfirmingFailedActionEvent::dispatch($exception, $method);
+
+            throw $exception;
+        }
 
         OneTimeCodeConfirmedActionEvent::dispatch($method);
 

@@ -10,6 +10,7 @@ use Illuminate\Validation\ValidationException;
 use RefactorCircus\Guardian\Domains\OAuth\Enums\ClientRegistration;
 use RefactorCircus\Guardian\Domains\OAuth\Events\OAuthClientRevokedActionEvent;
 use RefactorCircus\Guardian\Domains\OAuth\Events\OAuthClientRevokingActionEvent;
+use RefactorCircus\Guardian\Domains\OAuth\Events\OAuthClientRevokingFailedActionEvent;
 use RefactorCircus\Guardian\Domains\OAuth\Models\OAuthClientModel;
 use RefactorCircus\Guardian\Domains\OAuth\Models\OAuthGrantModel;
 use RefactorCircus\Guardian\Domains\OAuth\Passport\PassportClients;
@@ -17,6 +18,7 @@ use RefactorCircus\Guardian\Domains\OAuth\Passport\PassportTokens;
 use RefactorCircus\Guardian\Domains\OAuth\Services\OAuthLog;
 use RefactorCircus\Guardian\Domains\SecurityEvent\Enums\SecurityEventType;
 use RefactorCircus\Keystone\Actions\Action;
+use Throwable;
 
 final class RevokeOAuthClientAction extends Action
 {
@@ -38,24 +40,30 @@ final class RevokeOAuthClientAction extends Action
     {
         OAuthClientRevokingActionEvent::dispatch($clientId);
 
-        DB::transaction(function () use ($clientId, $actor): void {
-            $profile = OAuthClientModel::query()->where('client_id', $clientId)->lockForUpdate()->first();
+        try {
+            DB::transaction(function () use ($clientId, $actor): void {
+                $profile = OAuthClientModel::query()->where('client_id', $clientId)->lockForUpdate()->first();
 
-            if ($profile === null && ! $this->clients->exists($clientId)) {
-                throw ValidationException::withMessages(['client' => __('guardian::guardian.oauth_unknown_client')]);
-            }
+                if ($profile === null && ! $this->clients->exists($clientId)) {
+                    throw ValidationException::withMessages(['client' => __('guardian::guardian.oauth_unknown_client')]);
+                }
 
-            $tokens = $this->tokens->revoke($clientId);
-            $this->clients->revoke($clientId);
+                $tokens = $this->tokens->revoke($clientId);
+                $this->clients->revoke($clientId);
 
-            OAuthGrantModel::query()->where('client_id', $clientId)->active()->get()
-                ->each(fn (OAuthGrantModel $grant) => $grant->forceFill(['revoked_at' => now()])->save());
+                OAuthGrantModel::query()->where('client_id', $clientId)->active()->get()
+                    ->each(fn (OAuthGrantModel $grant) => $grant->forceFill(['revoked_at' => now()])->save());
 
-            ($profile ?? new OAuthClientModel(['client_id' => $clientId, 'scopes' => [], 'registration_method' => ClientRegistration::Adopted]))
-                ->forceFill(['revoked_at' => now()])->save();
+                ($profile ?? new OAuthClientModel(['client_id' => $clientId, 'scopes' => [], 'registration_method' => ClientRegistration::Adopted]))
+                    ->forceFill(['revoked_at' => now()])->save();
 
-            $this->log->record(SecurityEventType::OAuthClientRevoked, null, ['client' => $clientId, 'tokens' => $tokens], $actor);
-        });
+                $this->log->record(SecurityEventType::OAuthClientRevoked, null, ['client' => $clientId, 'tokens' => $tokens], $actor);
+            });
+        } catch (Throwable $exception) {
+            OAuthClientRevokingFailedActionEvent::dispatch($exception, $clientId);
+
+            throw $exception;
+        }
 
         OAuthClientRevokedActionEvent::dispatch($clientId);
     }

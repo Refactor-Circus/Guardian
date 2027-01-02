@@ -11,11 +11,13 @@ use RefactorCircus\Guardian\Domains\OAuth\Data\RegisterOAuthClientData;
 use RefactorCircus\Guardian\Domains\OAuth\Enums\ClientRegistration;
 use RefactorCircus\Guardian\Domains\OAuth\Events\OAuthClientRegisteredActionEvent;
 use RefactorCircus\Guardian\Domains\OAuth\Events\OAuthClientRegisteringActionEvent;
+use RefactorCircus\Guardian\Domains\OAuth\Events\OAuthClientRegisteringFailedActionEvent;
 use RefactorCircus\Guardian\Domains\OAuth\Models\OAuthClientModel;
 use RefactorCircus\Guardian\Domains\OAuth\Passport\PassportClients;
 use RefactorCircus\Guardian\Domains\OAuth\Services\OAuthLog;
 use RefactorCircus\Guardian\Domains\SecurityEvent\Enums\SecurityEventType;
 use RefactorCircus\Keystone\Actions\Action;
+use Throwable;
 
 final class RegisterOAuthClientAction extends Action
 {
@@ -37,27 +39,33 @@ final class RegisterOAuthClientAction extends Action
     {
         OAuthClientRegisteringActionEvent::dispatch($data);
 
-        $scopes = $this->scopes($data->scope);
+        try {
+            $scopes = $this->scopes($data->scope);
 
-        [$registered, $profile] = DB::transaction(function () use ($data, $scopes): array {
-            $registered = $this->clients->create(
-                $data->clientName ?? (string) parse_url($data->redirectUris[0], PHP_URL_HOST),
-                $data->redirectUris,
-                $data->tokenEndpointAuthMethod !== 'none',
-            );
+            [$registered, $profile] = DB::transaction(function () use ($data, $scopes): array {
+                $registered = $this->clients->create(
+                    $data->clientName ?? (string) parse_url($data->redirectUris[0], PHP_URL_HOST),
+                    $data->redirectUris,
+                    $data->tokenEndpointAuthMethod !== 'none',
+                );
 
-            $profile = OAuthClientModel::query()->create([
-                'client_id' => $registered->client->id,
-                'scopes' => $scopes,
-                'registration_method' => ClientRegistration::Dynamic,
-                'client_uri' => $data->clientUri,
-                'logo_uri' => $data->logoUri,
-            ]);
+                $profile = OAuthClientModel::query()->create([
+                    'client_id' => $registered->client->id,
+                    'scopes' => $scopes,
+                    'registration_method' => ClientRegistration::Dynamic,
+                    'client_uri' => $data->clientUri,
+                    'logo_uri' => $data->logoUri,
+                ]);
 
-            $this->log->record(SecurityEventType::OAuthClientRegistered, null, ['client' => $registered->client->id, 'method' => ClientRegistration::Dynamic->value]);
+                $this->log->record(SecurityEventType::OAuthClientRegistered, null, ['client' => $registered->client->id, 'method' => ClientRegistration::Dynamic->value]);
 
-            return [$registered, $profile];
-        });
+                return [$registered, $profile];
+            });
+        } catch (Throwable $exception) {
+            OAuthClientRegisteringFailedActionEvent::dispatch($exception, $data);
+
+            throw $exception;
+        }
 
         OAuthClientRegisteredActionEvent::dispatch($profile);
 

@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\DB;
 use RefactorCircus\Guardian\Domains\LoginProtection\Data\ClearLockoutData;
 use RefactorCircus\Guardian\Domains\LoginProtection\Events\LockoutClearedActionEvent;
 use RefactorCircus\Guardian\Domains\LoginProtection\Events\LockoutClearingActionEvent;
+use RefactorCircus\Guardian\Domains\LoginProtection\Events\LockoutClearingFailedActionEvent;
 use RefactorCircus\Guardian\Domains\LoginProtection\Services\LoginFailures;
 use RefactorCircus\Guardian\Domains\SecurityEvent\Actions\RecordSecurityEventAction;
 use RefactorCircus\Guardian\Domains\SecurityEvent\Data\RecordSecurityEventData;
@@ -17,6 +18,7 @@ use RefactorCircus\Guardian\Domains\SecurityEvent\Enums\SecurityEventType;
 use RefactorCircus\Guardian\Domains\SecurityEvent\Support\IdentifierHash;
 use RefactorCircus\Guardian\Domains\TwoFactor\Support\UserKeys;
 use RefactorCircus\Keystone\Actions\Action;
+use Throwable;
 
 final class ClearLockoutAction extends Action
 {
@@ -36,17 +38,23 @@ final class ClearLockoutAction extends Action
 
         LockoutClearingActionEvent::dispatch($hash);
 
-        $this->failures->clear($data->identifier);
+        try {
+            $this->failures->clear($data->identifier);
 
-        $request = app()->bound('request') ? app('request') : null;
+            $request = app()->bound('request') ? app('request') : null;
 
-        DB::transaction(fn (): mixed => $this->record->execute(new RecordSecurityEventData(
-            type: SecurityEventType::LockoutCleared,
-            identifier: $data->identifier,
-            ip: $request instanceof Request ? $request->ip() : null,
-            userAgent: $request instanceof Request ? $request->userAgent() : null,
-            context: $actor === null ? [] : ['by' => (string) UserKeys::of($actor)],
-        )));
+            DB::transaction(fn (): mixed => $this->record->execute(new RecordSecurityEventData(
+                type: SecurityEventType::LockoutCleared,
+                identifier: $data->identifier,
+                ip: $request instanceof Request ? $request->ip() : null,
+                userAgent: $request instanceof Request ? $request->userAgent() : null,
+                context: $actor === null ? [] : ['by' => (string) UserKeys::of($actor)],
+            )));
+        } catch (Throwable $exception) {
+            LockoutClearingFailedActionEvent::dispatch($exception, $hash);
+
+            throw $exception;
+        }
 
         LockoutClearedActionEvent::dispatch($hash);
     }

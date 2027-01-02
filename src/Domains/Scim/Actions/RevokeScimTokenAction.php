@@ -7,8 +7,10 @@ namespace RefactorCircus\Guardian\Domains\Scim\Actions;
 use Illuminate\Support\Facades\DB;
 use RefactorCircus\Guardian\Domains\Scim\Events\ScimTokenRevokedActionEvent;
 use RefactorCircus\Guardian\Domains\Scim\Events\ScimTokenRevokingActionEvent;
+use RefactorCircus\Guardian\Domains\Scim\Events\ScimTokenRevokingFailedActionEvent;
 use RefactorCircus\Guardian\Domains\Scim\Models\ScimTokenModel;
 use RefactorCircus\Keystone\Actions\Action;
+use Throwable;
 
 final class RevokeScimTokenAction extends Action
 {
@@ -23,7 +25,13 @@ final class RevokeScimTokenAction extends Action
 
         ScimTokenRevokingActionEvent::dispatch($token);
 
-        DB::transaction(fn () => $token->update(['revoked_at' => now()]));
+        try {
+            DB::transaction(fn () => $token->update(['revoked_at' => now()]));
+        } catch (Throwable $exception) {
+            ScimTokenRevokingFailedActionEvent::dispatch($exception, $token);
+
+            throw $exception;
+        }
 
         ScimTokenRevokedActionEvent::dispatch($token);
 

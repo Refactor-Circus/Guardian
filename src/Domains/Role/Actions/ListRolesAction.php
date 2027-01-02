@@ -9,10 +9,12 @@ use Illuminate\Database\Eloquent\Builder;
 use RefactorCircus\Guardian\Domains\Role\Data\ListRolesData;
 use RefactorCircus\Guardian\Domains\Role\Events\RolesListedActionEvent;
 use RefactorCircus\Guardian\Domains\Role\Events\RolesListingActionEvent;
+use RefactorCircus\Guardian\Domains\Role\Events\RolesListingFailedActionEvent;
 use RefactorCircus\Guardian\Domains\Role\Models\RoleModel;
 use RefactorCircus\Guardian\Domains\Role\Support\RoleFinder;
 use RefactorCircus\Guardian\Support\Scopes;
 use RefactorCircus\Keystone\Actions\Action;
+use Throwable;
 
 final class ListRolesAction extends Action
 {
@@ -31,21 +33,27 @@ final class ListRolesAction extends Action
     {
         RolesListingActionEvent::dispatch($filters);
 
-        $scope = $this->scopes->resolve($filters->scopeType, $filters->scopeId);
+        try {
+            $scope = $this->scopes->resolve($filters->scopeType, $filters->scopeId);
 
-        $query = RoleModel::query()
-            ->with('permissions')
-            ->where(fn (Builder $owner): Builder => $scope === null
-                ? $owner->whereNull('owner_type')
-                : $owner->whereNull('owner_type')->orWhere(fn (Builder $own): Builder => $own
-                    ->where('owner_type', $scope->getMorphClass())
-                    ->where('owner_id', Scopes::key($scope))));
+            $query = RoleModel::query()
+                ->with('permissions')
+                ->where(fn (Builder $owner): Builder => $scope === null
+                    ? $owner->whereNull('owner_type')
+                    : $owner->whereNull('owner_type')->orWhere(fn (Builder $own): Builder => $own
+                        ->where('owner_type', $scope->getMorphClass())
+                        ->where('owner_id', Scopes::key($scope))));
 
-        if ($filters->scope !== null && $filters->scope !== '') {
-            $query->where('scope', $this->roles->assignableIn($filters->scope));
+            if ($filters->scope !== null && $filters->scope !== '') {
+                $query->where('scope', $this->roles->assignableIn($filters->scope));
+            }
+
+            $roles = $query->orderBy('scope')->orderBy('name')->orderBy('id')->paginate($filters->perPage, ['*'], 'page', $filters->page);
+        } catch (Throwable $exception) {
+            RolesListingFailedActionEvent::dispatch($exception, $filters);
+
+            throw $exception;
         }
-
-        $roles = $query->orderBy('scope')->orderBy('name')->orderBy('id')->paginate($filters->perPage, ['*'], 'page', $filters->page);
 
         RolesListedActionEvent::dispatch($filters);
 

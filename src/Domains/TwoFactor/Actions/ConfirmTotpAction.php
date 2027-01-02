@@ -13,11 +13,13 @@ use RefactorCircus\Guardian\Domains\TwoFactor\Data\ConfirmTotpData;
 use RefactorCircus\Guardian\Domains\TwoFactor\Enums\TwoFactorMethodType;
 use RefactorCircus\Guardian\Domains\TwoFactor\Events\TotpConfirmedActionEvent;
 use RefactorCircus\Guardian\Domains\TwoFactor\Events\TotpConfirmingActionEvent;
+use RefactorCircus\Guardian\Domains\TwoFactor\Events\TotpConfirmingFailedActionEvent;
 use RefactorCircus\Guardian\Domains\TwoFactor\Models\TwoFactorMethodModel;
 use RefactorCircus\Guardian\Domains\TwoFactor\Services\Factors;
 use RefactorCircus\Guardian\Domains\TwoFactor\Services\TwoFactorEnabling;
 use RefactorCircus\Guardian\Domains\TwoFactor\Support\UserKeys;
 use RefactorCircus\Keystone\Actions\Action;
+use Throwable;
 
 final class ConfirmTotpAction extends Action
 {
@@ -41,13 +43,19 @@ final class ConfirmTotpAction extends Action
 
         TotpConfirmingActionEvent::dispatch($method);
 
-        $codes = DB::transaction(function () use ($user, $method, $data): ?array {
-            if (! $this->factors->useTotp($method, $data->code)) {
-                throw ValidationException::withMessages(['code' => __('guardian::guardian.two_factor_invalid_code')]);
-            }
+        try {
+            $codes = DB::transaction(function () use ($user, $method, $data): ?array {
+                if (! $this->factors->useTotp($method, $data->code)) {
+                    throw ValidationException::withMessages(['code' => __('guardian::guardian.two_factor_invalid_code')]);
+                }
 
-            return $this->enabling->confirm($user, $method);
-        });
+                return $this->enabling->confirm($user, $method);
+            });
+        } catch (Throwable $exception) {
+            TotpConfirmingFailedActionEvent::dispatch($exception, $method);
+
+            throw $exception;
+        }
 
         TotpConfirmedActionEvent::dispatch($method);
 

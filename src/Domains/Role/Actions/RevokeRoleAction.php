@@ -10,10 +10,12 @@ use RefactorCircus\Guardian\Domains\Permission\Models\PermissionModel;
 use RefactorCircus\Guardian\Domains\Role\Concerns\GuardsEscalation;
 use RefactorCircus\Guardian\Domains\Role\Events\RoleRevokedActionEvent;
 use RefactorCircus\Guardian\Domains\Role\Events\RoleRevokingActionEvent;
+use RefactorCircus\Guardian\Domains\Role\Events\RoleRevokingFailedActionEvent;
 use RefactorCircus\Guardian\Domains\Role\Models\RoleAssignmentModel;
 use RefactorCircus\Guardian\Domains\Role\Models\RoleModel;
 use RefactorCircus\Guardian\Support\Scopes;
 use RefactorCircus\Keystone\Actions\Action;
+use Throwable;
 
 final class RevokeRoleAction extends Action
 {
@@ -43,8 +45,14 @@ final class RevokeRoleAction extends Action
 
         RoleRevokingActionEvent::dispatch($assignment);
 
-        // Through the model, so its holder's grants are forgotten.
-        DB::transaction(fn (): ?bool => $assignment->delete());
+        try {
+            // Through the model, so its holder's grants are forgotten.
+            DB::transaction(fn (): ?bool => $assignment->delete());
+        } catch (Throwable $exception) {
+            RoleRevokingFailedActionEvent::dispatch($exception, $assignment);
+
+            throw $exception;
+        }
 
         RoleRevokedActionEvent::dispatch($assignment);
     }

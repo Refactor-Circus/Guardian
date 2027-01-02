@@ -13,11 +13,13 @@ use RefactorCircus\Guardian\Domains\SecurityEvent\Enums\SecurityEventType;
 use RefactorCircus\Guardian\Domains\TwoFactor\Data\PassChallengeData;
 use RefactorCircus\Guardian\Domains\TwoFactor\Events\ChallengePassedActionEvent;
 use RefactorCircus\Guardian\Domains\TwoFactor\Events\ChallengePassingActionEvent;
+use RefactorCircus\Guardian\Domains\TwoFactor\Events\ChallengePassingFailedActionEvent;
 use RefactorCircus\Guardian\Domains\TwoFactor\Exceptions\TwoFactorException;
 use RefactorCircus\Guardian\Domains\TwoFactor\Services\Factors;
 use RefactorCircus\Guardian\Domains\TwoFactor\Services\SecurityLog;
 use RefactorCircus\Guardian\Domains\TwoFactor\Support\UserKeys;
 use RefactorCircus\Keystone\Actions\Action;
+use Throwable;
 
 final class PassChallengeAction extends Action
 {
@@ -40,27 +42,33 @@ final class PassChallengeAction extends Action
     {
         ChallengePassingActionEvent::dispatch($user, $data->method);
 
-        $limiter = 'guardian-two-factor-challenge:'.UserKeys::of($user);
+        try {
+            $limiter = 'guardian-two-factor-challenge:'.UserKeys::of($user);
 
-        if (RateLimiter::tooManyAttempts($limiter, self::MAX_FAILURES)) {
-            throw TwoFactorException::throttled(max(RateLimiter::availableIn($limiter), 1));
-        }
-
-        // Outside a transaction: a wrong code's spent attempt must stay spent.
-        if (! $this->factors->verifyAs($user, $data->method, $data->code, $data->assertion)) {
-            RateLimiter::hit($limiter, 60);
-            $this->log->record(SecurityEventType::TwoFactorChallengeFailed, $user, ['method' => $data->method]);
-
-            throw ValidationException::withMessages([$data->method === 'passkey' ? 'assertion' : 'code' => __('guardian::guardian.two_factor_invalid_code')]);
-        }
-
-        DB::transaction(function () use ($user, $data): void {
-            if ($data->method === 'recovery') {
-                $this->log->record(SecurityEventType::TwoFactorRecoveryCodeUsed, $user);
+            if (RateLimiter::tooManyAttempts($limiter, self::MAX_FAILURES)) {
+                throw TwoFactorException::throttled(max(RateLimiter::availableIn($limiter), 1));
             }
 
-            $this->log->record(SecurityEventType::TwoFactorChallengePassed, $user, ['method' => $data->method]);
-        });
+            // Outside a transaction: a wrong code's spent attempt must stay spent.
+            if (! $this->factors->verifyAs($user, $data->method, $data->code, $data->assertion)) {
+                RateLimiter::hit($limiter, 60);
+                $this->log->record(SecurityEventType::TwoFactorChallengeFailed, $user, ['method' => $data->method]);
+
+                throw ValidationException::withMessages([$data->method === 'passkey' ? 'assertion' : 'code' => __('guardian::guardian.two_factor_invalid_code')]);
+            }
+
+            DB::transaction(function () use ($user, $data): void {
+                if ($data->method === 'recovery') {
+                    $this->log->record(SecurityEventType::TwoFactorRecoveryCodeUsed, $user);
+                }
+
+                $this->log->record(SecurityEventType::TwoFactorChallengePassed, $user, ['method' => $data->method]);
+            });
+        } catch (Throwable $exception) {
+            ChallengePassingFailedActionEvent::dispatch($exception, $user, $data->method);
+
+            throw $exception;
+        }
 
         ChallengePassedActionEvent::dispatch($user, $data->method);
     }

@@ -9,10 +9,12 @@ use Illuminate\Support\Facades\DB;
 use RefactorCircus\Guardian\Domains\Session\Data\SessionsRevoked;
 use RefactorCircus\Guardian\Domains\Session\Events\UserSessionsRevokedActionEvent;
 use RefactorCircus\Guardian\Domains\Session\Events\UserSessionsRevokingActionEvent;
+use RefactorCircus\Guardian\Domains\Session\Events\UserSessionsRevokingFailedActionEvent;
 use RefactorCircus\Guardian\Domains\Session\Models\SessionModel;
 use RefactorCircus\Guardian\Domains\Session\Services\Revocations;
 use RefactorCircus\Guardian\Domains\TwoFactor\Support\UserKeys;
 use RefactorCircus\Keystone\Actions\Action;
+use Throwable;
 
 final class RevokeUserSessionsAction extends Action
 {
@@ -26,12 +28,18 @@ final class RevokeUserSessionsAction extends Action
     {
         UserSessionsRevokingActionEvent::dispatch($user);
 
-        $sessions = DB::transaction(fn (): int => $this->revocations->revoke(
-            SessionModel::query()->activeFor(UserKeys::of($user))->get(),
-            $actor,
-        ));
+        try {
+            $sessions = DB::transaction(fn (): int => $this->revocations->revoke(
+                SessionModel::query()->activeFor(UserKeys::of($user))->get(),
+                $actor,
+            ));
 
-        $result = new SessionsRevoked($sessions);
+            $result = new SessionsRevoked($sessions);
+        } catch (Throwable $exception) {
+            UserSessionsRevokingFailedActionEvent::dispatch($exception, $user);
+
+            throw $exception;
+        }
 
         UserSessionsRevokedActionEvent::dispatch($user, $result);
 

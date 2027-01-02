@@ -7,8 +7,10 @@ namespace RefactorCircus\Guardian\Domains\Sso\Actions;
 use Illuminate\Support\Facades\DB;
 use RefactorCircus\Guardian\Domains\Sso\Events\SsoIdentityUnlinkedActionEvent;
 use RefactorCircus\Guardian\Domains\Sso\Events\SsoIdentityUnlinkingActionEvent;
+use RefactorCircus\Guardian\Domains\Sso\Events\SsoIdentityUnlinkingFailedActionEvent;
 use RefactorCircus\Guardian\Domains\Sso\Models\SsoIdentityModel;
 use RefactorCircus\Keystone\Actions\Action;
+use Throwable;
 
 final class UnlinkSsoIdentityAction extends Action
 {
@@ -20,7 +22,13 @@ final class UnlinkSsoIdentityAction extends Action
     {
         SsoIdentityUnlinkingActionEvent::dispatch($identity);
 
-        DB::transaction(fn () => $identity->delete());
+        try {
+            DB::transaction(fn () => $identity->delete());
+        } catch (Throwable $exception) {
+            SsoIdentityUnlinkingFailedActionEvent::dispatch($exception, $identity);
+
+            throw $exception;
+        }
 
         SsoIdentityUnlinkedActionEvent::dispatch($identity);
     }

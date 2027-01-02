@@ -7,11 +7,13 @@ namespace RefactorCircus\Guardian\Domains\Session\Actions;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Support\Facades\DB;
 use RefactorCircus\Guardian\Domains\Session\Events\DeviceForgettingActionEvent;
+use RefactorCircus\Guardian\Domains\Session\Events\DeviceForgettingFailedActionEvent;
 use RefactorCircus\Guardian\Domains\Session\Events\DeviceForgottenActionEvent;
 use RefactorCircus\Guardian\Domains\Session\Models\DeviceModel;
 use RefactorCircus\Guardian\Domains\Session\Models\SessionModel;
 use RefactorCircus\Guardian\Domains\Session\Services\Revocations;
 use RefactorCircus\Keystone\Actions\Action;
+use Throwable;
 
 final class ForgetDeviceAction extends Action
 {
@@ -26,13 +28,19 @@ final class ForgetDeviceAction extends Action
     {
         DeviceForgettingActionEvent::dispatch($device);
 
-        DB::transaction(function () use ($device, $actor): void {
-            $this->revocations->revoke(SessionModel::query()->where('device_id', $device->id)->whereNull('revoked_at')->get(), $actor, ['device' => $device->id]);
+        try {
+            DB::transaction(function () use ($device, $actor): void {
+                $this->revocations->revoke(SessionModel::query()->where('device_id', $device->id)->whereNull('revoked_at')->get(), $actor, ['device' => $device->id]);
 
-            SessionModel::query()->where('device_id', $device->id)->update(['device_id' => null]);
+                SessionModel::query()->where('device_id', $device->id)->update(['device_id' => null]);
 
-            $device->delete();
-        });
+                $device->delete();
+            });
+        } catch (Throwable $exception) {
+            DeviceForgettingFailedActionEvent::dispatch($exception, $device);
+
+            throw $exception;
+        }
 
         DeviceForgottenActionEvent::dispatch($device);
     }

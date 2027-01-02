@@ -8,11 +8,13 @@ use Illuminate\Support\Facades\DB;
 use RefactorCircus\Guardian\Domains\OAuth\Data\RevokeOAuthTokenData;
 use RefactorCircus\Guardian\Domains\OAuth\Events\OAuthTokenRevokedActionEvent;
 use RefactorCircus\Guardian\Domains\OAuth\Events\OAuthTokenRevokingActionEvent;
+use RefactorCircus\Guardian\Domains\OAuth\Events\OAuthTokenRevokingFailedActionEvent;
 use RefactorCircus\Guardian\Domains\OAuth\Passport\PassportTokenInspector;
 use RefactorCircus\Guardian\Domains\OAuth\Passport\PassportTokens;
 use RefactorCircus\Guardian\Domains\OAuth\Services\OAuthLog;
 use RefactorCircus\Guardian\Domains\SecurityEvent\Enums\SecurityEventType;
 use RefactorCircus\Keystone\Actions\Action;
+use Throwable;
 
 final class RevokeOAuthTokenAction extends Action
 {
@@ -34,19 +36,25 @@ final class RevokeOAuthTokenAction extends Action
     {
         OAuthTokenRevokingActionEvent::dispatch($clientId);
 
-        $tokenId = DB::transaction(function () use ($clientId, $data): ?string {
-            $lookups = $data->tokenTypeHint === 'refresh_token' ? ['refresh', 'access'] : ['access', 'refresh'];
+        try {
+            $tokenId = DB::transaction(function () use ($clientId, $data): ?string {
+                $lookups = $data->tokenTypeHint === 'refresh_token' ? ['refresh', 'access'] : ['access', 'refresh'];
 
-            foreach ($lookups as $lookup) {
-                $revoked = $lookup === 'access' ? $this->accessToken($clientId, $data->token) : $this->refreshToken($clientId, $data->token);
+                foreach ($lookups as $lookup) {
+                    $revoked = $lookup === 'access' ? $this->accessToken($clientId, $data->token) : $this->refreshToken($clientId, $data->token);
 
-                if ($revoked !== null) {
-                    return $revoked;
+                    if ($revoked !== null) {
+                        return $revoked;
+                    }
                 }
-            }
 
-            return null;
-        });
+                return null;
+            });
+        } catch (Throwable $exception) {
+            OAuthTokenRevokingFailedActionEvent::dispatch($exception, $clientId);
+
+            throw $exception;
+        }
 
         OAuthTokenRevokedActionEvent::dispatch($clientId, $tokenId);
 

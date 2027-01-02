@@ -12,6 +12,7 @@ use RefactorCircus\Guardian\Domains\Approval\Enums\ApprovalEventType;
 use RefactorCircus\Guardian\Domains\Approval\Enums\ApprovalStatus;
 use RefactorCircus\Guardian\Domains\Approval\Events\ApprovalApprovedActionEvent;
 use RefactorCircus\Guardian\Domains\Approval\Events\ApprovalApprovingActionEvent;
+use RefactorCircus\Guardian\Domains\Approval\Events\ApprovalApprovingFailedActionEvent;
 use RefactorCircus\Guardian\Domains\Approval\Exceptions\ApprovalFailedException;
 use RefactorCircus\Guardian\Domains\Approval\Models\ApprovalModel;
 use RefactorCircus\Guardian\Domains\Approval\Services\ApprovalCodes;
@@ -21,6 +22,7 @@ use RefactorCircus\Guardian\Domains\Approval\Services\ApprovalMethods;
 use RefactorCircus\Guardian\Domains\Approval\Services\ApprovalTrail;
 use RefactorCircus\Guardian\Domains\Approval\Support\ApprovalPayload;
 use RefactorCircus\Keystone\Actions\Action;
+use Throwable;
 
 /**
  * The holder answers a pending approval with its method's proof (criteria
@@ -47,33 +49,39 @@ final class ApproveApprovalAction extends Action
     {
         ApprovalApprovingActionEvent::dispatch($approval);
 
-        $this->guards->ensurePending($approval);
-        $this->limits->ensureCanAttempt($approval->holder_id);
+        try {
+            $this->guards->ensurePending($approval);
+            $this->limits->ensureCanAttempt($approval->holder_id);
 
-        $method = $approval->method === null ? null : $this->methods->get($approval->method);
-        $proved = $method !== null && $method->verify($approval, $holder, new ApprovalAnswer(code: $data->code, assertion: $data->assertion));
+            $method = $approval->method === null ? null : $this->methods->get($approval->method);
+            $proved = $method !== null && $method->verify($approval, $holder, new ApprovalAnswer(code: $data->code, assertion: $data->assertion));
 
-        if (! $proved) {
-            $this->wrong($approval, $holder, $data);
-        }
-
-        $approved = DB::transaction(function () use ($approval, $holder): bool {
-            $updated = ApprovalModel::query()->whereKey($approval->id)->where('status', ApprovalStatus::Pending->value)
-                ->update(['status' => ApprovalStatus::Approved->value, 'approved_at' => now(), 'approved_method' => $approval->method, 'updated_at' => now()]);
-
-            if ($updated !== 1) {
-                return false;
+            if (! $proved) {
+                $this->wrong($approval, $holder, $data);
             }
 
-            $approval->refresh();
-            $this->codes->forget($approval);
-            $this->trail->record($approval, ApprovalEventType::Approved, $holder);
+            $approved = DB::transaction(function () use ($approval, $holder): bool {
+                $updated = ApprovalModel::query()->whereKey($approval->id)->where('status', ApprovalStatus::Pending->value)
+                    ->update(['status' => ApprovalStatus::Approved->value, 'approved_at' => now(), 'approved_method' => $approval->method, 'updated_at' => now()]);
 
-            return true;
-        });
+                if ($updated !== 1) {
+                    return false;
+                }
 
-        if (! $approved) {
-            throw ApprovalFailedException::invalid(__('guardian::guardian.approval_not_pending'), ApprovalPayload::of($approval->refresh()));
+                $approval->refresh();
+                $this->codes->forget($approval);
+                $this->trail->record($approval, ApprovalEventType::Approved, $holder);
+
+                return true;
+            });
+
+            if (! $approved) {
+                throw ApprovalFailedException::invalid(__('guardian::guardian.approval_not_pending'), ApprovalPayload::of($approval->refresh()));
+            }
+        } catch (Throwable $exception) {
+            ApprovalApprovingFailedActionEvent::dispatch($exception, $approval);
+
+            throw $exception;
         }
 
         ApprovalApprovedActionEvent::dispatch($approval);

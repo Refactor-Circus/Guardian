@@ -10,11 +10,13 @@ use Illuminate\Validation\ValidationException;
 use RefactorCircus\Guardian\Domains\Approval\Data\RevokeApprovalOptOutData;
 use RefactorCircus\Guardian\Domains\Approval\Events\ApprovalOptOutRevokedActionEvent;
 use RefactorCircus\Guardian\Domains\Approval\Events\ApprovalOptOutRevokingActionEvent;
+use RefactorCircus\Guardian\Domains\Approval\Events\ApprovalOptOutRevokingFailedActionEvent;
 use RefactorCircus\Guardian\Domains\Approval\Models\ApprovalConsentModel;
 use RefactorCircus\Guardian\Domains\Approval\Services\ApprovalTrail;
 use RefactorCircus\Guardian\Domains\SecurityEvent\Enums\SecurityEventType;
 use RefactorCircus\Guardian\Domains\TwoFactor\Support\UserKeys;
 use RefactorCircus\Keystone\Actions\Action;
+use Throwable;
 
 final class RevokeApprovalOptOutAction extends Action
 {
@@ -30,14 +32,20 @@ final class RevokeApprovalOptOutAction extends Action
     {
         ApprovalOptOutRevokingActionEvent::dispatch($data);
 
-        $user = (string) UserKeys::of($holder);
-        $consent = ApprovalConsentModel::query()->activeFor($user)->where('action', $data->action)->latest('accepted_at')->first()
-            ?? throw ValidationException::withMessages(['action' => __('guardian::guardian.approval_opt_out_missing')]);
+        try {
+            $user = (string) UserKeys::of($holder);
+            $consent = ApprovalConsentModel::query()->activeFor($user)->where('action', $data->action)->latest('accepted_at')->first()
+                ?? throw ValidationException::withMessages(['action' => __('guardian::guardian.approval_opt_out_missing')]);
 
-        DB::transaction(function () use ($consent, $user, $data): void {
-            $consent->forceFill(['revoked_at' => now(), 'revoked_by' => $user])->save();
-            $this->trail->security(SecurityEventType::ApprovalOptOutRevoked, $user, ['action' => $data->action]);
-        });
+            DB::transaction(function () use ($consent, $user, $data): void {
+                $consent->forceFill(['revoked_at' => now(), 'revoked_by' => $user])->save();
+                $this->trail->security(SecurityEventType::ApprovalOptOutRevoked, $user, ['action' => $data->action]);
+            });
+        } catch (Throwable $exception) {
+            ApprovalOptOutRevokingFailedActionEvent::dispatch($exception, $data);
+
+            throw $exception;
+        }
 
         ApprovalOptOutRevokedActionEvent::dispatch($consent);
 

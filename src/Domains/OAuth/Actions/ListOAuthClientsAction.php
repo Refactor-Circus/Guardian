@@ -8,8 +8,10 @@ use Illuminate\Contracts\Auth\Authenticatable;
 use RefactorCircus\Guardian\Domains\OAuth\Data\OAuthClientSummary;
 use RefactorCircus\Guardian\Domains\OAuth\Events\OAuthClientsListedActionEvent;
 use RefactorCircus\Guardian\Domains\OAuth\Events\OAuthClientsListingActionEvent;
+use RefactorCircus\Guardian\Domains\OAuth\Events\OAuthClientsListingFailedActionEvent;
 use RefactorCircus\Guardian\Domains\OAuth\Passport\PassportClients;
 use RefactorCircus\Keystone\Actions\Action;
+use Throwable;
 
 final class ListOAuthClientsAction extends Action
 {
@@ -26,7 +28,13 @@ final class ListOAuthClientsAction extends Action
     {
         OAuthClientsListingActionEvent::dispatch($actor);
 
-        $clients = $this->clients->all();
+        try {
+            $clients = $this->clients->all();
+        } catch (Throwable $exception) {
+            OAuthClientsListingFailedActionEvent::dispatch($exception, $actor);
+
+            throw $exception;
+        }
 
         OAuthClientsListedActionEvent::dispatch($actor);
 

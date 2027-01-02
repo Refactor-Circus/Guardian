@@ -8,8 +8,10 @@ use Illuminate\Contracts\Auth\Authenticatable;
 use RefactorCircus\Guardian\Domains\Token\Data\TokenSummary;
 use RefactorCircus\Guardian\Domains\Token\Events\TokensListedActionEvent;
 use RefactorCircus\Guardian\Domains\Token\Events\TokensListingActionEvent;
+use RefactorCircus\Guardian\Domains\Token\Events\TokensListingFailedActionEvent;
 use RefactorCircus\Guardian\Domains\Token\TokenManager;
 use RefactorCircus\Keystone\Actions\Action;
+use Throwable;
 
 final class ListTokensAction extends Action
 {
@@ -25,7 +27,13 @@ final class ListTokensAction extends Action
     {
         TokensListingActionEvent::dispatch($user);
 
-        $tokens = $this->tokens->driver()->tokens($user);
+        try {
+            $tokens = $this->tokens->driver()->tokens($user);
+        } catch (Throwable $exception) {
+            TokensListingFailedActionEvent::dispatch($exception, $user);
+
+            throw $exception;
+        }
 
         TokensListedActionEvent::dispatch($user);
 

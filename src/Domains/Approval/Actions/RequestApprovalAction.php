@@ -12,6 +12,7 @@ use RefactorCircus\Guardian\Domains\Approval\Enums\ApprovalEventType;
 use RefactorCircus\Guardian\Domains\Approval\Enums\ApprovalStatus;
 use RefactorCircus\Guardian\Domains\Approval\Events\ApprovalRequestedActionEvent;
 use RefactorCircus\Guardian\Domains\Approval\Events\ApprovalRequestingActionEvent;
+use RefactorCircus\Guardian\Domains\Approval\Events\ApprovalRequestingFailedActionEvent;
 use RefactorCircus\Guardian\Domains\Approval\Exceptions\ApprovalFailedException;
 use RefactorCircus\Guardian\Domains\Approval\Models\ApprovalModel;
 use RefactorCircus\Guardian\Domains\Approval\Services\ApprovalChallenges;
@@ -19,6 +20,7 @@ use RefactorCircus\Guardian\Domains\Approval\Services\ApprovalDefinitions;
 use RefactorCircus\Guardian\Domains\Approval\Services\ApprovalTrail;
 use RefactorCircus\Guardian\Domains\TwoFactor\Support\UserKeys;
 use RefactorCircus\Keystone\Actions\Action;
+use Throwable;
 
 /**
  * Ask a holder to approve an action (criteria 2, 10, 14): the approval is
@@ -40,30 +42,36 @@ final class RequestApprovalAction extends Action
     {
         ApprovalRequestingActionEvent::dispatch($data);
 
-        $definition = $this->definitions->get($data->action);
-        $policy = $this->challenges->codePolicy($definition);
+        try {
+            $definition = $this->definitions->get($data->action);
+            $policy = $this->challenges->codePolicy($definition);
 
-        $approval = DB::transaction(function () use ($holder, $data, $actor, $policy): ApprovalModel {
-            $approval = ApprovalModel::query()->create([
-                'action' => $data->action,
-                'holder_id' => (string) UserKeys::of($holder),
-                'actor_id' => $actor === null ? null : (string) UserKeys::of($actor),
-                'status' => ApprovalStatus::Pending,
-                'binding' => $data->binding,
-                'title' => $data->title,
-                'summary' => $data->summary,
-                'expires_at' => now()->addMinutes($policy->ttlMinutes),
-                'max_attempts' => $policy->maxAttempts,
-            ]);
+            $approval = DB::transaction(function () use ($holder, $data, $actor, $policy): ApprovalModel {
+                $approval = ApprovalModel::query()->create([
+                    'action' => $data->action,
+                    'holder_id' => (string) UserKeys::of($holder),
+                    'actor_id' => $actor === null ? null : (string) UserKeys::of($actor),
+                    'status' => ApprovalStatus::Pending,
+                    'binding' => $data->binding,
+                    'title' => $data->title,
+                    'summary' => $data->summary,
+                    'expires_at' => now()->addMinutes($policy->ttlMinutes),
+                    'max_attempts' => $policy->maxAttempts,
+                ]);
 
-            $this->trail->record($approval, ApprovalEventType::Requested, $actor);
+                $this->trail->record($approval, ApprovalEventType::Requested, $actor);
 
-            return $approval;
-        });
+                return $approval;
+            });
 
-        [$challenge, $methods] = $this->challenges->start($approval, $holder, $definition, $data->method);
+            [$challenge, $methods] = $this->challenges->start($approval, $holder, $definition, $data->method);
 
-        $pending = new PendingApproval($approval, $challenge, $methods);
+            $pending = new PendingApproval($approval, $challenge, $methods);
+        } catch (Throwable $exception) {
+            ApprovalRequestingFailedActionEvent::dispatch($exception, $data);
+
+            throw $exception;
+        }
 
         ApprovalRequestedActionEvent::dispatch($approval);
 

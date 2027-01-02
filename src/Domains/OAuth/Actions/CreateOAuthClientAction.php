@@ -11,11 +11,13 @@ use RefactorCircus\Guardian\Domains\OAuth\Data\RegisteredOAuthClient;
 use RefactorCircus\Guardian\Domains\OAuth\Enums\ClientRegistration;
 use RefactorCircus\Guardian\Domains\OAuth\Events\OAuthClientCreatedActionEvent;
 use RefactorCircus\Guardian\Domains\OAuth\Events\OAuthClientCreatingActionEvent;
+use RefactorCircus\Guardian\Domains\OAuth\Events\OAuthClientCreatingFailedActionEvent;
 use RefactorCircus\Guardian\Domains\OAuth\Models\OAuthClientModel;
 use RefactorCircus\Guardian\Domains\OAuth\Passport\PassportClients;
 use RefactorCircus\Guardian\Domains\OAuth\Services\OAuthLog;
 use RefactorCircus\Guardian\Domains\SecurityEvent\Enums\SecurityEventType;
 use RefactorCircus\Keystone\Actions\Action;
+use Throwable;
 
 final class CreateOAuthClientAction extends Action
 {
@@ -33,20 +35,26 @@ final class CreateOAuthClientAction extends Action
     {
         OAuthClientCreatingActionEvent::dispatch($data);
 
-        [$registered, $profile] = DB::transaction(function () use ($data, $actor): array {
-            $registered = $this->clients->create($data->name, $data->redirectUris, $data->confidential);
+        try {
+            [$registered, $profile] = DB::transaction(function () use ($data, $actor): array {
+                $registered = $this->clients->create($data->name, $data->redirectUris, $data->confidential);
 
-            $profile = OAuthClientModel::query()->create([
-                'client_id' => $registered->client->id,
-                'scopes' => $data->scopes,
-                'registration_method' => ClientRegistration::Staff,
-                'can_introspect' => $data->canIntrospect,
-            ]);
+                $profile = OAuthClientModel::query()->create([
+                    'client_id' => $registered->client->id,
+                    'scopes' => $data->scopes,
+                    'registration_method' => ClientRegistration::Staff,
+                    'can_introspect' => $data->canIntrospect,
+                ]);
 
-            $this->log->record(SecurityEventType::OAuthClientRegistered, null, ['client' => $registered->client->id, 'method' => ClientRegistration::Staff->value], $actor);
+                $this->log->record(SecurityEventType::OAuthClientRegistered, null, ['client' => $registered->client->id, 'method' => ClientRegistration::Staff->value], $actor);
 
-            return [$registered, $profile];
-        });
+                return [$registered, $profile];
+            });
+        } catch (Throwable $exception) {
+            OAuthClientCreatingFailedActionEvent::dispatch($exception, $data);
+
+            throw $exception;
+        }
 
         OAuthClientCreatedActionEvent::dispatch($profile);
 

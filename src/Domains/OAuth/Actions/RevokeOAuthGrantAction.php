@@ -9,10 +9,12 @@ use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\DB;
 use RefactorCircus\Guardian\Domains\OAuth\Events\OAuthGrantRevokedActionEvent;
 use RefactorCircus\Guardian\Domains\OAuth\Events\OAuthGrantRevokingActionEvent;
+use RefactorCircus\Guardian\Domains\OAuth\Events\OAuthGrantRevokingFailedActionEvent;
 use RefactorCircus\Guardian\Domains\OAuth\Models\OAuthGrantModel;
 use RefactorCircus\Guardian\Domains\OAuth\Services\Grants;
 use RefactorCircus\Guardian\Domains\TwoFactor\Support\UserKeys;
 use RefactorCircus\Keystone\Actions\Action;
+use Throwable;
 
 final class RevokeOAuthGrantAction extends Action
 {
@@ -30,13 +32,19 @@ final class RevokeOAuthGrantAction extends Action
     {
         OAuthGrantRevokingActionEvent::dispatch($user, $grantId);
 
-        $grant = DB::transaction(function () use ($user, $grantId, $actor): OAuthGrantModel {
-            $grant = OAuthGrantModel::query()->ownedBy(UserKeys::of($user))->active()->whereKey($grantId)->lockForUpdate()->firstOrFail();
+        try {
+            $grant = DB::transaction(function () use ($user, $grantId, $actor): OAuthGrantModel {
+                $grant = OAuthGrantModel::query()->ownedBy(UserKeys::of($user))->active()->whereKey($grantId)->lockForUpdate()->firstOrFail();
 
-            $this->grants->revoke($grant, $actor);
+                $this->grants->revoke($grant, $actor);
 
-            return $grant;
-        });
+                return $grant;
+            });
+        } catch (Throwable $exception) {
+            OAuthGrantRevokingFailedActionEvent::dispatch($exception, $user, $grantId);
+
+            throw $exception;
+        }
 
         OAuthGrantRevokedActionEvent::dispatch($user, $grant);
     }

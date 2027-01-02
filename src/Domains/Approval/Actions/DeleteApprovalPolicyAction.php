@@ -7,8 +7,10 @@ namespace RefactorCircus\Guardian\Domains\Approval\Actions;
 use Illuminate\Support\Facades\DB;
 use RefactorCircus\Guardian\Domains\Approval\Events\ApprovalPolicyDeletedActionEvent;
 use RefactorCircus\Guardian\Domains\Approval\Events\ApprovalPolicyDeletingActionEvent;
+use RefactorCircus\Guardian\Domains\Approval\Events\ApprovalPolicyDeletingFailedActionEvent;
 use RefactorCircus\Guardian\Domains\Approval\Models\ApprovalPolicyModel;
 use RefactorCircus\Keystone\Actions\Action;
+use Throwable;
 
 final class DeleteApprovalPolicyAction extends Action
 {
@@ -19,7 +21,13 @@ final class DeleteApprovalPolicyAction extends Action
     {
         ApprovalPolicyDeletingActionEvent::dispatch($policy);
 
-        DB::transaction(fn (): ?bool => $policy->delete());
+        try {
+            DB::transaction(fn (): ?bool => $policy->delete());
+        } catch (Throwable $exception) {
+            ApprovalPolicyDeletingFailedActionEvent::dispatch($exception, $policy);
+
+            throw $exception;
+        }
 
         ApprovalPolicyDeletedActionEvent::dispatch($policy);
     }

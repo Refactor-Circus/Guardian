@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace RefactorCircus\Guardian\Domains\Sso\Actions;
 
 use RefactorCircus\Guardian\Domains\Sso\Events\SsoConnectionShowingActionEvent;
+use RefactorCircus\Guardian\Domains\Sso\Events\SsoConnectionShowingFailedActionEvent;
 use RefactorCircus\Guardian\Domains\Sso\Events\SsoConnectionShownActionEvent;
 use RefactorCircus\Guardian\Domains\Sso\Models\SsoConnectionModel;
 use RefactorCircus\Keystone\Actions\Action;
+use Throwable;
 
 final class ShowSsoConnectionAction extends Action
 {
@@ -15,7 +17,13 @@ final class ShowSsoConnectionAction extends Action
     {
         SsoConnectionShowingActionEvent::dispatch($connection);
 
-        $connection->loadMissing('organization')->loadCount('identities');
+        try {
+            $connection->loadMissing('organization')->loadCount('identities');
+        } catch (Throwable $exception) {
+            SsoConnectionShowingFailedActionEvent::dispatch($exception, $connection);
+
+            throw $exception;
+        }
 
         SsoConnectionShownActionEvent::dispatch($connection);
 

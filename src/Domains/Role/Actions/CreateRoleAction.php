@@ -14,10 +14,12 @@ use RefactorCircus\Guardian\Domains\Role\Concerns\GuardsEscalation;
 use RefactorCircus\Guardian\Domains\Role\Data\CreateRoleData;
 use RefactorCircus\Guardian\Domains\Role\Events\RoleCreatedActionEvent;
 use RefactorCircus\Guardian\Domains\Role\Events\RoleCreatingActionEvent;
+use RefactorCircus\Guardian\Domains\Role\Events\RoleCreatingFailedActionEvent;
 use RefactorCircus\Guardian\Domains\Role\Models\RoleModel;
 use RefactorCircus\Guardian\Domains\Role\Support\RoleFinder;
 use RefactorCircus\Guardian\Support\Scopes;
 use RefactorCircus\Keystone\Actions\Action;
+use Throwable;
 
 final class CreateRoleAction extends Action
 {
@@ -64,25 +66,31 @@ final class CreateRoleAction extends Action
 
         RoleCreatingActionEvent::dispatch($data);
 
-        $role = DB::transaction(function () use ($data, $scope, $owner, $slug, $permissions): RoleModel {
-            $role = RoleModel::query()->create([
-                'name' => $data->name,
-                'slug' => $slug,
-                'scope' => $scope,
-                'owner_type' => $owner?->getMorphClass(),
-                'owner_id' => Scopes::key($owner),
-                'description' => $data->description,
-                'super' => $data->super,
-            ]);
+        try {
+            $role = DB::transaction(function () use ($data, $scope, $owner, $slug, $permissions): RoleModel {
+                $role = RoleModel::query()->create([
+                    'name' => $data->name,
+                    'slug' => $slug,
+                    'scope' => $scope,
+                    'owner_type' => $owner?->getMorphClass(),
+                    'owner_id' => Scopes::key($owner),
+                    'description' => $data->description,
+                    'super' => $data->super,
+                ]);
 
-            $role->permissions()->sync(PermissionModel::query()->whereIn('name', $permissions)->pluck('id')->all());
+                $role->permissions()->sync(PermissionModel::query()->whereIn('name', $permissions)->pluck('id')->all());
 
-            return $role;
-        });
+                return $role;
+            });
 
-        app(GuardianPermissions::class)->forgetEveryone(names: false);
+            app(GuardianPermissions::class)->forgetEveryone(names: false);
 
-        $role->load('permissions');
+            $role->load('permissions');
+        } catch (Throwable $exception) {
+            RoleCreatingFailedActionEvent::dispatch($exception, $data);
+
+            throw $exception;
+        }
 
         RoleCreatedActionEvent::dispatch($role);
 

@@ -7,8 +7,10 @@ namespace RefactorCircus\Guardian\Domains\LoginProtection\Actions;
 use Illuminate\Support\Facades\DB;
 use RefactorCircus\Guardian\Domains\LoginProtection\Events\IpRuleDeletedActionEvent;
 use RefactorCircus\Guardian\Domains\LoginProtection\Events\IpRuleDeletingActionEvent;
+use RefactorCircus\Guardian\Domains\LoginProtection\Events\IpRuleDeletingFailedActionEvent;
 use RefactorCircus\Guardian\Domains\LoginProtection\Models\IpRuleModel;
 use RefactorCircus\Keystone\Actions\Action;
+use Throwable;
 
 final class DeleteIpRuleAction extends Action
 {
@@ -19,7 +21,13 @@ final class DeleteIpRuleAction extends Action
     {
         IpRuleDeletingActionEvent::dispatch($rule);
 
-        DB::transaction(fn (): ?bool => $rule->delete());
+        try {
+            DB::transaction(fn (): ?bool => $rule->delete());
+        } catch (Throwable $exception) {
+            IpRuleDeletingFailedActionEvent::dispatch($exception, $rule);
+
+            throw $exception;
+        }
 
         IpRuleDeletedActionEvent::dispatch($rule);
     }

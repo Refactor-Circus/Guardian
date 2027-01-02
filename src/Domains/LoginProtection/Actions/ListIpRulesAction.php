@@ -8,8 +8,10 @@ use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use RefactorCircus\Guardian\Domains\LoginProtection\Data\ListIpRulesData;
 use RefactorCircus\Guardian\Domains\LoginProtection\Events\IpRulesListedActionEvent;
 use RefactorCircus\Guardian\Domains\LoginProtection\Events\IpRulesListingActionEvent;
+use RefactorCircus\Guardian\Domains\LoginProtection\Events\IpRulesListingFailedActionEvent;
 use RefactorCircus\Guardian\Domains\LoginProtection\Models\IpRuleModel;
 use RefactorCircus\Keystone\Actions\Action;
+use Throwable;
 
 final class ListIpRulesAction extends Action
 {
@@ -22,7 +24,13 @@ final class ListIpRulesAction extends Action
     {
         IpRulesListingActionEvent::dispatch($filters);
 
-        $rules = IpRuleModel::query()->oldest()->oldest('id')->paginate($filters->perPage, ['*'], 'page', $filters->page);
+        try {
+            $rules = IpRuleModel::query()->oldest()->oldest('id')->paginate($filters->perPage, ['*'], 'page', $filters->page);
+        } catch (Throwable $exception) {
+            IpRulesListingFailedActionEvent::dispatch($exception, $filters);
+
+            throw $exception;
+        }
 
         IpRulesListedActionEvent::dispatch($filters);
 

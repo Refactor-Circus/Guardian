@@ -7,9 +7,11 @@ namespace RefactorCircus\Guardian\Domains\OAuth\Actions;
 use RefactorCircus\Guardian\Domains\OAuth\Data\IntrospectOAuthTokenData;
 use RefactorCircus\Guardian\Domains\OAuth\Events\OAuthTokenIntrospectedActionEvent;
 use RefactorCircus\Guardian\Domains\OAuth\Events\OAuthTokenIntrospectingActionEvent;
+use RefactorCircus\Guardian\Domains\OAuth\Events\OAuthTokenIntrospectingFailedActionEvent;
 use RefactorCircus\Guardian\Domains\OAuth\Passport\PassportTokenInspector;
 use RefactorCircus\Guardian\Support\Issuer;
 use RefactorCircus\Keystone\Actions\Action;
+use Throwable;
 
 final class IntrospectOAuthTokenAction extends Action
 {
@@ -26,9 +28,15 @@ final class IntrospectOAuthTokenAction extends Action
     {
         OAuthTokenIntrospectingActionEvent::dispatch($clientId);
 
-        $answer = $data->tokenTypeHint === 'refresh_token'
-            ? ($this->refreshToken($data->token) ?? $this->accessToken($data->token))
-            : ($this->accessToken($data->token) ?? $this->refreshToken($data->token));
+        try {
+            $answer = $data->tokenTypeHint === 'refresh_token'
+                ? ($this->refreshToken($data->token) ?? $this->accessToken($data->token))
+                : ($this->accessToken($data->token) ?? $this->refreshToken($data->token));
+        } catch (Throwable $exception) {
+            OAuthTokenIntrospectingFailedActionEvent::dispatch($exception, $clientId);
+
+            throw $exception;
+        }
 
         OAuthTokenIntrospectedActionEvent::dispatch($clientId, $answer !== null);
 

@@ -65,7 +65,8 @@ class GuardianServiceProvider extends PackageServiceProvider
             ->feature('sso', config: 'sso.enabled', default: true, everyone: true)
             ->feature('scim', config: 'scim.enabled', default: false, everyone: true, strict: true)
             ->feature('oauth-registration', config: 'oauth.registration.enabled', default: false, everyone: true, strict: true)
-            ->feature('oauth-client-documents', config: 'oauth.client_metadata_documents.enabled', default: false, everyone: true, strict: true);
+            ->feature('oauth-client-documents', config: 'oauth.client_metadata_documents.enabled', default: false, everyone: true, strict: true)
+            ->feature('spotlight', config: 'spotlight.enabled', default: true);
     }
 
     public function register(): void

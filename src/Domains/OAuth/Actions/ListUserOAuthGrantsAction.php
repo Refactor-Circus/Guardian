@@ -7,9 +7,11 @@ namespace RefactorCircus\Guardian\Domains\OAuth\Actions;
 use Illuminate\Contracts\Auth\Authenticatable;
 use RefactorCircus\Guardian\Domains\OAuth\Events\UserOAuthGrantsListedActionEvent;
 use RefactorCircus\Guardian\Domains\OAuth\Events\UserOAuthGrantsListingActionEvent;
+use RefactorCircus\Guardian\Domains\OAuth\Events\UserOAuthGrantsListingFailedActionEvent;
 use RefactorCircus\Guardian\Domains\OAuth\Models\OAuthGrantModel;
 use RefactorCircus\Guardian\Domains\OAuth\Services\Grants;
 use RefactorCircus\Keystone\Actions\Action;
+use Throwable;
 
 final class ListUserOAuthGrantsAction extends Action
 {
@@ -24,7 +26,13 @@ final class ListUserOAuthGrantsAction extends Action
     {
         UserOAuthGrantsListingActionEvent::dispatch($user);
 
-        $grants = $this->grants->live($user);
+        try {
+            $grants = $this->grants->live($user);
+        } catch (Throwable $exception) {
+            UserOAuthGrantsListingFailedActionEvent::dispatch($exception, $user);
+
+            throw $exception;
+        }
 
         UserOAuthGrantsListedActionEvent::dispatch($user);
 

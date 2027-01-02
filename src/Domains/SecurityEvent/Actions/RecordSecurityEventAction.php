@@ -9,10 +9,12 @@ use Illuminate\Support\Str;
 use RefactorCircus\Guardian\Domains\SecurityEvent\Data\RecordSecurityEventData;
 use RefactorCircus\Guardian\Domains\SecurityEvent\Events\SecurityEventRecordedActionEvent;
 use RefactorCircus\Guardian\Domains\SecurityEvent\Events\SecurityEventRecordingActionEvent;
+use RefactorCircus\Guardian\Domains\SecurityEvent\Events\SecurityEventRecordingFailedActionEvent;
 use RefactorCircus\Guardian\Domains\SecurityEvent\Models\SecurityEventModel;
 use RefactorCircus\Guardian\Domains\SecurityEvent\Support\IdentifierHash;
 use RefactorCircus\Guardian\Domains\SecurityEvent\Support\SecretlessContext;
 use RefactorCircus\Keystone\Actions\Action;
+use Throwable;
 
 final class RecordSecurityEventAction extends Action
 {
@@ -26,15 +28,21 @@ final class RecordSecurityEventAction extends Action
     {
         SecurityEventRecordingActionEvent::dispatch($data->type, $data->user);
 
-        $event = DB::transaction(fn (): SecurityEventModel => SecurityEventModel::query()->create([
-            'type' => $data->type,
-            'user_id' => $data->user,
-            'identifier_hash' => $data->identifier === null || $data->identifier === '' ? null : IdentifierHash::of($data->identifier),
-            'ip' => $data->ip,
-            'user_agent' => $data->userAgent === null ? null : Str::limit($data->userAgent, 512, ''),
-            'context' => SecretlessContext::of($data->context),
-            'occurred_at' => now(),
-        ]));
+        try {
+            $event = DB::transaction(fn (): SecurityEventModel => SecurityEventModel::query()->create([
+                'type' => $data->type,
+                'user_id' => $data->user,
+                'identifier_hash' => $data->identifier === null || $data->identifier === '' ? null : IdentifierHash::of($data->identifier),
+                'ip' => $data->ip,
+                'user_agent' => $data->userAgent === null ? null : Str::limit($data->userAgent, 512, ''),
+                'context' => SecretlessContext::of($data->context),
+                'occurred_at' => now(),
+            ]));
+        } catch (Throwable $exception) {
+            SecurityEventRecordingFailedActionEvent::dispatch($exception, $data->type, $data->user);
+
+            throw $exception;
+        }
 
         SecurityEventRecordedActionEvent::dispatch($event);
 

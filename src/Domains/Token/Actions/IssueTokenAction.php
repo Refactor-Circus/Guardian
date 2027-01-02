@@ -12,9 +12,11 @@ use RefactorCircus\Guardian\Domains\Token\Data\IssuedToken;
 use RefactorCircus\Guardian\Domains\Token\Data\IssueTokenData;
 use RefactorCircus\Guardian\Domains\Token\Events\TokenIssuedActionEvent;
 use RefactorCircus\Guardian\Domains\Token\Events\TokenIssuingActionEvent;
+use RefactorCircus\Guardian\Domains\Token\Events\TokenIssuingFailedActionEvent;
 use RefactorCircus\Guardian\Domains\Token\Services\TokenLog;
 use RefactorCircus\Guardian\Domains\Token\TokenManager;
 use RefactorCircus\Keystone\Actions\Action;
+use Throwable;
 
 final class IssueTokenAction extends Action
 {
@@ -35,27 +37,33 @@ final class IssueTokenAction extends Action
     {
         TokenIssuingActionEvent::dispatch($user, $data);
 
-        $driver = $this->tokens->driver();
-        $allowed = IssueTokenData::allowedAbilities();
-        $latest = IssueTokenData::latestExpiry();
-        $abilities = $data->abilities ?? $allowed;
-        $expiresAt = $data->expiresAt?->toImmutable() ?? $latest;
+        try {
+            $driver = $this->tokens->driver();
+            $allowed = IssueTokenData::allowedAbilities();
+            $latest = IssueTokenData::latestExpiry();
+            $abilities = $data->abilities ?? $allowed;
+            $expiresAt = $data->expiresAt?->toImmutable() ?? $latest;
 
-        if (array_diff($abilities, $allowed) !== []) {
-            throw ValidationException::withMessages(['abilities' => __('validation.in', ['attribute' => 'abilities'])]);
+            if (array_diff($abilities, $allowed) !== []) {
+                throw ValidationException::withMessages(['abilities' => __('validation.in', ['attribute' => 'abilities'])]);
+            }
+
+            if ($expiresAt !== null && ($expiresAt->isPast() || ($latest !== null && $expiresAt->greaterThan($latest)))) {
+                throw ValidationException::withMessages(['expires_at' => __('validation.before_or_equal', ['attribute' => 'expires at', 'date' => $latest?->toIso8601String() ?? 'now'])]);
+            }
+
+            $issued = DB::transaction(function () use ($driver, $user, $data, $abilities, $expiresAt): IssuedToken {
+                $issued = $driver->issue($user, $data->name, $abilities, $expiresAt);
+
+                $this->log->record(SecurityEventType::TokenIssued, $user, null, ['id' => $issued->token->id, 'name' => $issued->token->name]);
+
+                return $issued;
+            });
+        } catch (Throwable $exception) {
+            TokenIssuingFailedActionEvent::dispatch($exception, $user, $data);
+
+            throw $exception;
         }
-
-        if ($expiresAt !== null && ($expiresAt->isPast() || ($latest !== null && $expiresAt->greaterThan($latest)))) {
-            throw ValidationException::withMessages(['expires_at' => __('validation.before_or_equal', ['attribute' => 'expires at', 'date' => $latest?->toIso8601String() ?? 'now'])]);
-        }
-
-        $issued = DB::transaction(function () use ($driver, $user, $data, $abilities, $expiresAt): IssuedToken {
-            $issued = $driver->issue($user, $data->name, $abilities, $expiresAt);
-
-            $this->log->record(SecurityEventType::TokenIssued, $user, null, ['id' => $issued->token->id, 'name' => $issued->token->name]);
-
-            return $issued;
-        });
 
         TokenIssuedActionEvent::dispatch($user, $issued->token);
 

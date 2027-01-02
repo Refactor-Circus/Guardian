@@ -14,6 +14,7 @@ use RefactorCircus\Guardian\Support\Authorization;
 use RefactorCircus\Guardian\Upgrade\Handover;
 use RefactorCircus\Keen\Audit\AuditHooks;
 use RefactorCircus\Keen\Audit\Contracts\AuditTrail;
+use RefactorCircus\Keystone\Features\Features;
 use RefactorCircus\Keystone\Packages\PackageRegistry;
 use RefactorCircus\Keystone\Support\ServiceProvider;
 use RefactorCircus\Keystone\Support\Surface;
@@ -77,7 +78,7 @@ class ScimServiceProvider extends ServiceProvider
             'RefactorCircus\\Roster\\Domains\\Scim\\Models\\ScimGroupModel' => ScimGroupModel::class,
         ]);
 
-        if ($this->app->make(Repository::class)->get('guardian.scim.enabled') === true) {
+        if ($this->app->make(Features::class)->registers('guardian.scim')) {
             $this->loadRoutesFrom(__DIR__.'/scim.php');
         }
     }

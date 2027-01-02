@@ -15,6 +15,7 @@ use RefactorCircus\Guardian\Mcp\GuardianServer;
 use RefactorCircus\Guardian\Tests\HandoverPendingTestCase;
 use RefactorCircus\Guardian\Tests\Modes\SsoUnavailable\SsoUnavailableTestCase;
 use RefactorCircus\Guardian\Tests\OAuthTestCase;
+use RefactorCircus\Guardian\Tests\PennantTestCase;
 use RefactorCircus\Guardian\Tests\RenamedTablesTestCase;
 use RefactorCircus\Guardian\Tests\StandaloneTestCase;
 use RefactorCircus\Guardian\Tests\TestCase;
@@ -30,6 +31,7 @@ use Workbench\Database\Factories\UserFactory;
 // No test may reach the network: every test case base refuses an HTTP call
 // nobody faked (criterion 40), in every suite.
 uses(TestCase::class)->in('Feature');
+uses(PennantTestCase::class)->in('Pennant');
 
 uses(RenamedTablesTestCase::class)->in('Modes/RenamedTables');
 // Guardian's OAuth authorization server on, over Passport's tables.

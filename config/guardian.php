@@ -72,6 +72,8 @@ return [
     | socialiteproviders/saml2 (SAML) or socialiteproviders/microsoft-azure
     | (Entra ID).
     |
+    | enabled:                 Serve the sign-in routes at all. On unless you
+    |                          add `'enabled' => false`.
     | redirect:                Where a successful sign-in lands.
     | discovery_cache_seconds: How long OIDC discovery documents and signing
     |                          keys are cached.

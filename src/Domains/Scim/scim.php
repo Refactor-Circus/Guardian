@@ -5,15 +5,18 @@ declare(strict_types=1);
 use Illuminate\Support\Facades\Route;
 use RefactorCircus\Guardian\Domains\Scim\Http\Controllers\ScimController;
 use RefactorCircus\Guardian\Domains\Scim\Http\Middleware\AuthenticateScimToken;
+use RefactorCircus\Keystone\Features\Features;
 
-if (config('guardian.scim.enabled') !== true) {
+$features = app(Features::class);
+
+if (! $features->registers('guardian.scim')) {
     return;
 }
 
 /** @var array<int, string> $middleware */
 $middleware = config('guardian.scim.middleware', ['api', 'throttle:guardian']);
 
-Route::middleware([...$middleware, AuthenticateScimToken::class])
+Route::middleware($features->guard([...$middleware, AuthenticateScimToken::class], ['guardian.scim']))
     ->prefix(trim((string) config('guardian.scim.prefix', 'scim/v2'), '/').'/{organization}')
     ->name('guardian.scim.')
     ->group(function (): void {

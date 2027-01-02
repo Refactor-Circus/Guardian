@@ -10,6 +10,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Validation\ValidationException;
 use RefactorCircus\Guardian\Domains\OAuth\Actions\RegisterOAuthClientAction;
 use RefactorCircus\Guardian\Domains\OAuth\Data\RegisterOAuthClientData;
+use RefactorCircus\Keystone\Packages\PackageRegistry;
 
 /**
  * RFC 7591 dynamic client registration, under Guardian's policy; not
@@ -21,7 +22,7 @@ final class RegisterOAuthClientRequest extends ProtocolRequest
 {
     public function authorize(): bool
     {
-        abort_unless(config('guardian.oauth.registration.enabled') === true, 404);
+        abort_unless(app(PackageRegistry::class)->get('guardian')->active('oauth-registration'), 404);
 
         $expected = config('guardian.oauth.registration.initial_access_token');
 

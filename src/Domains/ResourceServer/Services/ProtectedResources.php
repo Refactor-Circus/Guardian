@@ -10,6 +10,7 @@ use RefactorCircus\Guardian\Domains\ResourceServer\Exceptions\ProtectedResourceE
 use RefactorCircus\Guardian\Domains\ResourceServer\Support\ProtectedResource;
 use RefactorCircus\Guardian\Domains\ResourceServer\Support\ResourceUri;
 use RefactorCircus\Guardian\Support\Issuer;
+use RefactorCircus\Keystone\Features\Features;
 
 /**
  * Every protected resource the application serves (RFC 9728): those in
@@ -126,14 +127,17 @@ final class ProtectedResources
      */
     private function builtIn(): array
     {
+        // Listed whenever their routes exist: with Pennant a flag may be on
+        // for one user only, whose token must still name the resource.
+        $features = app(Features::class);
         $resources = [];
 
-        if ($this->config->get('guardian.routes.enabled') === true) {
+        if ($features->registers('guardian.api')) {
             $prefix = trim((string) $this->stringConfig('guardian.routes.prefix', 'guardian'), '/');
             $resources['guardian-api'] = ProtectedResource::make('guardian-api', '/'.$prefix)->name('Guardian API')->covers($prefix);
         }
 
-        if ($this->config->get('guardian.mcp.web.enabled') === true) {
+        if ($features->registers('guardian.mcp')) {
             $route = trim((string) $this->stringConfig('guardian.mcp.web.route', 'mcp/guardian'), '/');
             $resources['guardian-mcp'] = ProtectedResource::make('guardian-mcp', '/'.$route)->name('Guardian MCP server')->covers($route);
         }

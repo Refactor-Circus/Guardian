@@ -56,7 +56,16 @@ class GuardianServiceProvider extends PackageServiceProvider
     {
         return Package::make('guardian', __NAMESPACE__)
             ->label('Guardian')
-            ->server(GuardianServer::class);
+            ->server(GuardianServer::class)
+            ->feature('api', config: 'routes.enabled', default: true)
+            ->feature('mcp', config: 'mcp.web.enabled', default: true)
+            ->feature('history.api', config: 'keen.history.routes', default: false, strict: true)
+            ->feature('history.mcp', config: 'keen.history.mcp', default: false, strict: true)
+            ->feature('cortex', config: 'cortex.enabled', default: true, everyone: true)
+            ->feature('sso', config: 'sso.enabled', default: true, everyone: true)
+            ->feature('scim', config: 'scim.enabled', default: false, everyone: true, strict: true)
+            ->feature('oauth-registration', config: 'oauth.registration.enabled', default: false, everyone: true, strict: true)
+            ->feature('oauth-client-documents', config: 'oauth.client_metadata_documents.enabled', default: false, everyone: true, strict: true);
     }
 
     public function register(): void

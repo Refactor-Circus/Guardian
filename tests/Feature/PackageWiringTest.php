@@ -82,7 +82,7 @@ describe('composer.json', function (): void {
 
         // Keen is required from v3 (criterion 1, D-001), so not a dev dependency;
         // ^4.0, as Guardian declares its own history route and tool.
-        expect($composer['require']['refactor-circus/keen'] ?? null)->toBe('^4.0')
+        expect($composer['require']['refactor-circus/keen'] ?? null)->toBe('^4.1')
             ->and($requireDev)->not->toHaveKey('refactor-circus/keen');
 
         expect($requireDev['refactor-circus/roster'] ?? null)->toBe('^4.0');
@@ -169,15 +169,15 @@ describe('local install', function (): void {
         expect($code(GUARDIAN_ROOT.'/bin/composer-local.php'))->toBe($code(KEEN_ROOT.'/bin/composer-local.php'));
     });
 
-    it('runs the Arch, Feature and Modes suites', function (): void {
+    it('runs the Arch, Feature, Modes and Pennant suites', function (): void {
         $phpunit = simplexml_load_file(GUARDIAN_ROOT.'/phpunit.xml.dist');
 
         expect($phpunit)->not->toBeFalse();
 
         $suites = array_map(fn (SimpleXMLElement $suite): string => (string) $suite['name'], $phpunit->xpath('//testsuite') ?: []);
 
-        expect($suites)->toBe(['Arch', 'Feature', 'Modes'])
-            ->and((string) $phpunit['defaultTestSuite'])->toBe('Arch,Feature,Modes');
+        expect($suites)->toBe(['Arch', 'Feature', 'Modes', 'Pennant'])
+            ->and((string) $phpunit['defaultTestSuite'])->toBe('Arch,Feature,Modes,Pennant');
     });
 
     it('keeps the generated local manifest out of git', function (): void {

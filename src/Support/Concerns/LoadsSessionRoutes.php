@@ -6,6 +6,7 @@ namespace RefactorCircus\Guardian\Support\Concerns;
 
 use Illuminate\Contracts\Config\Repository;
 use Illuminate\Support\Facades\Route;
+use RefactorCircus\Keystone\Features\Features;
 
 /**
  * Loads a domain's browser-only routes - those that read or write the
@@ -30,7 +31,10 @@ trait LoadsSessionRoutes
     {
         $package = $this->package();
 
-        if (! $package->flag('routes.enabled', true) || $this->routesAreCached()) {
+        $features = $this->app->make(Features::class);
+        $feature = $package->key.'.api';
+
+        if (! $features->registers($feature) || $this->routesAreCached()) {
             return;
         }
 
@@ -41,7 +45,7 @@ trait LoadsSessionRoutes
         $middleware = is_array($configured) ? array_values(array_filter($configured, is_string(...))) : self::$sessionMiddleware;
 
         Route::prefix(is_string($prefix) ? $prefix : $package->key)
-            ->middleware($middleware)
+            ->middleware($features->guard($middleware, [$feature]))
             ->name($package->key.'.')
             ->group($routes);
     }

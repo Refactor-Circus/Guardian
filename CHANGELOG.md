@@ -4,6 +4,7 @@
 
 ### Added
 
+- Keen's audit of Guardian is behind the `guardian.keen` feature, on by default: with Pennant the flag decides, without it `guardian.audit.enabled` (`GUARDIAN_AUDIT_ENABLED`) does, as before.
 - Every feature can be turned on and off with a [Laravel Pennant](https://laravel.com/docs/pennant) flag, `guardian.{feature}`, starting at its config switch. Without Pennant the config switches decide, as before. See "Features" in the README.
 - Every action fires a failed event, `...FailedActionEvent`, when it throws. The exception still reaches the caller.
 - With Spotlight installed, the events in `guardian.spotlight.events` are tracked for signed-in users, behind the `guardian.spotlight` feature (`GUARDIAN_SPOTLIGHT_ENABLED`, on by default).

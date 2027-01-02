@@ -965,6 +965,9 @@ return [
     | Keen's own API. Keep an authentication middleware in
     | `routes.middleware`.
     |
+    | With Laravel Pennant, `audit.enabled` is only the starting value of the
+    | `guardian.keen` flag, which then decides, for everyone.
+    |
     */
 
     'audit' => [

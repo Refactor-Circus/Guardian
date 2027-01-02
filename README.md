@@ -363,6 +363,7 @@ Each of these can be turned on and off. With [Laravel Pennant](https://laravel.c
 | `guardian.scim` | `scim.enabled` | on | The SCIM 2.0 server |
 | `guardian.oauth-registration` | `oauth.registration.enabled` | off | Dynamic client registration |
 | `guardian.oauth-client-documents` | `oauth.client_metadata_documents.enabled` | off | Clients described by a metadata document at their own URL |
+| `guardian.keen` | `audit.enabled` | on | Keen recording this package's changes, and serving their history. One value for everyone |
 | `guardian.spotlight` | `spotlight.enabled` | on | Tracking this package's events with Spotlight, when it is installed |
 
 `Feature::for(null)->activate('guardian.api')` sets a flag for everyone, and `Feature::for($user)->activate(...)` for one user. Pennant's own `database` store keeps what it has already given each user, so there also call `Feature::activateForEveryone('guardian.api')`. With Pennant every route is registered and answers 404 while its flag is off. A flag says whether a feature exists; permissions still decide who may use it. `sso`, `scim`, `oauth-registration` and `oauth-client-documents` have one value for everyone, because their callers are not signed-in users: a value set for one user is ignored.

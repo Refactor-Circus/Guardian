@@ -7,7 +7,7 @@ use Laravel\Pennant\Feature;
 use RefactorCircus\Keystone\Features\Features;
 
 it('defines a flag for each of its features', function (): void {
-    expect(Feature::defined())->toContain('guardian.api', 'guardian.mcp', 'guardian.sso', 'guardian.scim', 'guardian.oauth-registration', 'guardian.oauth-client-documents');
+    expect(Feature::defined())->toContain('guardian.api', 'guardian.mcp', 'guardian.history.api', 'guardian.history.mcp', 'guardian.cortex', 'guardian.sso', 'guardian.scim', 'guardian.oauth-registration', 'guardian.oauth-client-documents');
 });
 
 it('registers the SCIM server and answers 404 before anything else runs while its flag is off', function (): void {

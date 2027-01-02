@@ -338,6 +338,9 @@ Each of these can be turned on and off. With [Laravel Pennant](https://laravel.c
 |---|---|---|---|
 | `guardian.api` | `routes.enabled` | on | The JSON API |
 | `guardian.mcp` | `mcp.web.enabled` | on | The web MCP server |
+| `guardian.history.api` | `keen.history.routes` | on | The route that lists this package's history, served through Keen |
+| `guardian.history.mcp` | `keen.history.mcp` | on | The history tool on the MCP server |
+| `guardian.cortex` | `cortex.enabled` | on | Offering the MCP server and its tools to agents, with Cortex installed. One value for everyone |
 | `guardian.sso` | `sso.enabled` | on | The single sign-on routes |
 | `guardian.scim` | `scim.enabled` | on | The SCIM 2.0 server |
 | `guardian.oauth-registration` | `oauth.registration.enabled` | off | Dynamic client registration |

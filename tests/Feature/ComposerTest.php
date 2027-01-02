@@ -37,12 +37,12 @@ it('drops the browser test plugin', function (): void {
 });
 
 // v3 (criterion 1, D-001): Keen is required, as Guardian registers audit
-// hooks, asks the audit trail and sets its history rule. Keen ^4.0: Guardian
+// hooks, asks the audit trail and sets its history rule. Since Keen 4 Guardian
 // declares its own history route and tool and redacts per model (Keen 4
 // injects neither and has no global redact()).
 // lcobucci/jwt: the OAuth layer builds and checks RFC 9068 tokens with it
 // directly (Passport requires it too).
-it('requires php, Laravel, Keystone ^4.1 and Keen ^4.0, Passport, lcobucci/jwt and google2fa, and no other suite package', function (): void {
+it('requires php, Laravel, Keystone ^4.1 and Keen ^4.1, Passport, lcobucci/jwt and google2fa, and no other suite package', function (): void {
     $require = composerManifest()['require'];
 
     expect(array_keys($require))->toEqualCanonicalizing(['php', 'laravel/framework', 'laravel/passport', 'lcobucci/jwt', 'refactor-circus/keystone', 'refactor-circus/keen', 'pragmarx/google2fa'])
@@ -50,7 +50,7 @@ it('requires php, Laravel, Keystone ^4.1 and Keen ^4.0, Passport, lcobucci/jwt a
         ->and($require['php'])->toBe('^8.5')
         ->and($require['laravel/passport'])->toBe('^13.13')
         ->and($require['refactor-circus/keystone'])->toBe('^4.1')
-        ->and($require['refactor-circus/keen'])->toBe('^4.0');
+        ->and($require['refactor-circus/keen'])->toBe('^4.1');
 });
 
 it('develops against Roster ^4.0, Scramble, Sanctum and WebAuthn, with Keen out of require-dev', function (): void {
@@ -62,12 +62,12 @@ it('develops against Roster ^4.0, Scramble, Sanctum and WebAuthn, with Keen out 
         ->and($requireDev)->not->toHaveKey('laravel/passport');
 });
 
-it('pins every suite package in require and require-dev to ^4.0, and Keystone to ^4.1', function (): void {
+it('pins every suite package in require and require-dev to ^4.0, and Keystone and Keen to ^4.1', function (): void {
     $manifest = composerManifest();
 
     foreach ([...$manifest['require'], ...$manifest['require-dev']] as $package => $constraint) {
         if (str_starts_with($package, 'refactor-circus/')) {
-            expect($constraint)->toBe($package === 'refactor-circus/keystone' ? '^4.1' : '^4.0', $package);
+            expect($constraint)->toBe(in_array($package, ['refactor-circus/keystone', 'refactor-circus/keen'], true) ? '^4.1' : '^4.0', $package);
         }
     }
 });

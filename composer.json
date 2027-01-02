@@ -27,7 +27,7 @@
         "laravel/passport": "^13.13",
         "lcobucci/jwt": "^5.3",
         "pragmarx/google2fa": "^9.1",
-        "refactor-circus/keen": "^4.0",
+        "refactor-circus/keen": "^4.1",
         "refactor-circus/keystone": "^4.1"
     },
     "require-dev": {

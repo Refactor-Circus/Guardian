@@ -82,7 +82,7 @@ describe('composer.json', function (): void {
 
         // Keen is required from v3 (criterion 1, D-001), so not a dev dependency;
         // ^4.0, as Guardian declares its own history route and tool.
-        expect($composer['require']['refactor-circus/keen'] ?? null)->toBe('^4.0')
+        expect($composer['require']['refactor-circus/keen'] ?? null)->toBe('^4.1')
             ->and($requireDev)->not->toHaveKey('refactor-circus/keen');
 
         expect($requireDev['refactor-circus/roster'] ?? null)->toBe('^4.0');

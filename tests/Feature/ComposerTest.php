@@ -42,14 +42,14 @@ it('drops the browser test plugin', function (): void {
 // injects neither and has no global redact()).
 // lcobucci/jwt: the OAuth layer builds and checks RFC 9068 tokens with it
 // directly (Passport requires it too).
-it('requires php, Laravel, Keystone ^4.0 and Keen ^4.0, Passport, lcobucci/jwt and google2fa, and no other suite package', function (): void {
+it('requires php, Laravel, Keystone ^4.1 and Keen ^4.0, Passport, lcobucci/jwt and google2fa, and no other suite package', function (): void {
     $require = composerManifest()['require'];
 
     expect(array_keys($require))->toEqualCanonicalizing(['php', 'laravel/framework', 'laravel/passport', 'lcobucci/jwt', 'refactor-circus/keystone', 'refactor-circus/keen', 'pragmarx/google2fa'])
         ->and($require['lcobucci/jwt'])->toBe('^5.3')
         ->and($require['php'])->toBe('^8.5')
         ->and($require['laravel/passport'])->toBe('^13.13')
-        ->and($require['refactor-circus/keystone'])->toBe('^4.0')
+        ->and($require['refactor-circus/keystone'])->toBe('^4.1')
         ->and($require['refactor-circus/keen'])->toBe('^4.0');
 });
 
@@ -62,12 +62,12 @@ it('develops against Roster ^4.0, Scramble, Sanctum and WebAuthn, with Keen out 
         ->and($requireDev)->not->toHaveKey('laravel/passport');
 });
 
-it('pins every suite package in require and require-dev to ^4.0', function (): void {
+it('pins every suite package in require and require-dev to ^4.0, and Keystone to ^4.1', function (): void {
     $manifest = composerManifest();
 
     foreach ([...$manifest['require'], ...$manifest['require-dev']] as $package => $constraint) {
         if (str_starts_with($package, 'refactor-circus/')) {
-            expect($constraint)->toBe('^4.0', $package);
+            expect($constraint)->toBe($package === 'refactor-circus/keystone' ? '^4.1' : '^4.0', $package);
         }
     }
 });

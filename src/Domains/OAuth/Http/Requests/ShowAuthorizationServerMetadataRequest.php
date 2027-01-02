@@ -10,6 +10,7 @@ use RefactorCircus\Guardian\Domains\OAuth\Passport\AuthorizationServerFactory;
 use RefactorCircus\Guardian\Domains\OAuth\Passport\ClientMetadataDocuments;
 use RefactorCircus\Guardian\Domains\OAuth\Services\ScopeCatalog;
 use RefactorCircus\Guardian\Support\Issuer;
+use RefactorCircus\Keystone\Packages\PackageRegistry;
 
 /**
  * RFC 8414 authorization server metadata, public and cacheable. The path
@@ -31,7 +32,7 @@ final class ShowAuthorizationServerMetadataRequest extends ProtocolRequest
             'authorization_endpoint' => self::endpoint('passport.authorizations.authorize'),
             'token_endpoint' => self::endpoint('passport.token'),
             'jwks_uri' => self::endpoint('guardian.protocol.jwks'),
-            'registration_endpoint' => config('guardian.oauth.registration.enabled') === true ? self::endpoint('guardian.protocol.register') : null,
+            'registration_endpoint' => app(PackageRegistry::class)->get('guardian')->active('oauth-registration') ? self::endpoint('guardian.protocol.register') : null,
             'revocation_endpoint' => self::endpoint('guardian.protocol.revoke'),
             'introspection_endpoint' => self::endpoint('guardian.protocol.introspect'),
             'device_authorization_endpoint' => self::endpoint('passport.device.code'),

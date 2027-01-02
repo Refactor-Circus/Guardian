@@ -330,6 +330,23 @@ Routes and web MCP run behind Passport's `auth:api` as shipped (the session rout
 
 `authorization.enabled` means what it means in every suite package. On (the default), every API route and MCP tool checks the caller's abilities through Keystone's permissions contract. Off, any signed-in caller passes those checks; the route middleware still authenticates them, so guests still get 401. SECURITY: turning it off lets every signed-in caller do everything Guardian's API and MCP tools offer. A plain `'authorization' => false` from an older published config is still read. Whether Guardian is the role store that answers those checks is a separate switch, `role_store.bind`.
 
+## Features
+
+Each of these can be turned on and off. With [Laravel Pennant](https://laravel.com/docs/pennant) installed the flag decides, for everyone or for one user, and the config switch is only its starting value: once Pennant has stored a flag, change the flag and not the config. Without Pennant the config switch decides.
+
+| Flag | Config switch in `config/guardian.php` | Default | What it covers |
+|---|---|---|---|
+| `guardian.api` | `routes.enabled` | on | The JSON API |
+| `guardian.mcp` | `mcp.web.enabled` | on | The web MCP server |
+| `guardian.sso` | `sso.enabled` | on | The single sign-on routes |
+| `guardian.scim` | `scim.enabled` | on | The SCIM 2.0 server |
+| `guardian.oauth-registration` | `oauth.registration.enabled` | off | Dynamic client registration |
+| `guardian.oauth-client-documents` | `oauth.client_metadata_documents.enabled` | off | Clients described by a metadata document at their own URL |
+
+`Feature::for(null)->activate('guardian.api')` sets a flag for everyone, and `Feature::for($user)->activate(...)` for one user. Pennant's own `database` store keeps what it has already given each user, so there also call `Feature::activateForEveryone('guardian.api')`. With Pennant every route is registered and answers 404 while its flag is off. A flag says whether a feature exists; permissions still decide who may use it. `sso`, `scim`, `oauth-registration` and `oauth-client-documents` have one value for everyone, because their callers are not signed-in users: a value set for one user is ignored.
+
+`guardian.oauth.enabled` and `guardian.resource_server.enabled` stay config switches, because they set up Passport and the token checks when the application boots. So do the approval, second-factor and security-log settings: turning a protection off should take a deployment, not a flag.
+
 ## HTTP API
 
 With `routes.enabled` on (as shipped, behind `auth:api`, and the session routes behind `routes.session_middleware`; keep an authentication middleware in both), every route is named `guardian.*` and lives under `routes.prefix` (`/guardian`). Each checks the caller's ability in the scope it is about, through Keystone's contract, so the API and MCP make the same check; a guest gets 401 and a caller without the ability 403. Self-service routes (your own two-factor, sessions, devices, tokens and security events) need only a signed-in user. `password-policy` and `passwords/check` serve guests: they skip the group's authentication middleware. `openapi.json` lists every operation, under its route name.

@@ -17,6 +17,7 @@ use RefactorCircus\Guardian\Domains\OAuth\Data\AdoptOAuthClientData;
 use RefactorCircus\Guardian\Domains\OAuth\Enums\ClientRegistration;
 use RefactorCircus\Guardian\Domains\OAuth\Support\PublicHosts;
 use RefactorCircus\Guardian\Domains\OAuth\Support\RedirectUris;
+use RefactorCircus\Keystone\Packages\PackageRegistry;
 use ReflectionClassConstant;
 use Throwable;
 
@@ -54,7 +55,7 @@ final class ClientMetadataDocuments
 
     public function enabled(): bool
     {
-        return $this->config->get('guardian.oauth.client_metadata_documents.enabled') === true;
+        return app(PackageRegistry::class)->get('guardian')->active('oauth-client-documents');
     }
 
     /**

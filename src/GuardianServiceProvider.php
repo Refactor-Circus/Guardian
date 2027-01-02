@@ -56,7 +56,11 @@ class GuardianServiceProvider extends PackageServiceProvider
     {
         return Package::make('guardian', __NAMESPACE__)
             ->label('Guardian')
-            ->server(GuardianServer::class);
+            ->server(GuardianServer::class)
+            ->feature('sso', config: 'sso.enabled', default: true, everyone: true)
+            ->feature('scim', config: 'scim.enabled', default: false, everyone: true, strict: true)
+            ->feature('oauth-registration', config: 'oauth.registration.enabled', default: false, everyone: true, strict: true)
+            ->feature('oauth-client-documents', config: 'oauth.client_metadata_documents.enabled', default: false, everyone: true, strict: true);
     }
 
     public function register(): void

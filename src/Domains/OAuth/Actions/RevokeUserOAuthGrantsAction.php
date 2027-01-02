@@ -8,10 +8,12 @@ use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Support\Facades\DB;
 use RefactorCircus\Guardian\Domains\OAuth\Events\UserOAuthGrantsRevokedActionEvent;
 use RefactorCircus\Guardian\Domains\OAuth\Events\UserOAuthGrantsRevokingActionEvent;
+use RefactorCircus\Guardian\Domains\OAuth\Events\UserOAuthGrantsRevokingFailedActionEvent;
 use RefactorCircus\Guardian\Domains\OAuth\Models\OAuthGrantModel;
 use RefactorCircus\Guardian\Domains\OAuth\Services\Grants;
 use RefactorCircus\Guardian\Domains\TwoFactor\Support\UserKeys;
 use RefactorCircus\Keystone\Actions\Action;
+use Throwable;
 
 final class RevokeUserOAuthGrantsAction extends Action
 {
@@ -26,15 +28,21 @@ final class RevokeUserOAuthGrantsAction extends Action
     {
         UserOAuthGrantsRevokingActionEvent::dispatch($user);
 
-        $count = DB::transaction(function () use ($user, $actor): int {
-            $grants = OAuthGrantModel::query()->ownedBy(UserKeys::of($user))->active()->lockForUpdate()->get();
+        try {
+            $count = DB::transaction(function () use ($user, $actor): int {
+                $grants = OAuthGrantModel::query()->ownedBy(UserKeys::of($user))->active()->lockForUpdate()->get();
 
-            foreach ($grants as $grant) {
-                $this->grants->revoke($grant, $actor);
-            }
+                foreach ($grants as $grant) {
+                    $this->grants->revoke($grant, $actor);
+                }
 
-            return $grants->count();
-        });
+                return $grants->count();
+            });
+        } catch (Throwable $exception) {
+            UserOAuthGrantsRevokingFailedActionEvent::dispatch($exception, $user);
+
+            throw $exception;
+        }
 
         UserOAuthGrantsRevokedActionEvent::dispatch($user, $count);
 

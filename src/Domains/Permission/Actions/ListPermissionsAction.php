@@ -8,8 +8,10 @@ use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use RefactorCircus\Guardian\Domains\Permission\Data\ListPermissionsData;
 use RefactorCircus\Guardian\Domains\Permission\Events\PermissionsListedActionEvent;
 use RefactorCircus\Guardian\Domains\Permission\Events\PermissionsListingActionEvent;
+use RefactorCircus\Guardian\Domains\Permission\Events\PermissionsListingFailedActionEvent;
 use RefactorCircus\Guardian\Domains\Permission\Models\PermissionModel;
 use RefactorCircus\Keystone\Actions\Action;
+use Throwable;
 
 final class ListPermissionsAction extends Action
 {
@@ -22,14 +24,20 @@ final class ListPermissionsAction extends Action
     {
         PermissionsListingActionEvent::dispatch($filters);
 
-        $query = PermissionModel::query();
-        $search = $filters->search;
+        try {
+            $query = PermissionModel::query();
+            $search = $filters->search;
 
-        if ($search !== null && $search !== '') {
-            $query->whereLike('name', '%'.$search.'%');
+            if ($search !== null && $search !== '') {
+                $query->whereLike('name', '%'.$search.'%');
+            }
+
+            $permissions = $query->orderBy('name')->orderBy('id')->paginate($filters->perPage, ['*'], 'page', $filters->page);
+        } catch (Throwable $exception) {
+            PermissionsListingFailedActionEvent::dispatch($exception, $filters);
+
+            throw $exception;
         }
-
-        $permissions = $query->orderBy('name')->orderBy('id')->paginate($filters->perPage, ['*'], 'page', $filters->page);
 
         PermissionsListedActionEvent::dispatch($filters);
 

@@ -12,6 +12,7 @@ use RefactorCircus\Guardian\Domains\Sso\Concerns\JoinsOrganizations;
 use RefactorCircus\Guardian\Domains\Sso\Data\IdentityClaims;
 use RefactorCircus\Guardian\Domains\Sso\Events\SsoLoginFailedActionEvent;
 use RefactorCircus\Guardian\Domains\Sso\Events\SsoLoginStartingActionEvent;
+use RefactorCircus\Guardian\Domains\Sso\Events\SsoLoginStartingFailedActionEvent;
 use RefactorCircus\Guardian\Domains\Sso\Events\SsoLoginSucceededActionEvent;
 use RefactorCircus\Guardian\Domains\Sso\Exceptions\SsoLoginRefused;
 use RefactorCircus\Guardian\Domains\Sso\Models\SsoConnectionModel;
@@ -24,6 +25,7 @@ use RefactorCircus\Roster\Domains\User\Data\CreateUserData;
 use RefactorCircus\Roster\Roster;
 use RefactorCircus\Roster\Support\Statuses;
 use RefactorCircus\Roster\Support\Users;
+use Throwable;
 
 final class SsoLoginAction extends Action
 {
@@ -53,26 +55,32 @@ final class SsoLoginAction extends Action
     {
         SsoLoginStartingActionEvent::dispatch($connection);
 
-        if (! $connection->enabled) {
-            SsoLoginFailedActionEvent::dispatch($connection, $claims->email, 'disabled');
-
-            throw ValidationException::withMessages(['sso' => __('guardian::guardian.sso_failed_disabled')]);
-        }
-
         try {
-            [$user, $method] = $this->signIn($connection, $claims);
+            if (! $connection->enabled) {
+                SsoLoginFailedActionEvent::dispatch($connection, $claims->email, 'disabled');
 
-            // After the transaction: an account waiting for approval (just
-            // created, or earlier) is kept, linked and a member - only the
-            // sign-in is refused.
-            if ($this->users->status($user) === Statuses::users()::pending()) {
-                $this->fail('pending');
+                throw ValidationException::withMessages(['sso' => __('guardian::guardian.sso_failed_disabled')]);
             }
-        } catch (SsoLoginRefused $refused) {
-            // Recorded outside the transaction, so the rollback cannot erase it.
-            SsoLoginFailedActionEvent::dispatch($connection, $claims->email, $refused->reason);
 
-            throw ValidationException::withMessages(['sso' => __('guardian::guardian.sso_failed_'.$refused->reason)]);
+            try {
+                [$user, $method] = $this->signIn($connection, $claims);
+
+                // After the transaction: an account waiting for approval (just
+                // created, or earlier) is kept, linked and a member - only the
+                // sign-in is refused.
+                if ($this->users->status($user) === Statuses::users()::pending()) {
+                    $this->fail('pending');
+                }
+            } catch (SsoLoginRefused $refused) {
+                // Recorded outside the transaction, so the rollback cannot erase it.
+                SsoLoginFailedActionEvent::dispatch($connection, $claims->email, $refused->reason);
+
+                throw ValidationException::withMessages(['sso' => __('guardian::guardian.sso_failed_'.$refused->reason)]);
+            }
+        } catch (Throwable $exception) {
+            SsoLoginStartingFailedActionEvent::dispatch($exception, $connection);
+
+            throw $exception;
         }
 
         SsoLoginSucceededActionEvent::dispatch($user, $connection, $method);

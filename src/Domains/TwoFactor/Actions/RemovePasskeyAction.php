@@ -11,11 +11,13 @@ use RefactorCircus\Guardian\Domains\SecurityEvent\Enums\SecurityEventType;
 use RefactorCircus\Guardian\Domains\TwoFactor\Data\RemoveTwoFactorMethodData;
 use RefactorCircus\Guardian\Domains\TwoFactor\Events\PasskeyRemovedActionEvent;
 use RefactorCircus\Guardian\Domains\TwoFactor\Events\PasskeyRemovingActionEvent;
+use RefactorCircus\Guardian\Domains\TwoFactor\Events\PasskeyRemovingFailedActionEvent;
 use RefactorCircus\Guardian\Domains\TwoFactor\Models\PasskeyModel;
 use RefactorCircus\Guardian\Domains\TwoFactor\Passkeys\PasskeysAvailable;
 use RefactorCircus\Guardian\Domains\TwoFactor\Services\FactorRemoval;
 use RefactorCircus\Guardian\Domains\TwoFactor\Services\SecurityLog;
 use RefactorCircus\Keystone\Actions\Action;
+use Throwable;
 
 final class RemovePasskeyAction extends Action
 {
@@ -34,15 +36,21 @@ final class RemovePasskeyAction extends Action
     {
         PasskeyRemovingActionEvent::dispatch($passkey);
 
-        $this->available->ensure();
-        $this->removal->authorize($user, $passkey->id, $data);
+        try {
+            $this->available->ensure();
+            $this->removal->authorize($user, $passkey->id, $data);
 
-        DB::transaction(function () use ($user, $passkey): void {
-            $passkey->delete();
-            $this->removal->afterRemoving($user);
+            DB::transaction(function () use ($user, $passkey): void {
+                $passkey->delete();
+                $this->removal->afterRemoving($user);
 
-            $this->log->record(SecurityEventType::TwoFactorDisabled, $user, ['method' => 'passkey', 'factor_id' => $passkey->id]);
-        });
+                $this->log->record(SecurityEventType::TwoFactorDisabled, $user, ['method' => 'passkey', 'factor_id' => $passkey->id]);
+            });
+        } catch (Throwable $exception) {
+            PasskeyRemovingFailedActionEvent::dispatch($exception, $passkey);
+
+            throw $exception;
+        }
 
         PasskeyRemovedActionEvent::dispatch($passkey);
     }

@@ -8,9 +8,11 @@ use Illuminate\Support\Facades\DB;
 use RefactorCircus\Guardian\Domains\TwoFactor\Data\CreateTwoFactorPolicyData;
 use RefactorCircus\Guardian\Domains\TwoFactor\Events\TwoFactorPolicyCreatedActionEvent;
 use RefactorCircus\Guardian\Domains\TwoFactor\Events\TwoFactorPolicyCreatingActionEvent;
+use RefactorCircus\Guardian\Domains\TwoFactor\Events\TwoFactorPolicyCreatingFailedActionEvent;
 use RefactorCircus\Guardian\Domains\TwoFactor\Models\TwoFactorPolicyModel;
 use RefactorCircus\Guardian\Support\Scopes;
 use RefactorCircus\Keystone\Actions\Action;
+use Throwable;
 
 final class CreateTwoFactorPolicyAction extends Action
 {
@@ -24,16 +26,22 @@ final class CreateTwoFactorPolicyAction extends Action
     {
         TwoFactorPolicyCreatingActionEvent::dispatch($data);
 
-        $scope = $this->scopes->resolve($data->scopeType, $data->scopeId);
+        try {
+            $scope = $this->scopes->resolve($data->scopeType, $data->scopeId);
 
-        $policy = DB::transaction(fn (): TwoFactorPolicyModel => TwoFactorPolicyModel::query()->create([
-            'scope_type' => $scope?->getMorphClass(),
-            'scope_id' => Scopes::key($scope),
-            'role' => $data->role,
-            'required' => $data->required,
-            'methods' => $data->methods,
-            'grace_days' => $data->graceDays,
-        ]));
+            $policy = DB::transaction(fn (): TwoFactorPolicyModel => TwoFactorPolicyModel::query()->create([
+                'scope_type' => $scope?->getMorphClass(),
+                'scope_id' => Scopes::key($scope),
+                'role' => $data->role,
+                'required' => $data->required,
+                'methods' => $data->methods,
+                'grace_days' => $data->graceDays,
+            ]));
+        } catch (Throwable $exception) {
+            TwoFactorPolicyCreatingFailedActionEvent::dispatch($exception, $data);
+
+            throw $exception;
+        }
 
         TwoFactorPolicyCreatedActionEvent::dispatch($policy);
 

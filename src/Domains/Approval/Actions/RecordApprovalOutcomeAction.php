@@ -9,9 +9,11 @@ use RefactorCircus\Guardian\Domains\Approval\Data\RecordApprovalOutcomeData;
 use RefactorCircus\Guardian\Domains\Approval\Enums\ApprovalEventType;
 use RefactorCircus\Guardian\Domains\Approval\Events\ApprovalOutcomeRecordedActionEvent;
 use RefactorCircus\Guardian\Domains\Approval\Events\ApprovalOutcomeRecordingActionEvent;
+use RefactorCircus\Guardian\Domains\Approval\Events\ApprovalOutcomeRecordingFailedActionEvent;
 use RefactorCircus\Guardian\Domains\Approval\Models\ApprovalModel;
 use RefactorCircus\Guardian\Domains\Approval\Services\ApprovalTrail;
 use RefactorCircus\Keystone\Actions\Action;
+use Throwable;
 
 /**
  * Record what became of the work an approval let run, after it ran and
@@ -28,15 +30,21 @@ final class RecordApprovalOutcomeAction extends Action
     {
         ApprovalOutcomeRecordingActionEvent::dispatch($approval, $data);
 
-        DB::transaction(function () use ($approval, $data): void {
-            $approval->forceFill(['end_reason' => $data->outcome])->save();
+        try {
+            DB::transaction(function () use ($approval, $data): void {
+                $approval->forceFill(['end_reason' => $data->outcome])->save();
 
-            $this->trail->record(
-                $approval,
-                $data->completed() ? ApprovalEventType::Completed : ApprovalEventType::WorkFailed,
-                context: $data->error === null ? [] : ['error' => $data->error],
-            );
-        });
+                $this->trail->record(
+                    $approval,
+                    $data->completed() ? ApprovalEventType::Completed : ApprovalEventType::WorkFailed,
+                    context: $data->error === null ? [] : ['error' => $data->error],
+                );
+            });
+        } catch (Throwable $exception) {
+            ApprovalOutcomeRecordingFailedActionEvent::dispatch($exception, $approval, $data);
+
+            throw $exception;
+        }
 
         ApprovalOutcomeRecordedActionEvent::dispatch($approval);
 

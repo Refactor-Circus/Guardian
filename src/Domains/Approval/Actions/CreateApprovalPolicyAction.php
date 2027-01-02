@@ -9,10 +9,12 @@ use Illuminate\Validation\ValidationException;
 use RefactorCircus\Guardian\Domains\Approval\Data\CreateApprovalPolicyData;
 use RefactorCircus\Guardian\Domains\Approval\Events\ApprovalPolicyCreatedActionEvent;
 use RefactorCircus\Guardian\Domains\Approval\Events\ApprovalPolicyCreatingActionEvent;
+use RefactorCircus\Guardian\Domains\Approval\Events\ApprovalPolicyCreatingFailedActionEvent;
 use RefactorCircus\Guardian\Domains\Approval\Models\ApprovalPolicyModel;
 use RefactorCircus\Guardian\Domains\Approval\Services\ApprovalMethods;
 use RefactorCircus\Guardian\Support\Scopes;
 use RefactorCircus\Keystone\Actions\Action;
+use Throwable;
 
 final class CreateApprovalPolicyAction extends Action
 {
@@ -32,20 +34,26 @@ final class CreateApprovalPolicyAction extends Action
     {
         ApprovalPolicyCreatingActionEvent::dispatch($data);
 
-        if ($data->minMethod !== null && ! $this->methods->has($data->minMethod)) {
-            throw ValidationException::withMessages(['min_method' => __('guardian::guardian.approval_policy_unknown_method')]);
+        try {
+            if ($data->minMethod !== null && ! $this->methods->has($data->minMethod)) {
+                throw ValidationException::withMessages(['min_method' => __('guardian::guardian.approval_policy_unknown_method')]);
+            }
+
+            $scope = $this->scopes->resolve($data->scopeType, $data->scopeId);
+
+            $policy = DB::transaction(fn (): ApprovalPolicyModel => ApprovalPolicyModel::query()->create([
+                'action' => $data->action,
+                'scope_type' => $scope?->getMorphClass(),
+                'scope_id' => Scopes::key($scope),
+                'role' => $data->role,
+                'mode' => $data->mode,
+                'min_method' => $data->minMethod,
+            ]));
+        } catch (Throwable $exception) {
+            ApprovalPolicyCreatingFailedActionEvent::dispatch($exception, $data);
+
+            throw $exception;
         }
-
-        $scope = $this->scopes->resolve($data->scopeType, $data->scopeId);
-
-        $policy = DB::transaction(fn (): ApprovalPolicyModel => ApprovalPolicyModel::query()->create([
-            'action' => $data->action,
-            'scope_type' => $scope?->getMorphClass(),
-            'scope_id' => Scopes::key($scope),
-            'role' => $data->role,
-            'mode' => $data->mode,
-            'min_method' => $data->minMethod,
-        ]));
 
         ApprovalPolicyCreatedActionEvent::dispatch($policy);
 

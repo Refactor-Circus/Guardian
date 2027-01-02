@@ -12,12 +12,14 @@ use RefactorCircus\Guardian\Domains\OAuth\Data\UpdateOAuthClientData;
 use RefactorCircus\Guardian\Domains\OAuth\Enums\ClientRegistration;
 use RefactorCircus\Guardian\Domains\OAuth\Events\OAuthClientUpdatedActionEvent;
 use RefactorCircus\Guardian\Domains\OAuth\Events\OAuthClientUpdatingActionEvent;
+use RefactorCircus\Guardian\Domains\OAuth\Events\OAuthClientUpdatingFailedActionEvent;
 use RefactorCircus\Guardian\Domains\OAuth\Models\OAuthClientModel;
 use RefactorCircus\Guardian\Domains\OAuth\Passport\PassportClients;
 use RefactorCircus\Guardian\Domains\OAuth\Services\OAuthLog;
 use RefactorCircus\Guardian\Domains\SecurityEvent\Enums\SecurityEventType;
 use RefactorCircus\Keystone\Actions\Action;
 use RefactorCircus\Keystone\Data\Missing;
+use Throwable;
 
 final class UpdateOAuthClientAction extends Action
 {
@@ -38,34 +40,40 @@ final class UpdateOAuthClientAction extends Action
     {
         OAuthClientUpdatingActionEvent::dispatch($clientId, $data);
 
-        DB::transaction(function () use ($clientId, $data, $actor): void {
-            $client = $this->clients->find($clientId) ?? throw ValidationException::withMessages(['client' => __('guardian::guardian.oauth_unknown_client')]);
+        try {
+            DB::transaction(function () use ($clientId, $data, $actor): void {
+                $client = $this->clients->find($clientId) ?? throw ValidationException::withMessages(['client' => __('guardian::guardian.oauth_unknown_client')]);
 
-            if (! $data->name instanceof Missing || ! $data->redirectUris instanceof Missing) {
-                $this->clients->update(
-                    $clientId,
-                    $data->name instanceof Missing ? $client->name : $data->name,
-                    $data->redirectUris instanceof Missing ? $client->redirectUris : $data->redirectUris,
-                );
-            }
-
-            if (! $data->scopes instanceof Missing || ! $data->canIntrospect instanceof Missing) {
-                $profile = OAuthClientModel::query()->where('client_id', $clientId)->lockForUpdate()->first()
-                    ?? new OAuthClientModel(['client_id' => $clientId, 'scopes' => [], 'registration_method' => ClientRegistration::Adopted]);
-
-                if (! $data->scopes instanceof Missing) {
-                    $profile->scopes = $data->scopes;
+                if (! $data->name instanceof Missing || ! $data->redirectUris instanceof Missing) {
+                    $this->clients->update(
+                        $clientId,
+                        $data->name instanceof Missing ? $client->name : $data->name,
+                        $data->redirectUris instanceof Missing ? $client->redirectUris : $data->redirectUris,
+                    );
                 }
 
-                if (! $data->canIntrospect instanceof Missing) {
-                    $profile->can_introspect = $data->canIntrospect;
+                if (! $data->scopes instanceof Missing || ! $data->canIntrospect instanceof Missing) {
+                    $profile = OAuthClientModel::query()->where('client_id', $clientId)->lockForUpdate()->first()
+                        ?? new OAuthClientModel(['client_id' => $clientId, 'scopes' => [], 'registration_method' => ClientRegistration::Adopted]);
+
+                    if (! $data->scopes instanceof Missing) {
+                        $profile->scopes = $data->scopes;
+                    }
+
+                    if (! $data->canIntrospect instanceof Missing) {
+                        $profile->can_introspect = $data->canIntrospect;
+                    }
+
+                    $profile->save();
                 }
 
-                $profile->save();
-            }
+                $this->log->record(SecurityEventType::OAuthClientUpdated, null, ['client' => $clientId], $actor);
+            });
+        } catch (Throwable $exception) {
+            OAuthClientUpdatingFailedActionEvent::dispatch($exception, $clientId, $data);
 
-            $this->log->record(SecurityEventType::OAuthClientUpdated, null, ['client' => $clientId], $actor);
-        });
+            throw $exception;
+        }
 
         OAuthClientUpdatedActionEvent::dispatch($clientId);
 

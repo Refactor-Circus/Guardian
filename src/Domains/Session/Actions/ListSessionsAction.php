@@ -9,9 +9,11 @@ use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use RefactorCircus\Guardian\Domains\Session\Data\ListSessionsData;
 use RefactorCircus\Guardian\Domains\Session\Events\SessionsListedActionEvent;
 use RefactorCircus\Guardian\Domains\Session\Events\SessionsListingActionEvent;
+use RefactorCircus\Guardian\Domains\Session\Events\SessionsListingFailedActionEvent;
 use RefactorCircus\Guardian\Domains\Session\Models\SessionModel;
 use RefactorCircus\Guardian\Domains\TwoFactor\Support\UserKeys;
 use RefactorCircus\Keystone\Actions\Action;
+use Throwable;
 
 final class ListSessionsAction extends Action
 {
@@ -25,9 +27,15 @@ final class ListSessionsAction extends Action
     {
         SessionsListingActionEvent::dispatch($user, $filters);
 
-        $sessions = SessionModel::query()->activeFor(UserKeys::of($user))->with('device')
-            ->latest('last_active_at')->latest('id')
-            ->paginate($filters->perPage, ['*'], 'page', $filters->page);
+        try {
+            $sessions = SessionModel::query()->activeFor(UserKeys::of($user))->with('device')
+                ->latest('last_active_at')->latest('id')
+                ->paginate($filters->perPage, ['*'], 'page', $filters->page);
+        } catch (Throwable $exception) {
+            SessionsListingFailedActionEvent::dispatch($exception, $user, $filters);
+
+            throw $exception;
+        }
 
         SessionsListedActionEvent::dispatch($user, $filters);
 

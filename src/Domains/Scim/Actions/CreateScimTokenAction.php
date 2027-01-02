@@ -12,10 +12,12 @@ use RefactorCircus\Guardian\Domains\Scim\Data\CreateScimTokenData;
 use RefactorCircus\Guardian\Domains\Scim\Data\IssuedScimToken;
 use RefactorCircus\Guardian\Domains\Scim\Events\ScimTokenCreatedActionEvent;
 use RefactorCircus\Guardian\Domains\Scim\Events\ScimTokenCreatingActionEvent;
+use RefactorCircus\Guardian\Domains\Scim\Events\ScimTokenCreatingFailedActionEvent;
 use RefactorCircus\Guardian\Domains\Scim\Models\ScimTokenModel;
 use RefactorCircus\Guardian\Domains\Sso\Models\SsoConnectionModel;
 use RefactorCircus\Keystone\Actions\Action;
 use RefactorCircus\Roster\Domains\Organization\Models\OrganizationModel;
+use Throwable;
 
 final class CreateScimTokenAction extends Action
 {
@@ -37,18 +39,24 @@ final class CreateScimTokenAction extends Action
 
         ScimTokenCreatingActionEvent::dispatch($organization, $data);
 
-        $plain = 'scim_'.Str::random(48);
+        try {
+            $plain = 'scim_'.Str::random(48);
 
-        $token = DB::transaction(fn (): ScimTokenModel => ScimTokenModel::query()->create([
-            'organization_id' => $organization->getKey(),
-            'name' => $data->name,
-            'token_hash' => hash('sha256', $plain),
-            'sso_connection_id' => $connection?->getKey(),
-            'created_by' => $actor?->getKey(),
-            'expires_at' => $data->expiresInDays !== null ? now()->addDays($data->expiresInDays) : null,
-        ]));
+            $token = DB::transaction(fn (): ScimTokenModel => ScimTokenModel::query()->create([
+                'organization_id' => $organization->getKey(),
+                'name' => $data->name,
+                'token_hash' => hash('sha256', $plain),
+                'sso_connection_id' => $connection?->getKey(),
+                'created_by' => $actor?->getKey(),
+                'expires_at' => $data->expiresInDays !== null ? now()->addDays($data->expiresInDays) : null,
+            ]));
 
-        $token->load(['organization', 'ssoConnection']);
+            $token->load(['organization', 'ssoConnection']);
+        } catch (Throwable $exception) {
+            ScimTokenCreatingFailedActionEvent::dispatch($exception, $organization, $data);
+
+            throw $exception;
+        }
 
         ScimTokenCreatedActionEvent::dispatch($token);
 

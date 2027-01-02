@@ -9,12 +9,14 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Validation\ValidationException;
 use RefactorCircus\Guardian\Domains\TwoFactor\Data\SendChallengeCodeData;
 use RefactorCircus\Guardian\Domains\TwoFactor\Events\ChallengeCodeSendingActionEvent;
+use RefactorCircus\Guardian\Domains\TwoFactor\Events\ChallengeCodeSendingFailedActionEvent;
 use RefactorCircus\Guardian\Domains\TwoFactor\Events\ChallengeCodeSentActionEvent;
 use RefactorCircus\Guardian\Domains\TwoFactor\Exceptions\TwoFactorException;
 use RefactorCircus\Guardian\Domains\TwoFactor\Models\TwoFactorMethodModel;
 use RefactorCircus\Guardian\Domains\TwoFactor\Services\OneTimeCodes;
 use RefactorCircus\Guardian\Domains\TwoFactor\Support\UserKeys;
 use RefactorCircus\Keystone\Actions\Action;
+use Throwable;
 
 final class SendChallengeCodeAction extends Action
 {
@@ -30,14 +32,20 @@ final class SendChallengeCodeAction extends Action
     {
         ChallengeCodeSendingActionEvent::dispatch($user, $data->method);
 
-        if (! $this->codes->supports($data->method)) {
-            throw TwoFactorException::methodUnavailable($data->method);
+        try {
+            if (! $this->codes->supports($data->method)) {
+                throw TwoFactorException::methodUnavailable($data->method);
+            }
+
+            $method = TwoFactorMethodModel::query()->ownedBy(UserKeys::of($user))->confirmed()->where('type', $data->method)->oldest()->first()
+                ?? throw ValidationException::withMessages(['method' => __('guardian::guardian.two_factor_no_such_method')]);
+
+            $this->codes->send($user, $method);
+        } catch (Throwable $exception) {
+            ChallengeCodeSendingFailedActionEvent::dispatch($exception, $user, $data->method);
+
+            throw $exception;
         }
-
-        $method = TwoFactorMethodModel::query()->ownedBy(UserKeys::of($user))->confirmed()->where('type', $data->method)->oldest()->first()
-            ?? throw ValidationException::withMessages(['method' => __('guardian::guardian.two_factor_no_such_method')]);
-
-        $this->codes->send($user, $method);
 
         ChallengeCodeSentActionEvent::dispatch($user, $data->method);
     }

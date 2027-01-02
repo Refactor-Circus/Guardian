@@ -7,8 +7,10 @@ namespace RefactorCircus\Guardian\Domains\Sso\Actions;
 use Illuminate\Support\Facades\DB;
 use RefactorCircus\Guardian\Domains\Sso\Events\SsoConnectionDeletedActionEvent;
 use RefactorCircus\Guardian\Domains\Sso\Events\SsoConnectionDeletingActionEvent;
+use RefactorCircus\Guardian\Domains\Sso\Events\SsoConnectionDeletingFailedActionEvent;
 use RefactorCircus\Guardian\Domains\Sso\Models\SsoConnectionModel;
 use RefactorCircus\Keystone\Actions\Action;
+use Throwable;
 
 final class DeleteSsoConnectionAction extends Action
 {
@@ -19,7 +21,13 @@ final class DeleteSsoConnectionAction extends Action
     {
         SsoConnectionDeletingActionEvent::dispatch($connection);
 
-        DB::transaction(fn () => $connection->delete());
+        try {
+            DB::transaction(fn () => $connection->delete());
+        } catch (Throwable $exception) {
+            SsoConnectionDeletingFailedActionEvent::dispatch($exception, $connection);
+
+            throw $exception;
+        }
 
         SsoConnectionDeletedActionEvent::dispatch($connection);
     }

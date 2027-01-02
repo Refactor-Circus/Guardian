@@ -10,8 +10,10 @@ use RefactorCircus\Guardian\Domains\Sso\Concerns\SsoConnectionRules;
 use RefactorCircus\Guardian\Domains\Sso\Data\UpdateSsoConnectionData;
 use RefactorCircus\Guardian\Domains\Sso\Events\SsoConnectionUpdatedActionEvent;
 use RefactorCircus\Guardian\Domains\Sso\Events\SsoConnectionUpdatingActionEvent;
+use RefactorCircus\Guardian\Domains\Sso\Events\SsoConnectionUpdatingFailedActionEvent;
 use RefactorCircus\Guardian\Domains\Sso\Models\SsoConnectionModel;
 use RefactorCircus\Keystone\Actions\Action;
+use Throwable;
 
 final class UpdateSsoConnectionAction extends Action
 {
@@ -25,13 +27,21 @@ final class UpdateSsoConnectionAction extends Action
     {
         $settings = $this->settings($connection->protocol, $data, $connection->config);
 
-        SsoConnectionUpdatingActionEvent::dispatch($connection, $data);
+        $announced = [$connection, $data];
 
-        DB::transaction(fn () => $connection->update(
-            Arr::only($data->toArray(), ['name', 'slug', 'jit', 'enforced', 'enabled']) + ['config' => $settings],
-        ));
+        SsoConnectionUpdatingActionEvent::dispatch(...$announced);
 
-        $connection = $connection->refresh()->load('organization')->loadCount('identities');
+        try {
+            DB::transaction(fn () => $connection->update(
+                Arr::only($data->toArray(), ['name', 'slug', 'jit', 'enforced', 'enabled']) + ['config' => $settings],
+            ));
+
+            $connection = $connection->refresh()->load('organization')->loadCount('identities');
+        } catch (Throwable $exception) {
+            SsoConnectionUpdatingFailedActionEvent::dispatch($exception, ...$announced);
+
+            throw $exception;
+        }
 
         SsoConnectionUpdatedActionEvent::dispatch($connection);
 

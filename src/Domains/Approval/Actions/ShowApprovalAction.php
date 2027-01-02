@@ -6,9 +6,11 @@ namespace RefactorCircus\Guardian\Domains\Approval\Actions;
 
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use RefactorCircus\Guardian\Domains\Approval\Events\ApprovalShowingActionEvent;
+use RefactorCircus\Guardian\Domains\Approval\Events\ApprovalShowingFailedActionEvent;
 use RefactorCircus\Guardian\Domains\Approval\Events\ApprovalShownActionEvent;
 use RefactorCircus\Guardian\Domains\Approval\Models\ApprovalModel;
 use RefactorCircus\Keystone\Actions\Action;
+use Throwable;
 
 final class ShowApprovalAction extends Action
 {
@@ -19,7 +21,13 @@ final class ShowApprovalAction extends Action
     {
         ApprovalShowingActionEvent::dispatch($approval);
 
-        $approval->load(['events' => fn (HasMany $query): HasMany => $query->oldest()->oldest('id')]);
+        try {
+            $approval->load(['events' => fn (HasMany $query): HasMany => $query->oldest()->oldest('id')]);
+        } catch (Throwable $exception) {
+            ApprovalShowingFailedActionEvent::dispatch($exception, $approval);
+
+            throw $exception;
+        }
 
         ApprovalShownActionEvent::dispatch($approval);
 

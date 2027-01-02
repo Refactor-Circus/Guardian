@@ -8,9 +8,11 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use RefactorCircus\Guardian\Domains\Permission\Events\PermissionDeletedActionEvent;
 use RefactorCircus\Guardian\Domains\Permission\Events\PermissionDeletingActionEvent;
+use RefactorCircus\Guardian\Domains\Permission\Events\PermissionDeletingFailedActionEvent;
 use RefactorCircus\Guardian\Domains\Permission\Models\PermissionModel;
 use RefactorCircus\Guardian\Domains\Permission\Services\GuardianPermissions;
 use RefactorCircus\Keystone\Actions\Action;
+use Throwable;
 
 final class DeletePermissionAction extends Action
 {
@@ -26,12 +28,18 @@ final class DeletePermissionAction extends Action
 
         PermissionDeletingActionEvent::dispatch($permission);
 
-        DB::transaction(function () use ($permission): void {
-            $permission->roles()->detach();
-            $permission->delete();
-        });
+        try {
+            DB::transaction(function () use ($permission): void {
+                $permission->roles()->detach();
+                $permission->delete();
+            });
 
-        app(GuardianPermissions::class)->forgetEveryone();
+            app(GuardianPermissions::class)->forgetEveryone();
+        } catch (Throwable $exception) {
+            PermissionDeletingFailedActionEvent::dispatch($exception, $permission);
+
+            throw $exception;
+        }
 
         PermissionDeletedActionEvent::dispatch($permission);
     }

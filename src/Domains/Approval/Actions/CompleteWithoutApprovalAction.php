@@ -11,10 +11,12 @@ use RefactorCircus\Guardian\Domains\Approval\Enums\ApprovalEventType;
 use RefactorCircus\Guardian\Domains\Approval\Enums\ApprovalStatus;
 use RefactorCircus\Guardian\Domains\Approval\Events\ApprovalCompletedActionEvent;
 use RefactorCircus\Guardian\Domains\Approval\Events\ApprovalCompletingActionEvent;
+use RefactorCircus\Guardian\Domains\Approval\Events\ApprovalCompletingFailedActionEvent;
 use RefactorCircus\Guardian\Domains\Approval\Models\ApprovalModel;
 use RefactorCircus\Guardian\Domains\Approval\Services\ApprovalTrail;
 use RefactorCircus\Guardian\Domains\TwoFactor\Support\UserKeys;
 use RefactorCircus\Keystone\Actions\Action;
+use Throwable;
 
 /**
  * Run a protected action without its holder's approval, and say so
@@ -34,31 +36,37 @@ final class CompleteWithoutApprovalAction extends Action
     {
         ApprovalCompletingActionEvent::dispatch($data);
 
-        $approval = DB::transaction(function () use ($holder, $data, $actor): ApprovalModel {
-            $approval = ApprovalModel::query()->create([
-                'action' => $data->action,
-                'holder_id' => (string) UserKeys::of($holder),
-                'actor_id' => $actor === null ? null : (string) UserKeys::of($actor),
-                'status' => $data->status,
-                'binding' => $data->binding,
-                'title' => $data->title,
-                'summary' => $data->summary,
-                'expires_at' => now(),
-                'max_attempts' => 0,
-                'ended_at' => now(),
-                'end_reason' => $data->status->value,
-                'consent_id' => $data->consentId,
-            ]);
+        try {
+            $approval = DB::transaction(function () use ($holder, $data, $actor): ApprovalModel {
+                $approval = ApprovalModel::query()->create([
+                    'action' => $data->action,
+                    'holder_id' => (string) UserKeys::of($holder),
+                    'actor_id' => $actor === null ? null : (string) UserKeys::of($actor),
+                    'status' => $data->status,
+                    'binding' => $data->binding,
+                    'title' => $data->title,
+                    'summary' => $data->summary,
+                    'expires_at' => now(),
+                    'max_attempts' => 0,
+                    'ended_at' => now(),
+                    'end_reason' => $data->status->value,
+                    'consent_id' => $data->consentId,
+                ]);
 
-            $this->trail->record(
-                $approval,
-                $data->status === ApprovalStatus::Bypassed ? ApprovalEventType::Bypassed : ApprovalEventType::Skipped,
-                $actor ?? $holder,
-                array_filter(['consent_id' => $data->consentId, 'notice_version' => $data->noticeVersion]),
-            );
+                $this->trail->record(
+                    $approval,
+                    $data->status === ApprovalStatus::Bypassed ? ApprovalEventType::Bypassed : ApprovalEventType::Skipped,
+                    $actor ?? $holder,
+                    array_filter(['consent_id' => $data->consentId, 'notice_version' => $data->noticeVersion]),
+                );
 
-            return $approval;
-        });
+                return $approval;
+            });
+        } catch (Throwable $exception) {
+            ApprovalCompletingFailedActionEvent::dispatch($exception, $data);
+
+            throw $exception;
+        }
 
         ApprovalCompletedActionEvent::dispatch($approval);
 

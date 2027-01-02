@@ -11,9 +11,11 @@ use RefactorCircus\Guardian\Domains\Sso\Concerns\SsoConnectionRules;
 use RefactorCircus\Guardian\Domains\Sso\Data\CreateSsoConnectionData;
 use RefactorCircus\Guardian\Domains\Sso\Events\SsoConnectionCreatedActionEvent;
 use RefactorCircus\Guardian\Domains\Sso\Events\SsoConnectionCreatingActionEvent;
+use RefactorCircus\Guardian\Domains\Sso\Events\SsoConnectionCreatingFailedActionEvent;
 use RefactorCircus\Guardian\Domains\Sso\Models\SsoConnectionModel;
 use RefactorCircus\Keystone\Actions\Action;
 use RefactorCircus\Roster\Domains\Organization\Models\OrganizationModel;
+use Throwable;
 
 final class CreateSsoConnectionAction extends Action
 {
@@ -33,20 +35,26 @@ final class CreateSsoConnectionAction extends Action
 
         SsoConnectionCreatingActionEvent::dispatch($organization, $data);
 
-        $connection = DB::transaction(fn (): SsoConnectionModel => SsoConnectionModel::query()->create([
-            'organization_id' => $organization->getKey(),
-            'name' => $data->name,
-            'slug' => $data->slug !== null && $data->slug !== ''
-                ? $data->slug
-                : $this->uniqueSlug($organization->slug.'-'.$data->name, SsoConnectionModel::query()),
-            'protocol' => $protocol,
-            'config' => $settings,
-            'jit' => $data->jit,
-            'enforced' => $data->enforced,
-            'enabled' => $data->enabled,
-        ]));
+        try {
+            $connection = DB::transaction(fn (): SsoConnectionModel => SsoConnectionModel::query()->create([
+                'organization_id' => $organization->getKey(),
+                'name' => $data->name,
+                'slug' => $data->slug !== null && $data->slug !== ''
+                    ? $data->slug
+                    : $this->uniqueSlug($organization->slug.'-'.$data->name, SsoConnectionModel::query()),
+                'protocol' => $protocol,
+                'config' => $settings,
+                'jit' => $data->jit,
+                'enforced' => $data->enforced,
+                'enabled' => $data->enabled,
+            ]));
 
-        $connection->load('organization')->loadCount('identities');
+            $connection->load('organization')->loadCount('identities');
+        } catch (Throwable $exception) {
+            SsoConnectionCreatingFailedActionEvent::dispatch($exception, $organization, $data);
+
+            throw $exception;
+        }
 
         SsoConnectionCreatedActionEvent::dispatch($connection);
 

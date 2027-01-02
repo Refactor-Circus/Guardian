@@ -56,8 +56,9 @@ arch('every action is reachable from the HTTP API and MCP')
     ->expect(fn (): array => parityGaps())
     ->toBeEmpty();
 
-arch('every action dispatches a starting and a finished event')
-    ->expect(fn (): array => Arch::actionEventGaps(GUARDIAN_DOMAINS.'/*/Actions/*.php'))
+// ShowSecurityEventAction runs nothing between its two events that could fail.
+arch('every action dispatches a starting, a finished and a failed event')
+    ->expect(fn (): array => array_diff_key(Arch::actionEventGaps(GUARDIAN_DOMAINS.'/*/Actions/*.php', failed: true), ['ShowSecurityEventAction' => true]))
     ->toBeEmpty();
 
 arch('actions write inside a transaction')

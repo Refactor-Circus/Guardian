@@ -9,11 +9,13 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Validation\ValidationException;
 use RefactorCircus\Guardian\Domains\TwoFactor\Events\PasskeyChallengeStartedActionEvent;
 use RefactorCircus\Guardian\Domains\TwoFactor\Events\PasskeyChallengeStartingActionEvent;
+use RefactorCircus\Guardian\Domains\TwoFactor\Events\PasskeyChallengeStartingFailedActionEvent;
 use RefactorCircus\Guardian\Domains\TwoFactor\Models\PasskeyModel;
 use RefactorCircus\Guardian\Domains\TwoFactor\Passkeys\PasskeyCeremony;
 use RefactorCircus\Guardian\Domains\TwoFactor\Passkeys\PasskeysAvailable;
 use RefactorCircus\Guardian\Domains\TwoFactor\Support\UserKeys;
 use RefactorCircus\Keystone\Actions\Action;
+use Throwable;
 
 final class StartPasskeyChallengeAction extends Action
 {
@@ -32,15 +34,21 @@ final class StartPasskeyChallengeAction extends Action
     {
         PasskeyChallengeStartingActionEvent::dispatch($user);
 
-        $this->available->ensure();
+        try {
+            $this->available->ensure();
 
-        $passkeys = PasskeyModel::query()->ownedBy(UserKeys::of($user))->get();
+            $passkeys = PasskeyModel::query()->ownedBy(UserKeys::of($user))->get();
 
-        if ($passkeys->isEmpty()) {
-            throw ValidationException::withMessages(['method' => __('guardian::guardian.two_factor_no_such_method')]);
+            if ($passkeys->isEmpty()) {
+                throw ValidationException::withMessages(['method' => __('guardian::guardian.two_factor_no_such_method')]);
+            }
+
+            $options = $this->ceremony->assertionOptions($user, $passkeys);
+        } catch (Throwable $exception) {
+            PasskeyChallengeStartingFailedActionEvent::dispatch($exception, $user);
+
+            throw $exception;
         }
-
-        $options = $this->ceremony->assertionOptions($user, $passkeys);
 
         PasskeyChallengeStartedActionEvent::dispatch($user);
 

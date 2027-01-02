@@ -151,6 +151,24 @@ Guardian's abilities, defined in Keystone's `Abilities`:
 
 Routes: `guardian.roles.*`, `guardian.permissions.*`, `guardian.role-assignments.*` and `guardian.users.abilities.index` (`GET users/{user}/abilities?scope_type=&scope_id=`). A `system` permission or role cannot be deleted.
 
+## Failed actions and analytics
+
+Every action that fires an event when it starts and when it finishes also fires one when it fails: `...FailedActionEvent`, named after the starting event. It carries the exception first, then what the starting event carried, and the exception still reaches the caller. Failed events fire at once, not after a commit, since the action's own work was rolled back.
+
+```php
+use RefactorCircus\Guardian\Domains\Approval\Events\ApprovalPolicyCreatingFailedActionEvent;
+
+Event::listen(function (ApprovalPolicyCreatingFailedActionEvent $event): void {
+    report_to_ops($event->exception);
+});
+```
+
+An exception often cannot be serialized, so in a queued listener copy what you need from it first. Listen for every failure in the suite with `RefactorCircus\Keystone\Contracts\ActionFailedEvent`.
+
+With `keen.failures` on, [Keen](https://github.com/Refactor-Circus/Keen) records failed actions in the audit log too, without the message or the input.
+
+With [Spotlight](https://github.com/Refactor-Circus/Spotlight) installed, the events named in `guardian.spotlight.events` are tracked for signed-in users. Set `GUARDIAN_SPOTLIGHT_ENABLED=false`, or turn off the `guardian.spotlight` flag, to stop. Guardian does not require Spotlight.
+
 ## Security log
 
 Guardian records security events in its own table (`guardian_security_events`): sign-ins and failures, lockouts, suspicious sign-ins, sign-outs, password resets and changes, every two-factor, session, token and IP event. A failed sign-in's identifier is stored only as an HMAC; passwords, codes, secrets and tokens never are. Read it through `guardian.security-events.index` (filters `type`, `user`, `from`, `to`, by cursor) and `.show` with `guardian.security.view`; every signed-in user may read their own at `guardian.me.security-events.index`. `security_log.enabled` turns off recording Laravel's auth events; rows older than `security_log.retention_days` (90) are pruned by `php artisan model:prune`, which you should schedule.
@@ -345,6 +363,8 @@ Each of these can be turned on and off. With [Laravel Pennant](https://laravel.c
 | `guardian.scim` | `scim.enabled` | on | The SCIM 2.0 server |
 | `guardian.oauth-registration` | `oauth.registration.enabled` | off | Dynamic client registration |
 | `guardian.oauth-client-documents` | `oauth.client_metadata_documents.enabled` | off | Clients described by a metadata document at their own URL |
+| `guardian.keen` | `audit.enabled` | on | Keen recording this package's changes, and serving their history. One value for everyone |
+| `guardian.spotlight` | `spotlight.enabled` | on | Tracking this package's events with Spotlight, when it is installed |
 
 `Feature::for(null)->activate('guardian.api')` sets a flag for everyone, and `Feature::for($user)->activate(...)` for one user. Pennant's own `database` store keeps what it has already given each user, so there also call `Feature::activateForEveryone('guardian.api')`. With Pennant every route is registered and answers 404 while its flag is off. A flag says whether a feature exists; permissions still decide who may use it. `sso`, `scim`, `oauth-registration` and `oauth-client-documents` have one value for everyone, because their callers are not signed-in users: a value set for one user is ignored.
 

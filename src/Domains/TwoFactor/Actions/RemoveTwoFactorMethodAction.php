@@ -11,10 +11,12 @@ use RefactorCircus\Guardian\Domains\SecurityEvent\Enums\SecurityEventType;
 use RefactorCircus\Guardian\Domains\TwoFactor\Data\RemoveTwoFactorMethodData;
 use RefactorCircus\Guardian\Domains\TwoFactor\Events\TwoFactorMethodRemovedActionEvent;
 use RefactorCircus\Guardian\Domains\TwoFactor\Events\TwoFactorMethodRemovingActionEvent;
+use RefactorCircus\Guardian\Domains\TwoFactor\Events\TwoFactorMethodRemovingFailedActionEvent;
 use RefactorCircus\Guardian\Domains\TwoFactor\Models\TwoFactorMethodModel;
 use RefactorCircus\Guardian\Domains\TwoFactor\Services\FactorRemoval;
 use RefactorCircus\Guardian\Domains\TwoFactor\Services\SecurityLog;
 use RefactorCircus\Keystone\Actions\Action;
+use Throwable;
 
 final class RemoveTwoFactorMethodAction extends Action
 {
@@ -33,21 +35,27 @@ final class RemoveTwoFactorMethodAction extends Action
     {
         TwoFactorMethodRemovingActionEvent::dispatch($method);
 
-        $confirmed = $method->confirmed();
-
-        if ($confirmed) {
-            $this->removal->authorize($user, (string) $method->id, $data);
-        }
-
-        DB::transaction(function () use ($user, $method, $confirmed): void {
-            $method->delete();
+        try {
+            $confirmed = $method->confirmed();
 
             if ($confirmed) {
-                $this->removal->afterRemoving($user);
-
-                $this->log->record(SecurityEventType::TwoFactorDisabled, $user, ['method' => $method->type->value, 'factor_id' => $method->id]);
+                $this->removal->authorize($user, (string) $method->id, $data);
             }
-        });
+
+            DB::transaction(function () use ($user, $method, $confirmed): void {
+                $method->delete();
+
+                if ($confirmed) {
+                    $this->removal->afterRemoving($user);
+
+                    $this->log->record(SecurityEventType::TwoFactorDisabled, $user, ['method' => $method->type->value, 'factor_id' => $method->id]);
+                }
+            });
+        } catch (Throwable $exception) {
+            TwoFactorMethodRemovingFailedActionEvent::dispatch($exception, $method);
+
+            throw $exception;
+        }
 
         TwoFactorMethodRemovedActionEvent::dispatch($method);
     }

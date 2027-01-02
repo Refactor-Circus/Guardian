@@ -9,8 +9,10 @@ use RefactorCircus\Guardian\Domains\Sso\Concerns\ResolvesOrganizations;
 use RefactorCircus\Guardian\Domains\Sso\Data\ListSsoConnectionsData;
 use RefactorCircus\Guardian\Domains\Sso\Events\SsoConnectionsListedActionEvent;
 use RefactorCircus\Guardian\Domains\Sso\Events\SsoConnectionsListingActionEvent;
+use RefactorCircus\Guardian\Domains\Sso\Events\SsoConnectionsListingFailedActionEvent;
 use RefactorCircus\Guardian\Domains\Sso\Models\SsoConnectionModel;
 use RefactorCircus\Keystone\Actions\Action;
+use Throwable;
 
 final class ListSsoConnectionsAction extends Action
 {
@@ -23,14 +25,20 @@ final class ListSsoConnectionsAction extends Action
     {
         SsoConnectionsListingActionEvent::dispatch($filters);
 
-        $query = SsoConnectionModel::query()->with('organization')->withCount('identities');
-        $organization = $this->organizationFrom($filters->organization);
+        try {
+            $query = SsoConnectionModel::query()->with('organization')->withCount('identities');
+            $organization = $this->organizationFrom($filters->organization);
 
-        if ($organization !== null) {
-            $query->where('organization_id', $organization->getKey());
+            if ($organization !== null) {
+                $query->where('organization_id', $organization->getKey());
+            }
+
+            $connections = $query->orderBy('name')->orderBy('id')->paginate($filters->perPage, ['*'], 'page', $filters->page);
+        } catch (Throwable $exception) {
+            SsoConnectionsListingFailedActionEvent::dispatch($exception, $filters);
+
+            throw $exception;
         }
-
-        $connections = $query->orderBy('name')->orderBy('id')->paginate($filters->perPage, ['*'], 'page', $filters->page);
 
         SsoConnectionsListedActionEvent::dispatch($filters);
 

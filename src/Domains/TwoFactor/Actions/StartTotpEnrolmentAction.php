@@ -12,11 +12,13 @@ use RefactorCircus\Guardian\Domains\TwoFactor\Data\TotpEnrolment;
 use RefactorCircus\Guardian\Domains\TwoFactor\Enums\TwoFactorMethodType;
 use RefactorCircus\Guardian\Domains\TwoFactor\Events\TotpEnrolmentStartedActionEvent;
 use RefactorCircus\Guardian\Domains\TwoFactor\Events\TotpEnrolmentStartingActionEvent;
+use RefactorCircus\Guardian\Domains\TwoFactor\Events\TotpEnrolmentStartingFailedActionEvent;
 use RefactorCircus\Guardian\Domains\TwoFactor\Models\TwoFactorMethodModel;
 use RefactorCircus\Guardian\Domains\TwoFactor\Services\Totp;
 use RefactorCircus\Guardian\Domains\TwoFactor\Support\UserKeys;
 use RefactorCircus\Guardian\Support\Users;
 use RefactorCircus\Keystone\Actions\Action;
+use Throwable;
 
 final class StartTotpEnrolmentAction extends Action
 {
@@ -34,19 +36,25 @@ final class StartTotpEnrolmentAction extends Action
     {
         TotpEnrolmentStartingActionEvent::dispatch($user);
 
-        $secret = $this->totp->generateSecret();
-        $key = UserKeys::of($user);
+        try {
+            $secret = $this->totp->generateSecret();
+            $key = UserKeys::of($user);
 
-        $method = DB::transaction(function () use ($key, $secret, $data): TwoFactorMethodModel {
-            TwoFactorMethodModel::query()->ownedBy($key)->where('type', TwoFactorMethodType::Totp->value)->whereNull('confirmed_at')->get()->each->delete();
+            $method = DB::transaction(function () use ($key, $secret, $data): TwoFactorMethodModel {
+                TwoFactorMethodModel::query()->ownedBy($key)->where('type', TwoFactorMethodType::Totp->value)->whereNull('confirmed_at')->get()->each->delete();
 
-            return TwoFactorMethodModel::query()->create([
-                'user_id' => $key,
-                'type' => TwoFactorMethodType::Totp,
-                'secret' => $secret,
-                'label' => $data->label,
-            ]);
-        });
+                return TwoFactorMethodModel::query()->create([
+                    'user_id' => $key,
+                    'type' => TwoFactorMethodType::Totp,
+                    'secret' => $secret,
+                    'label' => $data->label,
+                ]);
+            });
+        } catch (Throwable $exception) {
+            TotpEnrolmentStartingFailedActionEvent::dispatch($exception, $user);
+
+            throw $exception;
+        }
 
         TotpEnrolmentStartedActionEvent::dispatch($method);
 

@@ -10,12 +10,14 @@ use Illuminate\Support\Facades\DB;
 use RefactorCircus\Guardian\Domains\SecurityEvent\Enums\SecurityEventType;
 use RefactorCircus\Guardian\Domains\TwoFactor\Events\RecoveryCodesRegeneratedActionEvent;
 use RefactorCircus\Guardian\Domains\TwoFactor\Events\RecoveryCodesRegeneratingActionEvent;
+use RefactorCircus\Guardian\Domains\TwoFactor\Events\RecoveryCodesRegeneratingFailedActionEvent;
 use RefactorCircus\Guardian\Domains\TwoFactor\Exceptions\TwoFactorException;
 use RefactorCircus\Guardian\Domains\TwoFactor\Services\Factors;
 use RefactorCircus\Guardian\Domains\TwoFactor\Services\RecoveryCodes;
 use RefactorCircus\Guardian\Domains\TwoFactor\Services\SecurityLog;
 use RefactorCircus\Guardian\Domains\TwoFactor\Support\UserKeys;
 use RefactorCircus\Keystone\Actions\Action;
+use Throwable;
 
 final class RegenerateRecoveryCodesAction extends Action
 {
@@ -35,17 +37,23 @@ final class RegenerateRecoveryCodesAction extends Action
     {
         RecoveryCodesRegeneratingActionEvent::dispatch($user);
 
-        if (! $this->factors->has($user)) {
-            throw new TwoFactorException(__('guardian::guardian.two_factor_not_enabled'), 'two_factor_not_enabled');
+        try {
+            if (! $this->factors->has($user)) {
+                throw new TwoFactorException(__('guardian::guardian.two_factor_not_enabled'), 'two_factor_not_enabled');
+            }
+
+            $codes = DB::transaction(function () use ($user): array {
+                $codes = $this->recoveryCodes->replace(UserKeys::of($user));
+
+                $this->log->record(SecurityEventType::TwoFactorRecoveryCodesRegenerated, $user);
+
+                return $codes;
+            });
+        } catch (Throwable $exception) {
+            RecoveryCodesRegeneratingFailedActionEvent::dispatch($exception, $user);
+
+            throw $exception;
         }
-
-        $codes = DB::transaction(function () use ($user): array {
-            $codes = $this->recoveryCodes->replace(UserKeys::of($user));
-
-            $this->log->record(SecurityEventType::TwoFactorRecoveryCodesRegenerated, $user);
-
-            return $codes;
-        });
 
         RecoveryCodesRegeneratedActionEvent::dispatch($user);
 

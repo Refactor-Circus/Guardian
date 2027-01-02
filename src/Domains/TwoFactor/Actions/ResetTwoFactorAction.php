@@ -10,12 +10,14 @@ use Illuminate\Support\Facades\DB;
 use RefactorCircus\Guardian\Domains\SecurityEvent\Enums\SecurityEventType;
 use RefactorCircus\Guardian\Domains\TwoFactor\Events\TwoFactorResetActionEvent;
 use RefactorCircus\Guardian\Domains\TwoFactor\Events\TwoFactorResettingActionEvent;
+use RefactorCircus\Guardian\Domains\TwoFactor\Events\TwoFactorResettingFailedActionEvent;
 use RefactorCircus\Guardian\Domains\TwoFactor\Models\PasskeyModel;
 use RefactorCircus\Guardian\Domains\TwoFactor\Models\TwoFactorMethodModel;
 use RefactorCircus\Guardian\Domains\TwoFactor\Services\RecoveryCodes;
 use RefactorCircus\Guardian\Domains\TwoFactor\Services\SecurityLog;
 use RefactorCircus\Guardian\Domains\TwoFactor\Support\UserKeys;
 use RefactorCircus\Keystone\Actions\Action;
+use Throwable;
 
 final class ResetTwoFactorAction extends Action
 {
@@ -33,15 +35,21 @@ final class ResetTwoFactorAction extends Action
     {
         TwoFactorResettingActionEvent::dispatch($user);
 
-        $key = UserKeys::of($user);
+        try {
+            $key = UserKeys::of($user);
 
-        DB::transaction(function () use ($user, $key, $actor): void {
-            TwoFactorMethodModel::query()->ownedBy($key)->get()->each->delete();
-            PasskeyModel::query()->ownedBy($key)->get()->each->delete();
-            $this->recoveryCodes->forget($key);
+            DB::transaction(function () use ($user, $key, $actor): void {
+                TwoFactorMethodModel::query()->ownedBy($key)->get()->each->delete();
+                PasskeyModel::query()->ownedBy($key)->get()->each->delete();
+                $this->recoveryCodes->forget($key);
 
-            $this->log->record(SecurityEventType::TwoFactorDisabled, $user, ['reset' => true, 'reset_by' => $actor?->getKey() === null ? null : (string) $actor->getKey()]);
-        });
+                $this->log->record(SecurityEventType::TwoFactorDisabled, $user, ['reset' => true, 'reset_by' => $actor?->getKey() === null ? null : (string) $actor->getKey()]);
+            });
+        } catch (Throwable $exception) {
+            TwoFactorResettingFailedActionEvent::dispatch($exception, $user);
+
+            throw $exception;
+        }
 
         TwoFactorResetActionEvent::dispatch($user);
     }

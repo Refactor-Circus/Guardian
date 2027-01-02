@@ -2,6 +2,14 @@
 
 declare(strict_types=1);
 
+use RefactorCircus\Guardian\Domains\Approval\Events\ApprovalApprovedActionEvent;
+use RefactorCircus\Guardian\Domains\Approval\Events\ApprovalCancelledActionEvent;
+use RefactorCircus\Guardian\Domains\Approval\Events\ApprovalDeniedActionEvent;
+use RefactorCircus\Guardian\Domains\Approval\Events\ApprovalPolicyCreatedActionEvent;
+use RefactorCircus\Guardian\Domains\Approval\Events\ApprovalPolicyDeletedActionEvent;
+use RefactorCircus\Guardian\Domains\Approval\Events\ApprovalRequestedActionEvent;
+use RefactorCircus\Guardian\Domains\Approval\Events\DestinationRemovedActionEvent;
+use RefactorCircus\Guardian\Domains\Approval\Events\DestinationVerifiedActionEvent;
 use RefactorCircus\Guardian\Domains\Approval\Models\ApprovalCodeModel;
 use RefactorCircus\Guardian\Domains\Approval\Models\ApprovalConsentModel;
 use RefactorCircus\Guardian\Domains\Approval\Models\ApprovalEventModel;
@@ -12,20 +20,37 @@ use RefactorCircus\Guardian\Domains\Approval\Policies\ApprovalConsentPolicy;
 use RefactorCircus\Guardian\Domains\Approval\Policies\ApprovalPolicy;
 use RefactorCircus\Guardian\Domains\Approval\Policies\ApprovalPolicyPolicy;
 use RefactorCircus\Guardian\Domains\Approval\Policies\VerifiedDestinationPolicy;
+use RefactorCircus\Guardian\Domains\LoginProtection\Events\IpRuleCreatedActionEvent;
+use RefactorCircus\Guardian\Domains\LoginProtection\Events\IpRuleDeletedActionEvent;
+use RefactorCircus\Guardian\Domains\LoginProtection\Events\LockoutClearedActionEvent;
 use RefactorCircus\Guardian\Domains\LoginProtection\Models\IpRuleModel;
 use RefactorCircus\Guardian\Domains\LoginProtection\Policies\IpRulePolicy;
+use RefactorCircus\Guardian\Domains\OAuth\Events\OAuthClientCreatedActionEvent;
+use RefactorCircus\Guardian\Domains\OAuth\Events\OAuthClientRevokedActionEvent;
+use RefactorCircus\Guardian\Domains\OAuth\Events\OAuthClientUpdatedActionEvent;
+use RefactorCircus\Guardian\Domains\OAuth\Events\OAuthGrantRevokedActionEvent;
 use RefactorCircus\Guardian\Domains\OAuth\Models\OAuthClientModel;
 use RefactorCircus\Guardian\Domains\OAuth\Models\OAuthGrantModel;
 use RefactorCircus\Guardian\Domains\OAuth\Policies\OAuthClientPolicy;
 use RefactorCircus\Guardian\Domains\OAuth\Policies\OAuthGrantPolicy;
 use RefactorCircus\Guardian\Domains\Password\Models\PasswordHistoryModel;
 use RefactorCircus\Guardian\Domains\Password\Policies\PasswordHistoryPolicy;
+use RefactorCircus\Guardian\Domains\Permission\Events\PermissionCreatedActionEvent;
+use RefactorCircus\Guardian\Domains\Permission\Events\PermissionDeletedActionEvent;
+use RefactorCircus\Guardian\Domains\Permission\Events\PermissionUpdatedActionEvent;
 use RefactorCircus\Guardian\Domains\Permission\Models\PermissionModel;
 use RefactorCircus\Guardian\Domains\Permission\Policies\PermissionPolicy;
+use RefactorCircus\Guardian\Domains\Role\Events\RoleAssignedActionEvent;
+use RefactorCircus\Guardian\Domains\Role\Events\RoleCreatedActionEvent;
+use RefactorCircus\Guardian\Domains\Role\Events\RoleDeletedActionEvent;
+use RefactorCircus\Guardian\Domains\Role\Events\RoleRevokedActionEvent;
+use RefactorCircus\Guardian\Domains\Role\Events\RoleUpdatedActionEvent;
 use RefactorCircus\Guardian\Domains\Role\Models\RoleAssignmentModel;
 use RefactorCircus\Guardian\Domains\Role\Models\RoleModel;
 use RefactorCircus\Guardian\Domains\Role\Policies\RoleAssignmentPolicy;
 use RefactorCircus\Guardian\Domains\Role\Policies\RolePolicy;
+use RefactorCircus\Guardian\Domains\Scim\Events\ScimTokenCreatedActionEvent;
+use RefactorCircus\Guardian\Domains\Scim\Events\ScimTokenRevokedActionEvent;
 use RefactorCircus\Guardian\Domains\Scim\Models\ScimGroupModel;
 use RefactorCircus\Guardian\Domains\Scim\Models\ScimTokenModel;
 use RefactorCircus\Guardian\Domains\Scim\Models\ScimUserModel;
@@ -34,13 +59,35 @@ use RefactorCircus\Guardian\Domains\Scim\Policies\ScimTokenPolicy;
 use RefactorCircus\Guardian\Domains\Scim\Policies\ScimUserPolicy;
 use RefactorCircus\Guardian\Domains\SecurityEvent\Models\SecurityEventModel;
 use RefactorCircus\Guardian\Domains\SecurityEvent\Policies\SecurityEventPolicy;
+use RefactorCircus\Guardian\Domains\Session\Events\DeviceForgottenActionEvent;
+use RefactorCircus\Guardian\Domains\Session\Events\OtherSessionsRevokedActionEvent;
+use RefactorCircus\Guardian\Domains\Session\Events\SessionRevokedActionEvent;
+use RefactorCircus\Guardian\Domains\Session\Events\UserSessionsRevokedActionEvent;
 use RefactorCircus\Guardian\Domains\Session\Models\DeviceModel;
 use RefactorCircus\Guardian\Domains\Session\Models\SessionModel;
 use RefactorCircus\Guardian\Domains\Session\Policies\SessionPolicy;
+use RefactorCircus\Guardian\Domains\Sso\Events\SsoConnectionCreatedActionEvent;
+use RefactorCircus\Guardian\Domains\Sso\Events\SsoConnectionDeletedActionEvent;
+use RefactorCircus\Guardian\Domains\Sso\Events\SsoConnectionUpdatedActionEvent;
+use RefactorCircus\Guardian\Domains\Sso\Events\SsoIdentityLinkedActionEvent;
+use RefactorCircus\Guardian\Domains\Sso\Events\SsoIdentityUnlinkedActionEvent;
 use RefactorCircus\Guardian\Domains\Sso\Models\SsoConnectionModel;
 use RefactorCircus\Guardian\Domains\Sso\Models\SsoIdentityModel;
 use RefactorCircus\Guardian\Domains\Sso\Policies\SsoConnectionPolicy;
 use RefactorCircus\Guardian\Domains\Sso\Policies\SsoIdentityPolicy;
+use RefactorCircus\Guardian\Domains\Token\Events\TokenIssuedActionEvent;
+use RefactorCircus\Guardian\Domains\Token\Events\TokenRevokedActionEvent;
+use RefactorCircus\Guardian\Domains\Token\Events\UserTokensRevokedActionEvent;
+use RefactorCircus\Guardian\Domains\TwoFactor\Events\OneTimeCodeConfirmedActionEvent;
+use RefactorCircus\Guardian\Domains\TwoFactor\Events\PasskeyRegisteredActionEvent;
+use RefactorCircus\Guardian\Domains\TwoFactor\Events\PasskeyRemovedActionEvent;
+use RefactorCircus\Guardian\Domains\TwoFactor\Events\RecoveryCodesRegeneratedActionEvent;
+use RefactorCircus\Guardian\Domains\TwoFactor\Events\TotpConfirmedActionEvent;
+use RefactorCircus\Guardian\Domains\TwoFactor\Events\TwoFactorMethodRemovedActionEvent;
+use RefactorCircus\Guardian\Domains\TwoFactor\Events\TwoFactorPolicyCreatedActionEvent;
+use RefactorCircus\Guardian\Domains\TwoFactor\Events\TwoFactorPolicyDeletedActionEvent;
+use RefactorCircus\Guardian\Domains\TwoFactor\Events\TwoFactorPolicyUpdatedActionEvent;
+use RefactorCircus\Guardian\Domains\TwoFactor\Events\TwoFactorResetActionEvent;
 use RefactorCircus\Guardian\Domains\TwoFactor\Models\OneTimeCodeModel;
 use RefactorCircus\Guardian\Domains\TwoFactor\Models\PasskeyModel;
 use RefactorCircus\Guardian\Domains\TwoFactor\Models\RecoveryCodeModel;
@@ -918,10 +965,86 @@ return [
     | Keen's own API. Keep an authentication middleware in
     | `routes.middleware`.
     |
+    | With Laravel Pennant, `audit.enabled` is only the starting value of the
+    | `guardian.keen` flag, which then decides, for everyone.
+    |
     */
 
     'audit' => [
         'enabled' => filter_var(env('GUARDIAN_AUDIT_ENABLED', true), FILTER_VALIDATE_BOOLEAN),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Spotlight
+    |--------------------------------------------------------------------------
+    |
+    | refactor-circus/spotlight, the suite's analytics, tracks these events
+    | for signed-in users when it is installed. Without it, nothing reads
+    | this section.
+    |
+    | enabled: On by default (GUARDIAN_SPOTLIGHT_ENABLED). With Laravel Pennant
+    |          this is only the starting value of `guardian.spotlight`.
+    | events:  The events to track, by class, and the name of each in your
+    |          analytics. Each stores the keys of its models and its enums,
+    |          numbers and booleans, never text. Remove a line to stop
+    |          tracking it, or add any other event of Guardian's, such as a
+    |          failed one (`...FailedActionEvent`). `spotlight.events` in
+    |          Spotlight's own config wins over this list.
+    |
+    */
+
+    'spotlight' => [
+        'enabled' => filter_var(env('GUARDIAN_SPOTLIGHT_ENABLED', true), FILTER_VALIDATE_BOOLEAN),
+        'events' => [
+            ApprovalRequestedActionEvent::class => 'Approval Requested',
+            ApprovalApprovedActionEvent::class => 'Approval Approved',
+            ApprovalDeniedActionEvent::class => 'Approval Denied',
+            ApprovalCancelledActionEvent::class => 'Approval Cancelled',
+            ApprovalPolicyCreatedActionEvent::class => 'Approval Policy Created',
+            ApprovalPolicyDeletedActionEvent::class => 'Approval Policy Deleted',
+            DestinationVerifiedActionEvent::class => 'Two Factor Destination Verified',
+            DestinationRemovedActionEvent::class => 'Two Factor Destination Removed',
+            IpRuleCreatedActionEvent::class => 'IP Rule Created',
+            IpRuleDeletedActionEvent::class => 'IP Rule Deleted',
+            LockoutClearedActionEvent::class => 'Lockout Cleared',
+            OAuthClientCreatedActionEvent::class => 'OAuth Client Created',
+            OAuthClientUpdatedActionEvent::class => 'OAuth Client Updated',
+            OAuthClientRevokedActionEvent::class => 'OAuth Client Revoked',
+            OAuthGrantRevokedActionEvent::class => 'OAuth Grant Revoked',
+            PermissionCreatedActionEvent::class => 'Permission Created',
+            PermissionUpdatedActionEvent::class => 'Permission Updated',
+            PermissionDeletedActionEvent::class => 'Permission Deleted',
+            RoleCreatedActionEvent::class => 'Role Created',
+            RoleUpdatedActionEvent::class => 'Role Updated',
+            RoleDeletedActionEvent::class => 'Role Deleted',
+            RoleAssignedActionEvent::class => 'Role Assigned',
+            RoleRevokedActionEvent::class => 'Role Revoked',
+            ScimTokenCreatedActionEvent::class => 'SCIM Token Created',
+            ScimTokenRevokedActionEvent::class => 'SCIM Token Revoked',
+            SessionRevokedActionEvent::class => 'Session Revoked',
+            OtherSessionsRevokedActionEvent::class => 'Other Sessions Revoked',
+            UserSessionsRevokedActionEvent::class => 'User Sessions Revoked',
+            DeviceForgottenActionEvent::class => 'Device Forgotten',
+            SsoConnectionCreatedActionEvent::class => 'SSO Connection Created',
+            SsoConnectionUpdatedActionEvent::class => 'SSO Connection Updated',
+            SsoConnectionDeletedActionEvent::class => 'SSO Connection Deleted',
+            SsoIdentityLinkedActionEvent::class => 'SSO Identity Linked',
+            SsoIdentityUnlinkedActionEvent::class => 'SSO Identity Unlinked',
+            TokenIssuedActionEvent::class => 'Token Issued',
+            TokenRevokedActionEvent::class => 'Token Revoked',
+            UserTokensRevokedActionEvent::class => 'User Tokens Revoked',
+            OneTimeCodeConfirmedActionEvent::class => 'One Time Code Confirmed',
+            TotpConfirmedActionEvent::class => 'Authenticator App Confirmed',
+            PasskeyRegisteredActionEvent::class => 'Passkey Registered',
+            PasskeyRemovedActionEvent::class => 'Passkey Removed',
+            RecoveryCodesRegeneratedActionEvent::class => 'Recovery Codes Regenerated',
+            TwoFactorMethodRemovedActionEvent::class => 'Two Factor Method Removed',
+            TwoFactorPolicyCreatedActionEvent::class => 'Two Factor Policy Created',
+            TwoFactorPolicyUpdatedActionEvent::class => 'Two Factor Policy Updated',
+            TwoFactorPolicyDeletedActionEvent::class => 'Two Factor Policy Deleted',
+            TwoFactorResetActionEvent::class => 'Two Factor Reset',
+        ],
     ],
 
     /*

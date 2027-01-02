@@ -12,11 +12,13 @@ use RefactorCircus\Guardian\Domains\Role\Concerns\GuardsEscalation;
 use RefactorCircus\Guardian\Domains\Role\Data\AssignRoleData;
 use RefactorCircus\Guardian\Domains\Role\Events\RoleAssignedActionEvent;
 use RefactorCircus\Guardian\Domains\Role\Events\RoleAssigningActionEvent;
+use RefactorCircus\Guardian\Domains\Role\Events\RoleAssigningFailedActionEvent;
 use RefactorCircus\Guardian\Domains\Role\Models\RoleAssignmentModel;
 use RefactorCircus\Guardian\Domains\Role\Support\RoleFinder;
 use RefactorCircus\Guardian\Support\Scopes;
 use RefactorCircus\Guardian\Support\Users;
 use RefactorCircus\Keystone\Actions\Action;
+use Throwable;
 
 final class AssignRoleAction extends Action
 {
@@ -64,9 +66,15 @@ final class AssignRoleAction extends Action
 
         RoleAssigningActionEvent::dispatch($data);
 
-        $assignment = DB::transaction(fn (): RoleAssignmentModel => RoleAssignmentModel::query()->create($attributes));
+        try {
+            $assignment = DB::transaction(fn (): RoleAssignmentModel => RoleAssignmentModel::query()->create($attributes));
 
-        $assignment->load('role');
+            $assignment->load('role');
+        } catch (Throwable $exception) {
+            RoleAssigningFailedActionEvent::dispatch($exception, $data);
+
+            throw $exception;
+        }
 
         RoleAssignedActionEvent::dispatch($assignment);
 

@@ -10,8 +10,10 @@ use RefactorCircus\Guardian\Domains\Approval\Data\ListMyApprovalsData;
 use RefactorCircus\Guardian\Domains\Approval\Enums\ApprovalStatus;
 use RefactorCircus\Guardian\Domains\Approval\Events\MyApprovalsListedActionEvent;
 use RefactorCircus\Guardian\Domains\Approval\Events\MyApprovalsListingActionEvent;
+use RefactorCircus\Guardian\Domains\Approval\Events\MyApprovalsListingFailedActionEvent;
 use RefactorCircus\Guardian\Domains\Approval\Models\ApprovalModel;
 use RefactorCircus\Keystone\Actions\Action;
+use Throwable;
 
 final class ListMyApprovalsAction extends Action
 {
@@ -25,10 +27,16 @@ final class ListMyApprovalsAction extends Action
     {
         MyApprovalsListingActionEvent::dispatch($filters);
 
-        $approvals = ApprovalModel::query()->heldBy($holder)
-            ->when($filters->status, fn (Builder $query, ApprovalStatus $status): Builder => $query->where('status', $status->value))
-            ->latest()->latest('id')
-            ->paginate($filters->perPage, ['*'], 'page', $filters->page);
+        try {
+            $approvals = ApprovalModel::query()->heldBy($holder)
+                ->when($filters->status, fn (Builder $query, ApprovalStatus $status): Builder => $query->where('status', $status->value))
+                ->latest()->latest('id')
+                ->paginate($filters->perPage, ['*'], 'page', $filters->page);
+        } catch (Throwable $exception) {
+            MyApprovalsListingFailedActionEvent::dispatch($exception, $filters);
+
+            throw $exception;
+        }
 
         MyApprovalsListedActionEvent::dispatch($filters);
 

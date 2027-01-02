@@ -9,9 +9,11 @@ use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use RefactorCircus\Guardian\Domains\Session\Data\ListDevicesData;
 use RefactorCircus\Guardian\Domains\Session\Events\DevicesListedActionEvent;
 use RefactorCircus\Guardian\Domains\Session\Events\DevicesListingActionEvent;
+use RefactorCircus\Guardian\Domains\Session\Events\DevicesListingFailedActionEvent;
 use RefactorCircus\Guardian\Domains\Session\Models\DeviceModel;
 use RefactorCircus\Guardian\Domains\TwoFactor\Support\UserKeys;
 use RefactorCircus\Keystone\Actions\Action;
+use Throwable;
 
 final class ListDevicesAction extends Action
 {
@@ -24,9 +26,15 @@ final class ListDevicesAction extends Action
     {
         DevicesListingActionEvent::dispatch($user, $filters);
 
-        $devices = DeviceModel::query()->ownedBy(UserKeys::of($user))
-            ->latest('last_seen_at')->latest('id')
-            ->paginate($filters->perPage, ['*'], 'page', $filters->page);
+        try {
+            $devices = DeviceModel::query()->ownedBy(UserKeys::of($user))
+                ->latest('last_seen_at')->latest('id')
+                ->paginate($filters->perPage, ['*'], 'page', $filters->page);
+        } catch (Throwable $exception) {
+            DevicesListingFailedActionEvent::dispatch($exception, $user, $filters);
+
+            throw $exception;
+        }
 
         DevicesListedActionEvent::dispatch($user, $filters);
 

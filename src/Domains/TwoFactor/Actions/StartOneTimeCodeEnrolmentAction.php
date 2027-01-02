@@ -11,11 +11,13 @@ use RefactorCircus\Guardian\Domains\TwoFactor\Data\StartOneTimeCodeEnrolmentData
 use RefactorCircus\Guardian\Domains\TwoFactor\Enums\TwoFactorMethodType;
 use RefactorCircus\Guardian\Domains\TwoFactor\Events\OneTimeCodeEnrolmentStartedActionEvent;
 use RefactorCircus\Guardian\Domains\TwoFactor\Events\OneTimeCodeEnrolmentStartingActionEvent;
+use RefactorCircus\Guardian\Domains\TwoFactor\Events\OneTimeCodeEnrolmentStartingFailedActionEvent;
 use RefactorCircus\Guardian\Domains\TwoFactor\Exceptions\TwoFactorException;
 use RefactorCircus\Guardian\Domains\TwoFactor\Models\TwoFactorMethodModel;
 use RefactorCircus\Guardian\Domains\TwoFactor\Services\OneTimeCodes;
 use RefactorCircus\Guardian\Domains\TwoFactor\Support\UserKeys;
 use RefactorCircus\Keystone\Actions\Action;
+use Throwable;
 
 final class StartOneTimeCodeEnrolmentAction extends Action
 {
@@ -31,27 +33,33 @@ final class StartOneTimeCodeEnrolmentAction extends Action
     {
         OneTimeCodeEnrolmentStartingActionEvent::dispatch($user, $data->type);
 
-        $type = TwoFactorMethodType::from($data->type);
+        try {
+            $type = TwoFactorMethodType::from($data->type);
 
-        if (! $this->codes->supports($type->value)) {
-            throw TwoFactorException::methodUnavailable($type->value);
+            if (! $this->codes->supports($type->value)) {
+                throw TwoFactorException::methodUnavailable($type->value);
+            }
+
+            $this->codes->ensureCanSend($user);
+            $key = UserKeys::of($user);
+
+            $method = DB::transaction(function () use ($key, $type, $data): TwoFactorMethodModel {
+                TwoFactorMethodModel::query()->ownedBy($key)->where('type', $type->value)->whereNull('confirmed_at')->get()->each->delete();
+
+                return TwoFactorMethodModel::query()->create([
+                    'user_id' => $key,
+                    'type' => $type,
+                    'destination' => $data->destination,
+                    'label' => $data->label,
+                ]);
+            });
+
+            $this->codes->send($user, $method);
+        } catch (Throwable $exception) {
+            OneTimeCodeEnrolmentStartingFailedActionEvent::dispatch($exception, $user, $data->type);
+
+            throw $exception;
         }
-
-        $this->codes->ensureCanSend($user);
-        $key = UserKeys::of($user);
-
-        $method = DB::transaction(function () use ($key, $type, $data): TwoFactorMethodModel {
-            TwoFactorMethodModel::query()->ownedBy($key)->where('type', $type->value)->whereNull('confirmed_at')->get()->each->delete();
-
-            return TwoFactorMethodModel::query()->create([
-                'user_id' => $key,
-                'type' => $type,
-                'destination' => $data->destination,
-                'label' => $data->label,
-            ]);
-        });
-
-        $this->codes->send($user, $method);
 
         OneTimeCodeEnrolmentStartedActionEvent::dispatch($method);
 

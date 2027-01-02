@@ -8,11 +8,13 @@ use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
 use RefactorCircus\Guardian\Domains\TwoFactor\Events\PasskeyRegistrationStartedActionEvent;
 use RefactorCircus\Guardian\Domains\TwoFactor\Events\PasskeyRegistrationStartingActionEvent;
+use RefactorCircus\Guardian\Domains\TwoFactor\Events\PasskeyRegistrationStartingFailedActionEvent;
 use RefactorCircus\Guardian\Domains\TwoFactor\Models\PasskeyModel;
 use RefactorCircus\Guardian\Domains\TwoFactor\Passkeys\PasskeyCeremony;
 use RefactorCircus\Guardian\Domains\TwoFactor\Passkeys\PasskeysAvailable;
 use RefactorCircus\Guardian\Domains\TwoFactor\Support\UserKeys;
 use RefactorCircus\Keystone\Actions\Action;
+use Throwable;
 
 final class StartPasskeyRegistrationAction extends Action
 {
@@ -31,9 +33,15 @@ final class StartPasskeyRegistrationAction extends Action
     {
         PasskeyRegistrationStartingActionEvent::dispatch($user);
 
-        $this->available->ensure();
+        try {
+            $this->available->ensure();
 
-        $options = $this->ceremony->registrationOptions($user, PasskeyModel::query()->ownedBy(UserKeys::of($user))->get());
+            $options = $this->ceremony->registrationOptions($user, PasskeyModel::query()->ownedBy(UserKeys::of($user))->get());
+        } catch (Throwable $exception) {
+            PasskeyRegistrationStartingFailedActionEvent::dispatch($exception, $user);
+
+            throw $exception;
+        }
 
         PasskeyRegistrationStartedActionEvent::dispatch($user);
 

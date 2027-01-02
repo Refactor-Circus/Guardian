@@ -8,9 +8,11 @@ use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use RefactorCircus\Guardian\Domains\Scim\Data\ListScimTokensData;
 use RefactorCircus\Guardian\Domains\Scim\Events\ScimTokensListedActionEvent;
 use RefactorCircus\Guardian\Domains\Scim\Events\ScimTokensListingActionEvent;
+use RefactorCircus\Guardian\Domains\Scim\Events\ScimTokensListingFailedActionEvent;
 use RefactorCircus\Guardian\Domains\Scim\Models\ScimTokenModel;
 use RefactorCircus\Keystone\Actions\Action;
 use RefactorCircus\Roster\Domains\Organization\Models\OrganizationModel;
+use Throwable;
 
 final class ListScimTokensAction extends Action
 {
@@ -21,12 +23,18 @@ final class ListScimTokensAction extends Action
     {
         ScimTokensListingActionEvent::dispatch($organization, $filters);
 
-        $tokens = ScimTokenModel::query()
-            ->where('organization_id', $organization->getKey())
-            ->with(['organization', 'ssoConnection'])
-            ->latest()
-            ->latest('id')
-            ->paginate($filters->perPage, ['*'], 'page', $filters->page);
+        try {
+            $tokens = ScimTokenModel::query()
+                ->where('organization_id', $organization->getKey())
+                ->with(['organization', 'ssoConnection'])
+                ->latest()
+                ->latest('id')
+                ->paginate($filters->perPage, ['*'], 'page', $filters->page);
+        } catch (Throwable $exception) {
+            ScimTokensListingFailedActionEvent::dispatch($exception, $organization, $filters);
+
+            throw $exception;
+        }
 
         ScimTokensListedActionEvent::dispatch($organization, $filters);
 

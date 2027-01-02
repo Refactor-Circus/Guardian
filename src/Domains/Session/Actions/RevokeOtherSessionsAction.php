@@ -11,11 +11,13 @@ use RefactorCircus\Guardian\Domains\Session\Data\RevokeOtherSessionsData;
 use RefactorCircus\Guardian\Domains\Session\Data\SessionsRevoked;
 use RefactorCircus\Guardian\Domains\Session\Events\OtherSessionsRevokedActionEvent;
 use RefactorCircus\Guardian\Domains\Session\Events\OtherSessionsRevokingActionEvent;
+use RefactorCircus\Guardian\Domains\Session\Events\OtherSessionsRevokingFailedActionEvent;
 use RefactorCircus\Guardian\Domains\Session\Models\SessionModel;
 use RefactorCircus\Guardian\Domains\Session\Services\Revocations;
 use RefactorCircus\Guardian\Domains\Token\TokenManager;
 use RefactorCircus\Guardian\Domains\TwoFactor\Support\UserKeys;
 use RefactorCircus\Keystone\Actions\Action;
+use Throwable;
 
 final class RevokeOtherSessionsAction extends Action
 {
@@ -35,16 +37,22 @@ final class RevokeOtherSessionsAction extends Action
     {
         OtherSessionsRevokingActionEvent::dispatch($user, $data);
 
-        $driver = $data->tokens ? $this->tokens->driver() : null;
+        try {
+            $driver = $data->tokens ? $this->tokens->driver() : null;
 
-        $sessions = DB::transaction(fn (): int => $this->revocations->revoke(
-            SessionModel::query()->activeFor(UserKeys::of($user))
-                ->when($currentKeyHash !== null, fn (Builder $query): Builder => $query->where('key_hash', '!=', $currentKeyHash))
-                ->get(),
-            $user,
-        ));
+            $sessions = DB::transaction(fn (): int => $this->revocations->revoke(
+                SessionModel::query()->activeFor(UserKeys::of($user))
+                    ->when($currentKeyHash !== null, fn (Builder $query): Builder => $query->where('key_hash', '!=', $currentKeyHash))
+                    ->get(),
+                $user,
+            ));
 
-        $result = new SessionsRevoked($sessions, $driver?->revokeAll($user));
+            $result = new SessionsRevoked($sessions, $driver?->revokeAll($user));
+        } catch (Throwable $exception) {
+            OtherSessionsRevokingFailedActionEvent::dispatch($exception, $user, $data);
+
+            throw $exception;
+        }
 
         OtherSessionsRevokedActionEvent::dispatch($user, $result);
 

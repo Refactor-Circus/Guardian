@@ -8,8 +8,10 @@ use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use RefactorCircus\Guardian\Domains\TwoFactor\Data\ListTwoFactorPoliciesData;
 use RefactorCircus\Guardian\Domains\TwoFactor\Events\TwoFactorPoliciesListedActionEvent;
 use RefactorCircus\Guardian\Domains\TwoFactor\Events\TwoFactorPoliciesListingActionEvent;
+use RefactorCircus\Guardian\Domains\TwoFactor\Events\TwoFactorPoliciesListingFailedActionEvent;
 use RefactorCircus\Guardian\Domains\TwoFactor\Models\TwoFactorPolicyModel;
 use RefactorCircus\Keystone\Actions\Action;
+use Throwable;
 
 final class ListTwoFactorPoliciesAction extends Action
 {
@@ -22,7 +24,13 @@ final class ListTwoFactorPoliciesAction extends Action
     {
         TwoFactorPoliciesListingActionEvent::dispatch($filters);
 
-        $policies = TwoFactorPolicyModel::query()->oldest()->oldest('id')->paginate($filters->perPage, ['*'], 'page', $filters->page);
+        try {
+            $policies = TwoFactorPolicyModel::query()->oldest()->oldest('id')->paginate($filters->perPage, ['*'], 'page', $filters->page);
+        } catch (Throwable $exception) {
+            TwoFactorPoliciesListingFailedActionEvent::dispatch($exception, $filters);
+
+            throw $exception;
+        }
 
         TwoFactorPoliciesListedActionEvent::dispatch($filters);
 

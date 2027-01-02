@@ -13,10 +13,12 @@ use RefactorCircus\Guardian\Domains\Role\Concerns\GuardsEscalation;
 use RefactorCircus\Guardian\Domains\Role\Data\UpdateRoleData;
 use RefactorCircus\Guardian\Domains\Role\Events\RoleUpdatedActionEvent;
 use RefactorCircus\Guardian\Domains\Role\Events\RoleUpdatingActionEvent;
+use RefactorCircus\Guardian\Domains\Role\Events\RoleUpdatingFailedActionEvent;
 use RefactorCircus\Guardian\Domains\Role\Models\RoleModel;
 use RefactorCircus\Guardian\Domains\Role\Support\RoleFinder;
 use RefactorCircus\Keystone\Actions\Action;
 use RefactorCircus\Keystone\Data\Missing;
+use Throwable;
 
 final class UpdateRoleAction extends Action
 {
@@ -41,19 +43,27 @@ final class UpdateRoleAction extends Action
             $this->guardEscalation($actor, array_values(array_diff($permissions, $current)), $this->roles->owner($role), 'permissions');
         }
 
-        RoleUpdatingActionEvent::dispatch($role, $data);
+        $announced = [$role, $data];
 
-        DB::transaction(function () use ($role, $data, $permissions): void {
-            $role->update(Arr::only($data->toArray(), ['name', 'description']));
+        RoleUpdatingActionEvent::dispatch(...$announced);
 
-            if (! $permissions instanceof Missing) {
-                $role->permissions()->sync(PermissionModel::query()->whereIn('name', $permissions)->pluck('id')->all());
-            }
-        });
+        try {
+            DB::transaction(function () use ($role, $data, $permissions): void {
+                $role->update(Arr::only($data->toArray(), ['name', 'description']));
 
-        app(GuardianPermissions::class)->forgetEveryone(names: false);
+                if (! $permissions instanceof Missing) {
+                    $role->permissions()->sync(PermissionModel::query()->whereIn('name', $permissions)->pluck('id')->all());
+                }
+            });
 
-        $role = $role->refresh()->load('permissions');
+            app(GuardianPermissions::class)->forgetEveryone(names: false);
+
+            $role = $role->refresh()->load('permissions');
+        } catch (Throwable $exception) {
+            RoleUpdatingFailedActionEvent::dispatch($exception, ...$announced);
+
+            throw $exception;
+        }
 
         RoleUpdatedActionEvent::dispatch($role);
 

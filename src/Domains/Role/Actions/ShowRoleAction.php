@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace RefactorCircus\Guardian\Domains\Role\Actions;
 
 use RefactorCircus\Guardian\Domains\Role\Events\RoleShowingActionEvent;
+use RefactorCircus\Guardian\Domains\Role\Events\RoleShowingFailedActionEvent;
 use RefactorCircus\Guardian\Domains\Role\Events\RoleShownActionEvent;
 use RefactorCircus\Guardian\Domains\Role\Models\RoleModel;
 use RefactorCircus\Keystone\Actions\Action;
+use Throwable;
 
 final class ShowRoleAction extends Action
 {
@@ -18,7 +20,13 @@ final class ShowRoleAction extends Action
     {
         RoleShowingActionEvent::dispatch($role);
 
-        $role->load('permissions');
+        try {
+            $role->load('permissions');
+        } catch (Throwable $exception) {
+            RoleShowingFailedActionEvent::dispatch($exception, $role);
+
+            throw $exception;
+        }
 
         RoleShownActionEvent::dispatch($role);
 

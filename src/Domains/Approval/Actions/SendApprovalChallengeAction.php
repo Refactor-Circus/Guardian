@@ -10,6 +10,7 @@ use RefactorCircus\Guardian\Domains\Approval\Data\PendingApproval;
 use RefactorCircus\Guardian\Domains\Approval\Data\SendApprovalChallengeData;
 use RefactorCircus\Guardian\Domains\Approval\Enums\ApprovalEventType;
 use RefactorCircus\Guardian\Domains\Approval\Events\ApprovalChallengeSendingActionEvent;
+use RefactorCircus\Guardian\Domains\Approval\Events\ApprovalChallengeSendingFailedActionEvent;
 use RefactorCircus\Guardian\Domains\Approval\Events\ApprovalChallengeSentActionEvent;
 use RefactorCircus\Guardian\Domains\Approval\Exceptions\ApprovalFailedException;
 use RefactorCircus\Guardian\Domains\Approval\Models\ApprovalModel;
@@ -20,6 +21,7 @@ use RefactorCircus\Guardian\Domains\Approval\Services\ApprovalTrail;
 use RefactorCircus\Guardian\Domains\Approval\Support\ApprovalPayload;
 use RefactorCircus\Guardian\Domains\Approval\Support\ApprovalSettings;
 use RefactorCircus\Keystone\Actions\Action;
+use Throwable;
 
 /**
  * Send a pending approval's challenge again, or by another usable method
@@ -44,26 +46,32 @@ final class SendApprovalChallengeAction extends Action
     {
         ApprovalChallengeSendingActionEvent::dispatch($approval);
 
-        $this->guards->ensurePending($approval);
+        try {
+            $this->guards->ensurePending($approval);
 
-        $method = $data->method ?? $approval->method;
-        $resending = $method === $approval->method && $method !== 'passkey' && $method !== 'totp';
+            $method = $data->method ?? $approval->method;
+            $resending = $method === $approval->method && $method !== 'passkey' && $method !== 'totp';
 
-        if ($resending && $approval->sends >= $this->settings->resendLimit()) {
-            throw ApprovalFailedException::invalid(__('guardian::guardian.approval_resend_limit'), ApprovalPayload::of($approval));
+            if ($resending && $approval->sends >= $this->settings->resendLimit()) {
+                throw ApprovalFailedException::invalid(__('guardian::guardian.approval_resend_limit'), ApprovalPayload::of($approval));
+            }
+
+            $wait = $approval->last_sent_at === null ? 0 : $this->settings->resendInterval() - (int) $approval->last_sent_at->diffInSeconds(now(), true);
+
+            if ($resending && $wait > 0) {
+                DB::transaction(fn () => $this->trail->record($approval, ApprovalEventType::RateLimited, null, ['retry_after' => $wait]));
+
+                throw ApprovalFailedException::rateLimited(__('guardian::guardian.approval_rate_limited', ['seconds' => $wait]), $wait, ApprovalPayload::of($approval));
+            }
+
+            [$challenge, $methods] = $this->challenges->start($approval, $holder, $this->definitions->get($approval->action), $method);
+
+            $pending = new PendingApproval($approval, $challenge, $methods);
+        } catch (Throwable $exception) {
+            ApprovalChallengeSendingFailedActionEvent::dispatch($exception, $approval);
+
+            throw $exception;
         }
-
-        $wait = $approval->last_sent_at === null ? 0 : $this->settings->resendInterval() - (int) $approval->last_sent_at->diffInSeconds(now(), true);
-
-        if ($resending && $wait > 0) {
-            DB::transaction(fn () => $this->trail->record($approval, ApprovalEventType::RateLimited, null, ['retry_after' => $wait]));
-
-            throw ApprovalFailedException::rateLimited(__('guardian::guardian.approval_rate_limited', ['seconds' => $wait]), $wait, ApprovalPayload::of($approval));
-        }
-
-        [$challenge, $methods] = $this->challenges->start($approval, $holder, $this->definitions->get($approval->action), $method);
-
-        $pending = new PendingApproval($approval, $challenge, $methods);
 
         ApprovalChallengeSentActionEvent::dispatch($approval);
 

@@ -10,8 +10,10 @@ use RefactorCircus\Guardian\Domains\Password\Data\CheckPasswordData;
 use RefactorCircus\Guardian\Domains\Password\Data\PasswordCheck;
 use RefactorCircus\Guardian\Domains\Password\Events\PasswordCheckedActionEvent;
 use RefactorCircus\Guardian\Domains\Password\Events\PasswordCheckingActionEvent;
+use RefactorCircus\Guardian\Domains\Password\Events\PasswordCheckingFailedActionEvent;
 use RefactorCircus\Guardian\Domains\Password\PasswordPolicy;
 use RefactorCircus\Keystone\Actions\Action;
+use Throwable;
 
 final class CheckPasswordAction extends Action
 {
@@ -24,11 +26,17 @@ final class CheckPasswordAction extends Action
     {
         PasswordCheckingActionEvent::dispatch($user);
 
-        $errors = Validator::make(['password' => $data->password], ['password' => PasswordPolicy::rules($user)])->errors()->get('password');
+        try {
+            $errors = Validator::make(['password' => $data->password], ['password' => PasswordPolicy::rules($user)])->errors()->get('password');
 
-        /** @var list<string> $messages */
-        $messages = array_values(array_filter($errors, is_string(...)));
-        $result = new PasswordCheck($messages === [], $messages);
+            /** @var list<string> $messages */
+            $messages = array_values(array_filter($errors, is_string(...)));
+            $result = new PasswordCheck($messages === [], $messages);
+        } catch (Throwable $exception) {
+            PasswordCheckingFailedActionEvent::dispatch($exception, $user);
+
+            throw $exception;
+        }
 
         PasswordCheckedActionEvent::dispatch($user, $result);
 

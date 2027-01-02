@@ -10,11 +10,13 @@ use RefactorCircus\Guardian\Domains\Approval\Enums\ApprovalEventType;
 use RefactorCircus\Guardian\Domains\Approval\Enums\ApprovalStatus;
 use RefactorCircus\Guardian\Domains\Approval\Events\ApprovalConsumedActionEvent;
 use RefactorCircus\Guardian\Domains\Approval\Events\ApprovalConsumingActionEvent;
+use RefactorCircus\Guardian\Domains\Approval\Events\ApprovalConsumingFailedActionEvent;
 use RefactorCircus\Guardian\Domains\Approval\Exceptions\ApprovalFailedException;
 use RefactorCircus\Guardian\Domains\Approval\Models\ApprovalModel;
 use RefactorCircus\Guardian\Domains\Approval\Services\ApprovalTrail;
 use RefactorCircus\Guardian\Domains\Approval\Support\ApprovalPayload;
 use RefactorCircus\Keystone\Actions\Action;
+use Throwable;
 
 /**
  * Use an approved approval, once (criteria 3 and 6, D-004): one
@@ -36,19 +38,25 @@ final class ConsumeApprovalAction extends Action
     {
         ApprovalConsumingActionEvent::dispatch($approval);
 
-        DB::transaction(function () use ($approval, $data): void {
-            $updated = ApprovalModel::query()->whereKey($approval->id)
-                ->where('status', ApprovalStatus::Approved->value)
-                ->where('binding', $data->binding)
-                ->where('expires_at', '>', now())
-                ->update(['status' => ApprovalStatus::Consumed->value, 'consumed_at' => now(), 'ended_at' => now(), 'updated_at' => now()]);
+        try {
+            DB::transaction(function () use ($approval, $data): void {
+                $updated = ApprovalModel::query()->whereKey($approval->id)
+                    ->where('status', ApprovalStatus::Approved->value)
+                    ->where('binding', $data->binding)
+                    ->where('expires_at', '>', now())
+                    ->update(['status' => ApprovalStatus::Consumed->value, 'consumed_at' => now(), 'ended_at' => now(), 'updated_at' => now()]);
 
-            if ($updated !== 1) {
-                throw ApprovalFailedException::invalid(__('guardian::guardian.approval_used'), ApprovalPayload::of($approval->refresh()));
-            }
+                if ($updated !== 1) {
+                    throw ApprovalFailedException::invalid(__('guardian::guardian.approval_used'), ApprovalPayload::of($approval->refresh()));
+                }
 
-            $this->trail->record($approval->refresh(), ApprovalEventType::Consumed);
-        });
+                $this->trail->record($approval->refresh(), ApprovalEventType::Consumed);
+            });
+        } catch (Throwable $exception) {
+            ApprovalConsumingFailedActionEvent::dispatch($exception, $approval);
+
+            throw $exception;
+        }
 
         ApprovalConsumedActionEvent::dispatch($approval);
 

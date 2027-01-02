@@ -10,9 +10,11 @@ use Illuminate\Support\Facades\DB;
 use RefactorCircus\Guardian\Domains\SecurityEvent\Enums\SecurityEventType;
 use RefactorCircus\Guardian\Domains\Token\Events\TokenRevokedActionEvent;
 use RefactorCircus\Guardian\Domains\Token\Events\TokenRevokingActionEvent;
+use RefactorCircus\Guardian\Domains\Token\Events\TokenRevokingFailedActionEvent;
 use RefactorCircus\Guardian\Domains\Token\Services\TokenLog;
 use RefactorCircus\Guardian\Domains\Token\TokenManager;
 use RefactorCircus\Keystone\Actions\Action;
+use Throwable;
 
 final class RevokeTokenAction extends Action
 {
@@ -31,15 +33,21 @@ final class RevokeTokenAction extends Action
     {
         TokenRevokingActionEvent::dispatch($user, $tokenId);
 
-        $driver = $this->tokens->driver();
+        try {
+            $driver = $this->tokens->driver();
 
-        DB::transaction(function () use ($driver, $user, $tokenId, $actor): void {
-            if (! $driver->revoke($user, $tokenId)) {
-                throw new ModelNotFoundException;
-            }
+            DB::transaction(function () use ($driver, $user, $tokenId, $actor): void {
+                if (! $driver->revoke($user, $tokenId)) {
+                    throw new ModelNotFoundException;
+                }
 
-            $this->log->record(SecurityEventType::TokenRevoked, $user, $actor, ['id' => $tokenId]);
-        });
+                $this->log->record(SecurityEventType::TokenRevoked, $user, $actor, ['id' => $tokenId]);
+            });
+        } catch (Throwable $exception) {
+            TokenRevokingFailedActionEvent::dispatch($exception, $user, $tokenId);
+
+            throw $exception;
+        }
 
         TokenRevokedActionEvent::dispatch($user, $tokenId);
     }

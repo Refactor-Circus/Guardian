@@ -10,6 +10,7 @@ use Illuminate\Validation\ValidationException;
 use RefactorCircus\Guardian\Domains\Approval\Data\RecordApprovalOptOutData;
 use RefactorCircus\Guardian\Domains\Approval\Events\ApprovalOptOutRecordedActionEvent;
 use RefactorCircus\Guardian\Domains\Approval\Events\ApprovalOptOutRecordingActionEvent;
+use RefactorCircus\Guardian\Domains\Approval\Events\ApprovalOptOutRecordingFailedActionEvent;
 use RefactorCircus\Guardian\Domains\Approval\Models\ApprovalConsentModel;
 use RefactorCircus\Guardian\Domains\Approval\Services\ApprovalDefinitions;
 use RefactorCircus\Guardian\Domains\Approval\Services\ApprovalTrail;
@@ -17,6 +18,7 @@ use RefactorCircus\Guardian\Domains\Approval\Support\ApprovalSettings;
 use RefactorCircus\Guardian\Domains\SecurityEvent\Enums\SecurityEventType;
 use RefactorCircus\Guardian\Domains\TwoFactor\Support\UserKeys;
 use RefactorCircus\Keystone\Actions\Action;
+use Throwable;
 
 final class RecordApprovalOptOutAction extends Action
 {
@@ -39,35 +41,41 @@ final class RecordApprovalOptOutAction extends Action
     {
         ApprovalOptOutRecordingActionEvent::dispatch($data);
 
-        $notice = $this->definitions->has($data->action) ? $this->definitions->get($data->action)->optOutNotice() : null;
+        try {
+            $notice = $this->definitions->has($data->action) ? $this->definitions->get($data->action)->optOutNotice() : null;
 
-        if ($notice === null || ! $this->settings->optOutsEnabled()) {
-            throw ValidationException::withMessages(['action' => __('guardian::guardian.approval_opt_out_not_offered')]);
+            if ($notice === null || ! $this->settings->optOutsEnabled()) {
+                throw ValidationException::withMessages(['action' => __('guardian::guardian.approval_opt_out_not_offered')]);
+            }
+
+            if ($data->noticeVersion !== $notice->version) {
+                throw ValidationException::withMessages(['notice_version' => __('guardian::guardian.approval_opt_out_stale_notice', ['version' => $notice->version])]);
+            }
+
+            $user = (string) UserKeys::of($holder);
+
+            $consent = DB::transaction(function () use ($user, $data, $source): ApprovalConsentModel {
+                ApprovalConsentModel::query()->activeFor($user)->where('action', $data->action)->get()
+                    ->each(fn (ApprovalConsentModel $earlier): bool => $earlier->forceFill(['revoked_at' => now(), 'revoked_by' => $user])->save());
+
+                $consent = ApprovalConsentModel::query()->create([
+                    'user_id' => $user,
+                    'action' => $data->action,
+                    'notice_version' => $data->noticeVersion,
+                    'source' => $source,
+                    'actor_id' => $user,
+                    'accepted_at' => now(),
+                ]);
+
+                $this->trail->security(SecurityEventType::ApprovalOptOutRecorded, $user, ['action' => $data->action, 'notice_version' => $data->noticeVersion]);
+
+                return $consent;
+            });
+        } catch (Throwable $exception) {
+            ApprovalOptOutRecordingFailedActionEvent::dispatch($exception, $data);
+
+            throw $exception;
         }
-
-        if ($data->noticeVersion !== $notice->version) {
-            throw ValidationException::withMessages(['notice_version' => __('guardian::guardian.approval_opt_out_stale_notice', ['version' => $notice->version])]);
-        }
-
-        $user = (string) UserKeys::of($holder);
-
-        $consent = DB::transaction(function () use ($user, $data, $source): ApprovalConsentModel {
-            ApprovalConsentModel::query()->activeFor($user)->where('action', $data->action)->get()
-                ->each(fn (ApprovalConsentModel $earlier): bool => $earlier->forceFill(['revoked_at' => now(), 'revoked_by' => $user])->save());
-
-            $consent = ApprovalConsentModel::query()->create([
-                'user_id' => $user,
-                'action' => $data->action,
-                'notice_version' => $data->noticeVersion,
-                'source' => $source,
-                'actor_id' => $user,
-                'accepted_at' => now(),
-            ]);
-
-            $this->trail->security(SecurityEventType::ApprovalOptOutRecorded, $user, ['action' => $data->action, 'notice_version' => $data->noticeVersion]);
-
-            return $consent;
-        });
 
         ApprovalOptOutRecordedActionEvent::dispatch($consent);
 
